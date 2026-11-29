@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.2.4
+  version: 2.3.0
 ---
 
 # Rethinking
@@ -23,6 +23,8 @@ presented as a new idea.
   and the owner asks what it means.
 - The owner decides, rejects or changes items on a page this skill wrote.
 - The owner asks to grill one section of a living page ("grill §3 of <page>").
+- The owner asks for a review of a page another session writes ("check the page for
+  gaps"): read `references/page-review.md`.
 - The owner asks to rethink one fact of a page on its own, or to carry a deeper page's
   conclusion back up to the pages above it.
 - Not for: a new feature with no existing concept, or a decision record after the
@@ -75,8 +77,9 @@ rethink below only when a slot has no home, or the owner asks for it.
    disguise; move it. Example: "a finding names its Goal line in a stored field" rules
    out an approach that derives the line, so write "a finding's Goal line can be found
    without reading prose". Each owner decision found in step 2 enters here as a
-   requirement tagged "Owner said", with its source. One you would rather change goes
-   to the open questions; it does not leave the list unseen.
+   requirement tagged "Owner said", with its source, and so does each principle of the
+   project that names the concept. One you would rather change goes to the open
+   questions; it does not leave the list unseen.
 6. **Give three approaches that differ in kind.** They differ in what the concept *is*
    or where it lives (a node, a derived pattern, a part of an existing thing), not in
    detail. For each, give the rows of the approach table in
@@ -179,6 +182,8 @@ read `references/section-grill.md`.
 - `references/section-grill.md`: how to grill the owner on one section of a living page,
   or walk a real event through it, one question at a time, recording only the owner's
   words. Read it for a section grill or an event walk.
+- `references/page-review.md`: how a second session reviews a page another session
+  writes, round by round, and what it sends to the owner.
 - `references/public-doc-voice.md`: the voice every sentence of the page is written in.
 - The data file, its checker and its drawing take their ideas from ak-render (MIT). No
   code is copied from it, and no AgentKit tool is needed.

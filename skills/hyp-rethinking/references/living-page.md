@@ -43,6 +43,12 @@ contradicts the decision.
   every action an actor takes maps to a defined act, and every state comes from an act.
   A sentence saying the owner does something they have no act for is a defect.
 - Fix what needs no decision. Bring the rest to the owner as questions.
+- After a decision that adds or changes a step, a rule or a table cell of an approach,
+  check the new text against the project's principles and section 5 of the page. Fix a
+  step that breaks one, or bring it to the owner.
+- When a review of the page arrives, sort each gap the same way. Apply a gap that
+  needs no owner decision as "Proposed", with the review as its source. Ask the owner
+  about a gap that changes an owner decision or needs a choice.
 
 ## One home per rule
 
