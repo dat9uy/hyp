@@ -2,7 +2,9 @@ package spec
 
 import (
 	"slices"
+	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/dat9uy/hyp/internal/events"
 	"github.com/dat9uy/hyp/internal/fault"
@@ -149,6 +151,71 @@ func TestUsageJoinsEveryLine(t *testing.T) {
 	for _, c := range Commands {
 		if w, ok := want[c.Name]; ok && c.Usage() != w {
 			t.Errorf("usage of %s = %q, want %q", c.Name, c.Usage(), w)
+		}
+	}
+}
+
+// TestHeadNamesOnlyWhatHypHas: the head is two or three sentences; each
+// names the states it rests on, each a state of a Goal, and names no state
+// it does not list; and the part it points to is the one hyp spec prints.
+func TestHeadNamesOnlyWhatHypHas(t *testing.T) {
+	if n := len(Head); n < 2 || n > 3 {
+		t.Fatalf("the head has %d sentences, want two or three", n)
+	}
+	words := func(text string) map[string]bool {
+		out := map[string]bool{}
+		for _, w := range strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsLetter(r) }) {
+			out[w] = true
+		}
+		return out
+	}
+	for _, h := range Head {
+		if len(h.States) == 0 {
+			t.Errorf("a sentence of the head rests on no state: %s", h.Text)
+		}
+		ws := words(h.Text)
+		for _, st := range h.States {
+			if _, ok := StateOf(st); !ok {
+				t.Errorf("the head rests on %q, which is no state of a Goal: %s", st, h.Text)
+			}
+			if !ws[st] {
+				t.Errorf("a sentence of the head rests on %q and does not name it: %s", st, h.Text)
+			}
+		}
+		for _, s := range States {
+			if ws[s.Name] && !slices.Contains(h.States, s.Name) {
+				t.Errorf("a sentence of the head names %q and does not list it among the states it rests on: %s", s.Name, h.Text)
+			}
+		}
+		if strings.Contains(h.Text, "rules of") && !strings.Contains(h.Text, TwoGoalsHeading) {
+			t.Errorf("the head names a part hyp spec does not print: %s", h.Text)
+		}
+	}
+	for _, s := range States {
+		if s.Belief == "" {
+			t.Errorf("state %s has no belief", s.Name)
+		}
+	}
+}
+
+// TestEveryRuleOfTwoGoalsIsAnException: each rule of two Goals names the
+// rule of one Goal it bends; a guard among them has its entry, once.
+func TestEveryRuleOfTwoGoalsIsAnException(t *testing.T) {
+	seen := map[string]bool{}
+	for _, e := range TwoGoals {
+		if seen[e.Name] {
+			t.Errorf("%s is a rule of two Goals twice", e.Name)
+		}
+		seen[e.Name] = true
+		if e.Of == "" {
+			t.Errorf("%s names no rule of one Goal that it bends", e.Name)
+		}
+		has := slices.ContainsFunc(Guards, func(g Guard) bool { return string(g.Name) == e.Name })
+		if e.Guard != has {
+			t.Errorf("%s: marked a guard %v, and Guards holds its entry: %v", e.Name, e.Guard, has)
+		}
+		if e.Guard == (e.Rule != "") {
+			t.Errorf("%s: a guard's rule is its entry's, and any other exception holds its own", e.Name)
 		}
 	}
 }
