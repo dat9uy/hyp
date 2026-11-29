@@ -93,11 +93,13 @@ back up one page at a time.
 
 - Go back up when the owner asks, or when the deepest page has no open question left.
   Rewrite one page at a time, nearest parent first, up to the top page.
-- Each Owner said item of the child that bears on the parent enters the parent as a
-  requirement. It keeps the tag and the exact quote, and its source is the child item.
-  The item that records the child's chosen approach is one of them. Tell the owner
-  each Owner said item of the child that you did not carry up, so the owner can say
-  if it is evidence only.
+- Each Owner said item of the child enters the parent as a requirement. It keeps the
+  tag and the exact quote, and its source is the child item. The item that records the
+  child's chosen approach is one of them.
+- Each Proposed item of the child enters the parent too, as Proposed, with the child
+  item as its source. Put it in the section it had, or in section 9 when a check of that
+  section refuses it. Every item counts: hyp-grill settles each one with the owner.
+- A Fact of the child stays on the child page. It reaches the issue as evidence.
 - A source that points at another page of the chain names the item id, never the
   page's file: the pages are local files, and the issue shows the ids.
 - Test each approach of the parent against those requirements again. Remove or rebuild
@@ -110,8 +112,8 @@ back up one page at a time.
   open questions are in front of the owner. Hand the top page to hyp-grill as the
   issue's body: its requirements carry the owner's words from every page below. Hand
   each page below it as evidence: hyp-grill posts it as a comment, where no holder is
-  checked. A child's Proposed item that the owner did not accept is evidence only. Write
-  the combined page first when the next section asks for one.
+  checked. Its Owner said and Proposed items are rows of the body by then, and its Facts
+  are the evidence. Write the combined page first when the next section asks for one.
 
 ### The combined page
 
