@@ -73,8 +73,10 @@ The issue is the owner's record, not a rule for the runner:
   An issue tracks the process toward a want: the event, the owner's decisions,
   the split into Goals and where each stands. A Goal is the snapshot of one
   want. Each PR of a Goal says "Part of #N", and the PR of the last land says
-  "Closes #N". Decisions made after an add still go to that issue. A want
-  whose lines are already known needs no issue.
+  "Closes #N". Each land goes to the issue as "After a land" in
+  [re-grill.md](re-grill.md) says, with no word of the owner beyond the land.
+  Decisions made after an add still go to that issue. A want whose lines are
+  already known needs no issue.
 - **One event gets one issue, and the Goals are its split.** A page, or a chain
   of pages that one event started, becomes one issue: the top page is the
   body, and each page below it is one comment. The work splits into
@@ -189,7 +191,8 @@ selected Goal is reviewed, or when a runner reports a placed example that no
 build can meet, follow [re-grill.md](re-grill.md). It reviews the Goal from
 what builds really printed and turns each change the owner keeps into an
 adjust or a new Goal; at `Selected` it walks the difference with the owner;
-and it says when a Goal must end because an example is wrong.
+it says when a Goal must end because an example is wrong; and it says how the
+owner's land reaches the default branch and the issue.
 
 ## Hand-off
 
@@ -226,7 +229,8 @@ the runner looks for no rivals until the owner unselects.
 ## Resources
 
 - [run-rules.md](run-rules.md): the run part. Give it to the runner of the Goal.
-- [re-grill.md](re-grill.md): the re-grill, at a stop for the owner.
+- [re-grill.md](re-grill.md): the re-grill, at a stop for the owner, and the
+  steps after a land.
 - [model.md](model.md): drafting the Goal's model and asking about its
   variants.
 - [examples.md](examples.md): the examples of each line, from the owner's

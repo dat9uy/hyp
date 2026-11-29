@@ -147,3 +147,35 @@ The owner edits and runs it after `hyp land G`. Read
 `hyp finding list --not-folded` with the owner before, and add
 `--finding F` to the drafted `add goal` for each finding that bears on the
 new Goal.
+
+## After a land
+
+The owner's land writes one event file under `.tree/events/` in the checkout
+where it runs. Git holds the land only when that file reaches the default
+branch through a land PR; until then, every other clone shows the Goal still
+in work. The owner's word to land covers each step below, the merge of the
+land PR included, because that PR holds only the event of an act the owner
+already ran. The build PR is different: it merges only on the owner's word,
+and before the land, so that the default branch holds the commit the Goal
+lands on. A PR that also holds another act, such as the add of a Goal
+`--from G`, is a record PR, and it merges only on the owner's word.
+
+1. **Make a land branch in a worktree of its own**, as for the record:
+   `git fetch origin` and `git worktree add -b land/<G> <path> origin/main`
+   (or the default branch). The owner runs the land in that path.
+2. **Commit only the land's event file, push it, and open the land PR.** Its
+   body names the commit, tree and row that the land printed, and the build
+   PR. It says "Part of #N", or "Closes #N" when the Goal is the last one
+   that holds a want of the issue.
+3. **Post the land on the issue in one comment:** the commit, the record,
+   build and land PRs, and each remainder, a part the Goal left out or fixed
+   only in part, with the finding or the written Goal that holds it. When the
+   issue keeps a list of its Goals or steps, mark the Goal's item done there.
+   For an issue drawn from a rethink page, write each new holder into its
+   table and run the check, as [rethink-issue.md](rethink-issue.md) says.
+   With no issue, each remainder is a finding only: record it with
+   `hyp finding add`, and open no issue for it.
+4. **Merge the land PR, then remove the land worktree.** A PR that says
+   "Closes #N" closes the issue when it merges, so it waits until each
+   remainder has a holder, and, for an issue drawn from a page, until the
+   check exits 0.
