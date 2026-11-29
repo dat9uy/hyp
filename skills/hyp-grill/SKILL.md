@@ -77,7 +77,8 @@ The issue is the owner's record, not a rule for the runner:
   and the record PR of the last says "Closes #N". Decisions made after an add
   still go to that issue. A want whose lines are already known needs no issue.
 - **One event gets one issue, and the Goals are its split.** A page, or a chain
-  of pages that one event started, becomes one issue. The work splits into
+  of pages that one event started, becomes one issue: the top page is the
+  body, and each page below it is one comment. The work splits into
   Goals, and a Goal that needs another names it with `--from`. Open no
   sub-issue: no holder is an issue, so an item parked in one never passes the
   holder check. A part too vague for a sharp line is held as "Write each
@@ -107,6 +108,11 @@ holds each item until a record holds it.
    `gh issue create --title "PAGE TITLE" --body-file body.md`. When the page
    changes, draw the body again, carry over each holder already written, and
    replace the issue's body with `gh issue edit N --body-file body.md`.
+4. For a chain of pages, draw each page below the top the same way, cut its
+   `## Holders` section, and post it with `gh issue comment N --body-file`.
+   A comment is evidence: the holder check reads only the body, so a decision
+   counts only as a row of the body. Then post one comment that lists the
+   chain, top page first: each page, its chosen approach and its comment.
 
 Write each holder as the owner decides. Each tag has its kind of holder:
 

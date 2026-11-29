@@ -95,7 +95,11 @@ back up one page at a time.
   Rewrite one page at a time, nearest parent first, up to the top page.
 - Each Owner said item of the child that bears on the parent enters the parent as a
   requirement. It keeps the tag and the exact quote, and its source is the child item.
-  The item that records the child's chosen approach is one of them.
+  The item that records the child's chosen approach is one of them. Tell the owner
+  each Owner said item of the child that you did not carry up, so the owner can say
+  if it is evidence only.
+- A source that points at another page of the chain names the item id, never the
+  page's file: the pages are local files, and the issue shows the ids.
 - Test each approach of the parent against those requirements again. Remove or rebuild
   an approach that breaks one, and say which in the reply. The page keeps its id.
 - The parent's Open item that raised the child stays Open. Show beside it, as Proposed,
@@ -103,16 +107,18 @@ back up one page at a time.
 - Check again each "today" fact of the parent that the child's work touched. Then sweep
   the parent, as "After each decision, sweep the page" says.
 - The chain is done when the top page, the one with the real event, is rewritten and its
-  open questions are in front of the owner. Hand only the top page to hyp-grill: its
-  requirements carry the owner's words from every page below, and a child's Proposed
-  items were never decided. Write the combined page first when the next section asks for
-  one.
+  open questions are in front of the owner. Hand the top page to hyp-grill as the
+  issue's body: its requirements carry the owner's words from every page below. Hand
+  each page below it as evidence: hyp-grill posts it as a comment, where no holder is
+  checked. A child's Proposed item that the owner did not accept is evidence only. Write
+  the combined page first when the next section asks for one.
 
 ### The combined page
 
 Write it when the owner asks for one report of the chain, or when two or more pages of
 the chain hold a chosen approach. It is a read for the owner before any issue exists. It
-is not a source: the issue is drawn from the top page's data file. Write it as one file
+is not a source: the issue's body is drawn from the top page's data file, and each page
+below it becomes a comment. Write it as one file
 beside the data files, in HTML or Markdown, in this order. It has no data file, and the
 page checks do not run on it.
 
