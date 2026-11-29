@@ -152,9 +152,10 @@ tracking issue, each remainder is a finding only: record it with
 
 When the owner already recorded the Goal (`hyp status G` shows it `written`
 with no examples), its recording is the confirmation step 1 asks for: skip that
-and steps 2 to 8. Read `hyp status G`, with its why and each finding it
-names, and the event the why names. Make the worktree of step 9 on branch
-`record/<G>`, then go on with step 10 and the examples.
+confirmation and steps 2 to 8, but do every read of step 1. The event is the
+Goal's why, each finding it names, and the issue or event the why names; read
+them with `hyp status G`. Make the worktree of step 9 on branch `record/<G>`,
+then go on with step 10 and the examples.
 
 1. **Read the event, the store and what the issue touches, then confirm the
    problem once.** Read the issue or event that points at the change,
@@ -287,14 +288,10 @@ the runner looks for no rivals until the owner unselects.
   cannot run to a Probe writer.
 - The hyp-statechart skill, beside this one: the model, its variants and its
   chart, with the statechart tool.
-- [scripts/draw_issue.py](scripts/draw_issue.py) `PAGE.json`: prints an
-  issue body from a rethink page's data file, with every item and an empty
-  holder table. Exit 1 when the data has a defect, 2 when a file cannot be
-  read.
-- [scripts/check_holders.py](scripts/check_holders.py) `BODY.md`: lists each
-  item of an issue body whose holder is missing, of the wrong kind, unknown to
-  the store or ended with no select. Exit 1 with defects, 2 when the body
-  cannot be read or `hyp` cannot run. Both scripts use the Python 3 standard
-  library only. Tests: `python3 -m unittest discover -s scripts/tests`.
+- [scripts/draw_issue.py](scripts/draw_issue.py) `PAGE.json` and
+  [scripts/check_holders.py](scripts/check_holders.py) `BODY.md`: used as "A
+  rethink page becomes an issue" says. Each also exits 2 when a file cannot be
+  read, and `check_holders.py` when `hyp` cannot run. Both use the Python 3
+  standard library only. Tests: `python3 -m unittest discover -s scripts/tests`.
 - [probe/run](probe/run): the generic Probe, a POSIX `sh` script. hyp runs it
   on macOS and Linux; `hyp try` exercises it, so it has no test of its own.

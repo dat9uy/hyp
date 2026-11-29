@@ -26,6 +26,11 @@ full: the owner may read only the last message, not the status before it.
      expect, marked "not built", and ask which readings the line means. A
      reading in words alone is not enough to write a floor from.
 
+   Put each case on the life of the Goal it acts on: the state it happens in
+   (`written`, `open`, `selected`, or ended by a land or a close) and the guard
+   that allows or refuses its act there, read from `hyp spec`. A case that a
+   guard already decides is not a reading: name the guard and ask nothing.
+
    A model print is a direction, never a verdict: the example written from the
    choice is still tried on H0 before the owner adds it (step 7), and a model result
    never counts at select. Use plain English and no model word other than the
