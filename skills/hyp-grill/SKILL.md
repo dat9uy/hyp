@@ -131,6 +131,17 @@ by a line of a written Goal that holds the item's words, and the grill
 sharpens that line with the owner before the Goal opens. A finding never
 holds a vague item: a finding is a fact, and a vague item is a want.
 
+A holder names a record that exists, never a placeholder id. Before a split
+of the items into Goals, draft each Goal of the split for the owner's add as a
+written Goal, its words and lines with no examples, so that each holder names
+a line the store holds. A split the owner drops is the owner's close of each
+of its Goals.
+
+An item whose words hold two wants that sit on two lines is split on the page
+into one item per want, with the hyp-rethinking skill, before its holders are
+written: a row takes one holder, and no check sees the want it leaves out.
+Draw the body again after the split.
+
 Run `python3 scripts/check_holders.py body.md` on the issue's current body
 (`gh issue view N --json body -q .body > body.md`) at every split of the
 items into Goals and before any report of done, in the clone that holds the
