@@ -1,0 +1,105 @@
+#!/bin/sh
+# Probe of line-2/finding-list-walk-go-run. The working directory is a copy of the subject.
+# It builds hyp from the subject, makes a test repository whose kept model
+# (goals/model/m.tla) tags the step SpecRead with the command 'hyp spec',
+# adds a test Goal whose one placed example line-1/a runs 'go run ./cmd/hyp spec',
+# commits the files the add wrote,
+# and records a finding that names that example on that commit,
+# then replaces the token G-TEST01 in the run section with the test Goal's id,
+# runs it in the test repository, prints its stdout, then a last line
+# "exit N" with its exit code. Setup output goes to stderr; a setup act that
+# fails exits 3.
+
+ex_cmd='go run ./cmd/hyp spec'
+with_finding=yes
+
+work=$(mktemp -d) || exit 3
+trap 'rm -rf "$work"' EXIT
+fail() { echo "probe: $*" >&2; exit 3; }
+
+# Build hyp from the subject before HOME changes: the Go cache is under HOME.
+mkdir -p "$work/bin" || fail "mkdir bin"
+CGO_ENABLED=0 go build -o "$work/bin/hyp" ./cmd/hyp >&2 || fail "go build failed"
+export PATH="$work/bin:$PATH"
+
+export HOME="$work/home"
+mkdir -p "$HOME" || fail "mkdir HOME"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export HYP_ACTOR=owner HYP_ROLE=owner
+
+repo="$work/repo"
+mkdir -p "$repo/goals/model" && cd "$repo" || fail "mkdir repo"
+git init -q >&2 || fail "git init"
+git config user.name owner || fail "git config user.name"
+git config user.email owner@example.invalid || fail "git config user.email"
+cat >goals/model/m.tla <<'TLA' || fail "write m.tla"
+---- MODULE m ----
+VARIABLE x
+
+Init == x = 0
+
+\* command: hyp spec
+SpecRead == x' = x
+
+Next == SpecRead
+
+Spec == Init /\ [][Next]_x
+
+TypeOK == x = 0
+====
+TLA
+printf 'SPECIFICATION Spec\n\nINVARIANTS\n    TypeOK\n' >goals/model/m.cfg || fail "write m.cfg"
+echo hello >greet.txt || fail "write greet.txt"
+git add -A >&2 || fail "git add base"
+git commit -q -m base >&2 || fail "commit base"
+base=$(git rev-parse HEAD) || fail "rev-parse base"
+
+# The test Goal's draft: one example line-1/a whose run is the command named,
+# and a Probe that ignores the run and prints hello, so the floor "bye" fails
+# on H0 and the example agrees with its gap line.
+draft=$(hyp draft path t) || fail "hyp draft path"
+[ -n "$draft" ] || fail "empty draft path"
+d="$draft/line-1/a"
+mkdir -p "$d/probe" || fail "mkdir $d"
+{
+  echo '-- words --'
+  echo 'The subject says bye.'
+  echo '-- run --'
+  echo "$ex_cmd"
+  echo '-- floor: contains --'
+  echo 'bye'
+} >"$d/example.txtar" || fail "write example.txtar"
+cat >"$d/probe/run" <<'PROBE' || fail "write test probe"
+#!/bin/sh
+echo hello
+echo "exit 0"
+PROBE
+chmod +x "$d/probe/run" || fail "chmod test probe"
+
+hyp add goal --base "$base" --words 'Say bye.' --line 'gap:the subject says bye.' \
+  --draft t >"$work/o" 2>"$work/e" || { cat "$work/o" "$work/e" >&2; fail "hyp add goal"; }
+cat "$work/o" >&2
+G=$(sed -n 's/^recorded \(G-[A-Z0-9]*\).*/\1/p' "$work/o" | head -n 1)
+[ -n "$G" ] || fail "no Goal id in add goal output"
+
+# Commit the files the add wrote, so the example folder is in git.
+git add -A goals .tree >&2 || fail "git add goal"
+git commit -q -m "goal $G" >&2 || fail "commit goal"
+held=$(git rev-parse HEAD) || fail "rev-parse goal commit"
+
+if [ "$with_finding" = yes ]; then
+  hyp finding add --fact "The example runs $ex_cmd." --evidence "goals/$G/line-1/a" \
+    --example "$G/line-1/a" --commit "$held" >&2 || fail "hyp finding add"
+fi
+
+# Replace G-TEST01 as a whole word only; twice, so adjacent tokens are both
+# replaced.
+w="s/(^|[^A-Za-z0-9_-])G-TEST01([^A-Za-z0-9_-]|\$)/\\1$G\\2/g"
+run=$(printf '%s\n' "$HYP_RUN" | sed -E -e "$w" -e "$w") || fail "sed run"
+
+tmp="$work/out"
+sh -c "$run" >"$tmp"
+code=$?
+cat "$tmp"
+if [ -n "$(tail -c 1 "$tmp")" ]; then echo; fi
+echo "exit $code"

@@ -1,0 +1,8 @@
+-- words --
+hyp finding list walk: a finding names an example that runs 'go run ./cmd/hyp spec', in a repository whose kept model tags the step SpecRead 'hyp spec'. hyp finding list gives that command the step SpecRead in the finding's walk.
+-- run --
+hyp finding list
+-- floor: contains --
+go run ./cmd/hyp spec: SpecRead
+-- ceiling --
+go run ./cmd/hyp spec: no step

@@ -1,0 +1,10 @@
+-- words --
+Variant cell: a model of 961 states, above the chart budget of 500, has a second example, 'tool inc; tool reset', whose walk prints 'kept' in place of 'cleared' under the variant BreakA. goal.md predicts that example fail under BreakA, and names it as the example that separates BreakA.
+-- run --
+out=$(mktemp -d); skills/hyp-statechart/scripts/statechart goals/G-TEST00/specs/goal.tla --config goals/G-TEST00/specs/goal.cfg --view goals/G-TEST00/specs/goal-view.mjs --out "$out/o" >/dev/null 2>&1; echo "tool exit $?"; ls "$out/o"; cat "$out/o/report.md" "$out/o/goal.md"
+-- floor: contains --
+| line-1/b | fail |
+-- floor: contains --
+| Separated by | line-1/b |
+-- ceiling --
+not predicted

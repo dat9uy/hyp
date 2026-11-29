@@ -1,0 +1,10 @@
+-- words --
+hyp status G walk: an example that runs 'go run ./cmd/hyp spec' takes no step of the kept model, because the walk matches only a command that starts with the tagged words. In a repository whose kept model tags the step SpecRead 'hyp spec', hyp status G gives that example's command the step SpecRead.
+-- run --
+hyp status G-TEST01
+-- floor: contains --
+go run ./cmd/hyp spec: SpecRead
+-- ceiling --
+go run ./cmd/hyp spec: no step
+-- findings --
+F-962GK4

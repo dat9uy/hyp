@@ -1,0 +1,8 @@
+-- words --
+No-separate part: a model of 9 states has one example, 'tool inc', which is met under the variant BreakA too. goal.md still prints the part 'BreakA: no example separates it', with the step no example takes.
+-- run --
+out=$(mktemp -d); skills/hyp-statechart/scripts/statechart goals/G-TEST00/specs/goal.tla --config goals/G-TEST00/specs/goal.cfg --view goals/G-TEST00/specs/goal-view.mjs --out "$out/o" >/dev/null 2>&1; echo "tool exit $?"; ls "$out/o"; cat "$out/o/report.md" "$out/o/goal.md"
+-- floor: contains --
+## BreakA: no example separates it
+-- floor: contains --
+The step no example takes: Reset

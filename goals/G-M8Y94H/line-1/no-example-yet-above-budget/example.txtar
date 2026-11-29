@@ -1,0 +1,12 @@
+-- words --
+No example yet: the statechart tool predicts no example of a model above the chart budget of 500 states, and the grill drafts the model before any example exists, so it gets no direction. For a model of 961 states and a Goal with no example, goal.md gives the part 'BreakA: no example separates it', with the step no example takes and what each build prints there.
+-- run --
+out=$(mktemp -d); skills/hyp-statechart/scripts/statechart goals/G-TEST00/specs/goal.tla --config goals/G-TEST00/specs/goal.cfg --view goals/G-TEST00/specs/goal-view.mjs --out "$out/o" >/dev/null 2>&1; echo "tool exit $?"; ls "$out/o"; cat "$out/o/report.md" "$out/o/goal.md"
+-- floor: contains --
+## BreakA: no example separates it
+-- floor: contains --
+The step no example takes: Reset
+-- ceiling --
+predicts no example
+-- findings --
+F-B1JNDM
