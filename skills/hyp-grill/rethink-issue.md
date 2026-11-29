@@ -105,9 +105,6 @@ talk needs no end: the items stay in the table, so the check reads them at
 any time.
 
 At the end of each Goal, the land and each remainder go to the tracking issue
-with their records: the land with its commit, and each remainder, a part the
-Goal left out or fixed only in part, with the finding or the written Goal that
-holds it. Write the new holder into the table and run the check again. With no
-tracking issue, each remainder is a finding only: record it with
-`hyp finding add`, and open no issue for it.
+as "After a land" in [re-grill.md](re-grill.md) says. Write each new holder
+into the table and run the check again.
 
