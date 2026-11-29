@@ -76,6 +76,44 @@ After each set of edits, run from the skill folder:
 
 Then look at each new or changed figure rendered, or say in the reply that you did not.
 
+## A chain of pages
+
+A rethink often finds a fact that its own concept cannot settle. The talk then goes one
+page deeper, sometimes several times. When the deepest page settles, its conclusion goes
+back up one page at a time.
+
+### Going down
+
+- Go down when the owner asks to rethink one fact of the page. Also go down when you
+  cannot back a claim from the code, the spec or the model: that gap is the next event.
+- The fact gets a new page with a new id. Its section 1 names the parent page and the
+  parent item as its event, in that item's `source`.
+- On the parent, the item that raised the fact stays Open, and its source names the new
+  page. While the child is open, change the parent only when the owner asks. What the
+  child decides waits for the way back up.
+
+### Hold the chain
+
+- End each reply in a chain with the chain, top page first. Give each page, its concept
+  and what it waits on, and mark the page you work on now.
+
+### Coming back up
+
+- Go back up when the owner asks, or when the deepest page has no open question left.
+  Rewrite one page at a time, nearest parent first, up to the top page.
+- Each Owner said item of the child that bears on the parent enters the parent as a
+  requirement. It keeps the tag and the exact quote, and its source is the child item.
+- Test each approach of the parent against those requirements again. Remove or rebuild
+  an approach that breaks one, and say which in the reply. The page keeps its id.
+- The parent's Open item that raised the child stays Open. Show the child's answer beside
+  it as Proposed, and ask the owner.
+- Check again each "today" fact of the parent that the child's work touched. Then sweep
+  the parent, as "After each decision, sweep the page" says.
+- The chain is done when the top page, the one with the real event, is rewritten and its
+  open questions are in front of the owner. Hand only the top page to hyp-grill: its
+  requirements carry the owner's words from every page below, and a child's Proposed
+  items were never decided.
+
 ## The reply after an update
 
 Say what changed on the page and which tags moved, in a few lines. End with the open
