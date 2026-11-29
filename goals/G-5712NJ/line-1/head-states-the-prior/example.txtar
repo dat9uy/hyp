@@ -1,0 +1,12 @@
+-- words --
+The head states the prior before any event kind: above the events, hyp spec prints the prior, that evidence is always about one H0, and that two Goals add nothing new, with each rule of two Goals marked as an exception.
+-- run --
+go run ./cmd/hyp spec | sed '/^events:/q'
+-- floor: contains --
+prior
+-- floor: contains --
+one H0
+-- floor: contains --
+nothing new
+-- floor: contains --
+two Goals

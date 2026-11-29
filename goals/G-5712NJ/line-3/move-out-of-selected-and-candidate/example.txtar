@@ -1,0 +1,12 @@
+-- words --
+The move prints apart: in the guards list, the entries of the guards Selected and Candidate no longer hold the clause about a merge commit or a move above the select.
+-- run --
+go run ./cmd/hyp spec | awk '/^[A-Za-z][A-Za-z0-9 ]*:/{p=($0 ~ /^guards:/)} p' | grep -E '^ +(Selected|Candidate) .*rule:'
+-- floor: contains --
+Selected
+-- floor: contains --
+Candidate
+-- ceiling --
+merge commit
+-- ceiling --
+a move above the select
