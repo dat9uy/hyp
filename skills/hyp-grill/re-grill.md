@@ -77,9 +77,19 @@ owner put in a line and what the owner left out.
 4. **Then show the build's output**, from `hyp try G LINE/CASE --commit C`,
    byte for byte, beside H0's output. Write no summary of your own: the owner
    reads outputs and code, not prose about them.
-5. **Each case ends in the owner's words:**
+5. **Each case ends in the owner's words.** First check whether the case may
+   hold the select. It may for two reasons only. The build's output is worse
+   than H0's: it loses something that H0 gives, like an end, a report or a
+   step. Or the case falls under a reading the owner chose for a line
+   ([examples.md](examples.md), step 1). For any other case, offer only
+   "It fits" and "A finding". Without this check, a line with open
+   words never ends. Each build stops somewhere, and the next case lies just
+   past it. "Any state count" is such a line.
    - **It fits.** Keep nothing. `hyp try` saves cells in this clone's trace
      only, so the walk adds nothing to git. Commit no walk folder.
+   - **A finding.** The build misses the owner's answer, and the case may not
+     hold the select. Record it with `hyp finding add`, with the case as its
+     evidence. It is a remainder of the land, listed under "Not covered".
    - **Hold it, and a line's words cover it.** This is an adjust. The owner
      unselects. The case becomes a new example key on that line, and is
      placed. Its floor is the owner's answer, or, after "either is fine" or
