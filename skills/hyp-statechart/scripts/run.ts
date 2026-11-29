@@ -483,9 +483,32 @@ export async function check(specFile: string, configFile: string): Promise<Check
           paths: undefined,
           properties,
           drawing,
+          walkGraph: graph,
         };
       }
     }
+    // Above the chart budget the chart draws only the bug paths, but the Goal
+    // part still walks the whole state graph: a dump run of the config as
+    // written, with no rule, bounded at RERUN_STATES. A dump that reaches the
+    // bound gives no walk graph, since a cut graph would predict from part of
+    // the model.
+    const dump = await runJava("WalkRun", "tlc2.TLC", [
+      "-tool",
+      ...PINNED_FLAGS,
+      "-deadlock",
+      ...config("WalkRun", spec.written, ["CONSTRAINT ChartBound"]),
+      "-dump",
+      "dot,actionlabels",
+      path.join(dir, "walk"),
+      "ChartBound",
+    ]);
+    const walkFile = path.join(dir, "walk.dot");
+    const walkGraph =
+      dump.status === 0 &&
+      fs.existsSync(walkFile) &&
+      readVerdict(messagesOf(dump.output)).distinct < RERUN_STATES
+        ? parseDot(fileLines(walkFile))
+        : undefined;
     const drawn = pathGraph(spec.variables);
     const paths: Bug[] = [];
     for (const rule of rules) {
@@ -499,6 +522,7 @@ export async function check(specFile: string, configFile: string): Promise<Check
       paths,
       properties: propertiesWith(drawn.lasso),
       drawing: undefined,
+      walkGraph,
     };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

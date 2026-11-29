@@ -1,0 +1,54 @@
+stateDiagram-v2
+  s0: before a read: hyp spec
+  s1: before a read: bin/hyp spec
+  s2: before a read: echo hyp spec
+  s3: before a read: go run ./cmd/hyp spec
+  s4: hyp status G read hyp spec
+  s5: the tool read many states, go run ./cmd/hyp spec
+  s6: the tool read many states, tool inc
+  s7: the tool read few states, go run ./cmd/hyp spec
+  s8: the tool read few states, tool inc
+  s9: hyp finding list read hyp spec
+  s10: hyp status G read bin/hyp spec
+  s11: hyp status G read echo hyp spec
+  s12: hyp status G read go run ./cmd/hyp spec
+  s13: hyp finding list read bin/hyp spec
+  s14: hyp finding list read echo hyp spec
+  s15: hyp finding list read go run ./cmd/hyp spec
+  [*] --> s0
+  s0 --> s1: you add a test Goal
+  s0 --> s2: you add a test Goal
+  s0 --> s3: you add a test Goal
+  s0 --> s4: you read hyp status G
+  s0 --> s5: the statechart tool runs
+  s0 --> s6: the statechart tool runs
+  s0 --> s7: the statechart tool runs
+  s0 --> s8: the statechart tool runs
+  s1 --> s0: you add a test Goal
+  s1 --> s2: you add a test Goal
+  s1 --> s3: you add a test Goal
+  s1 --> s5: the statechart tool runs
+  s1 --> s6: the statechart tool runs
+  s1 --> s7: the statechart tool runs
+  s1 --> s8: the statechart tool runs
+  s1 --> s10: you read hyp status G
+  s2 --> s0: you add a test Goal
+  s2 --> s1: you add a test Goal
+  s2 --> s3: you add a test Goal
+  s2 --> s5: the statechart tool runs
+  s2 --> s6: the statechart tool runs
+  s2 --> s7: the statechart tool runs
+  s2 --> s8: the statechart tool runs
+  s2 --> s11: you read hyp status G
+  s3 --> s0: you add a test Goal
+  s3 --> s1: you add a test Goal
+  s3 --> s2: you add a test Goal
+  s3 --> s5: the statechart tool runs
+  s3 --> s6: the statechart tool runs
+  s3 --> s7: the statechart tool runs
+  s3 --> s8: the statechart tool runs
+  s3 --> s12: you read hyp status G
+  s0 --> s9: you read hyp finding list
+  s1 --> s13: you read hyp finding list
+  s2 --> s14: you read hyp finding list
+  s3 --> s15: you read hyp finding list

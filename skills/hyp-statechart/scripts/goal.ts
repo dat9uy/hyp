@@ -13,7 +13,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readConfig } from "./frontends/config.ts";
-import type { CheckedView, CheckResult, Graph, Vars } from "./ir.ts";
+import { type CheckedView, type CheckResult, type Graph, RERUN_STATES, type Vars } from "./ir.ts";
 import { check } from "./run.ts";
 
 const SEARCH_LIMIT = 500_000;
@@ -349,6 +349,29 @@ export function shellCommands(script: string) {
   return cmds;
 }
 
+// programWords is the words of a command with the program it runs named as
+// a tag names it: a program run by its path, such as bin/hyp or ./hyp, by the
+// last element of the path, hyp; and go run of a package of the commit, such
+// as go run ./cmd/hyp spec, by the package's last element and the words after
+// it, hyp spec. Any other command keeps its words.
+export function programWords(words: string[]): string[] {
+  const base = (w: string) => {
+    const name = path.posix.basename(w.replace(/\/+$/, ""));
+    return name === "" || name === "." || name === ".." ? undefined : name;
+  };
+  if (words[0] === "go" && words[1] === "run") {
+    const i = words.findIndex((w, j) => j >= 2 && !w.startsWith("-"));
+    if (i < 0 || !words[i].startsWith(".")) return words;
+    const name = base(words[i]);
+    return name ? [name, ...words.slice(i + 1)] : words;
+  }
+  if (words.length && words[0].includes("/")) {
+    const name = base(words[0]);
+    if (name) return [name, ...words.slice(1)];
+  }
+  return words;
+}
+
 // A command step of an example: the action of the model that a command of
 // its Probe or of its run section takes. run is true for a command of the
 // run section: only its prints are matched against the example.
@@ -362,10 +385,12 @@ export type CommandWalk =
 // commandWalk is the walk of the commands an example's Probe and its run
 // section call, in the order they call them. A Probe command that refers to
 // $HYP_RUN stands for the commands of the run section; with no Probe, the
-// walk is the run section's commands. A command of another program, such as
-// echo or mkdir, takes no step of the model.
+// walk is the run section's commands. A command matches a tag by its
+// programWords, so bin/hyp spec and go run ./cmd/hyp spec take the step of
+// hyp spec. A command of another program, such as echo or mkdir, takes no
+// step of the model.
 export function commandWalk(ex: Example, commands: Map<string, string>): CommandWalk {
-  const tags = [...commands].map(([action, command]) => ({ action, words: command.split(/\s+/) }));
+  const tags = [...commands].map(([action, command]) => ({ action, words: programWords(command.split(/\s+/)) }));
   tags.sort((a, b) => b.words.length - a.words.length);
   const programs = new Set(tags.map((t) => t.words[0]));
   const steps: CommandStep[] = [];
@@ -376,10 +401,11 @@ export function commandWalk(ex: Example, commands: Map<string, string>): Command
         take(ex.run, true);
         continue;
       }
-      const tag = tags.find((t) => t.words.every((w, i) => c.words[i] === w));
+      const words = programWords(c.words);
+      const tag = tags.find((t) => t.words.every((w, i) => words[i] === w));
       if (tag) steps.push({ action: tag.action, command: tag.words.join(" "), run });
-      else if (programs.has(c.words[0])) {
-        const name = c.words.slice(0, 2).join(" ");
+      else if (programs.has(words[0])) {
+        const name = words.slice(0, 2).join(" ");
         if (!unknown.includes(name)) unknown.push(name);
       }
     }
@@ -714,7 +740,7 @@ export async function goalReport(
     }
     broken.set(run.v, rules.filter((x) => out.includes(x)));
     notChecked.set(run.v, rules.filter((x) => skipped.includes(x)));
-    models.set(run.v, r.paths ? undefined : modelOf(r.graph, view));
+    models.set(run.v, r.walkGraph ? modelOf(r.walkGraph, view) : undefined);
   }
 
   // Write one variant config per variant.
@@ -746,7 +772,7 @@ export async function goalReport(
   // actions with the commands of the system, each example is predicted from
   // the walk of the commands its Probe and its run section call; a model with
   // no command tag falls back to the shortest walk whose prints meet it.
-  const baseModel = base.paths ? undefined : modelOf(base.graph, view);
+  const baseModel = base.walkGraph ? modelOf(base.walkGraph, view) : undefined;
   const commands = commandsOf(fs.readFileSync(specFile, "utf8"));
   const plans = new Map<string, Plan>();
   for (const ex of goal.examples) {
@@ -816,7 +842,7 @@ export async function goalReport(
   if (!baseModel)
     out.push(
       "",
-      "The model has more states than the chart budget, so the tool finds no walk and predicts no example.",
+      `The model has ${RERUN_STATES.toLocaleString("en-US")} states or more, so the tool finds no walk and predicts no example.`,
     );
   for (const f of failed) out.push("", `The tool could not run variant ${f}`);
 
@@ -922,7 +948,7 @@ export async function goalReport(
       }
     }
   }
-  if (!baseModel) for (const ex of goal.examples) toTry.push(`- ${ex.key}: the model has more states than the chart budget.`);
+  if (!baseModel) for (const ex of goal.examples) toTry.push(`- ${ex.key}: the model has ${RERUN_STATES.toLocaleString("en-US")} states or more.`);
   if (toTry.length && variants.length)
     out.push(
       "",

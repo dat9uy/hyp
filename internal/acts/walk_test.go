@@ -31,3 +31,24 @@ func TestCommandWords(t *testing.T) {
 		t.Errorf("commandWords = %q, want %q", got, want)
 	}
 }
+
+func TestWalkOnOwnBuild(t *testing.T) {
+	steps := []keptStep{{name: "SpecRead", words: []string{"hyp", "spec"}}}
+	cases := []struct{ run, want string }{
+		{"hyp spec", "SpecRead"},
+		{"go run ./cmd/hyp spec", "SpecRead"},
+		{"go run -race ./cmd/hyp/ spec --x", "SpecRead"},
+		{"bin/hyp spec", "SpecRead"},
+		{"\"$work/bin/hyp\" spec", "SpecRead"},
+		{"echo hyp spec", ""},
+		{"go run ./cmd/hyp", ""},
+		{"go run example.com/hyp spec", ""},
+		{"bin/hyp status", ""},
+	}
+	for _, c := range cases {
+		w := walkOn(steps, c.run)
+		if len(w.Steps) != 1 || w.Steps[0].Step != c.want {
+			t.Errorf("walkOn(%q) = %+v, want step %q", c.run, w.Steps, c.want)
+		}
+	}
+}

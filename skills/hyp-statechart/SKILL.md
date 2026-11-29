@@ -152,8 +152,11 @@ may change.
      the rule out of the check config and name it in the hand-off;
    - for each example, its walk: the actions of the commands its Probe and
      its run section call, in the order they call them, and what the run
-     section prints. A command of another program, such as `echo` or
-     `mkdir`, takes no step. With no `command:` comment in the module, the
+     section prints. A command takes the step whose `command:` words it
+     starts with. A command that runs the program by its path, such as
+     `bin/hyp spec`, or that runs the commit's own build with `go run`, such
+     as `go run ./cmd/hyp spec`, takes the step of `hyp spec`. A command of
+     another program, such as `echo` or `mkdir`, takes no step. With no `command:` comment in the module, the
      walk is the shortest walk whose prints meet the example, which can set
      up another case than the example's Probe;
    - each example the tool cannot predict, and why: its Probe or run section
@@ -161,7 +164,8 @@ may change.
      print of its walk gives its floors, under the check config or any
      variant, so it is outside the model's prints; or the model has more than
      one start case and the Probe writes files before its run section, so
-     the tool cannot see the example's start case. The tool lists each such
+     the tool cannot see the example's start case; or the model has 100,000
+     states or more, so the tool walks none of it. The tool lists each such
      example to try on every variant;
    - for each example and each variant, whether the example is met under that
      variant, predicted from the model alone by following the example's walk,
@@ -173,7 +177,10 @@ may change.
 
    The chart has a budget of 500 states, counted by TLC on the config as
    written; above it the tool draws only the bug paths, or no chart when no
-   rule breaks. Never make the checked model smaller to fit the budget, such
+   rule breaks. The budget is only the chart's: up to 100,000 states the tool
+   still walks the whole model for `goal.md`, so it gives each example its
+   walk and its predictions, and each variant that no example separates its
+   part, also before any example exists. Never make the checked model smaller to fit the budget, such
    as by dropping a cause, an action or a rule: the rules would then hold on
    fewer states than the hand-off claims. Write a second config, such as
    `chart.cfg`, with smaller constants for the chart, and keep both configs.

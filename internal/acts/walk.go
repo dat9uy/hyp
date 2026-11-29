@@ -16,8 +16,11 @@ import (
 // kept model it takes there. A step is a definition of the kept model tagged
 // with the command it takes (\* command: X); a command takes the step whose
 // command its words start with, the longest when two do. A command that
-// takes no step, such as echo, reads "no step". hyp calculates every walk
-// from the example and the kept model at the commit; no one writes it.
+// runs a program by its path, such as bin/hyp spec, or that runs the
+// commit's own build with go run, such as go run ./cmd/hyp spec, has the
+// words of that program, hyp spec. A command that takes no step, such as
+// echo, reads "no step". hyp calculates every walk from the example and the
+// kept model at the commit; no one writes it.
 
 // WalkStep is one command of a run section and the name of the step of the
 // kept model it takes, or "" when it takes none.
@@ -95,11 +98,12 @@ func WalkRead(root string, read *events.CommitRead, hash string) (Walk, error) {
 func walkOn(steps []keptStep, run string) Walk {
 	w := Walk{Kept: true}
 	for _, cmd := range RunCommands(run) {
-		words := commandWords(cmd)
+		words := programWords(commandWords(cmd))
 		best, n := "", 0
 		for _, s := range steps {
-			if len(s.words) > n && len(s.words) <= len(words) && slices.Equal(words[:len(s.words)], s.words) {
-				best, n = s.name, len(s.words)
+			tag := programWords(s.words)
+			if len(tag) > n && len(tag) <= len(words) && slices.Equal(words[:len(tag)], tag) {
+				best, n = s.name, len(tag)
 			}
 		}
 		w.Steps = append(w.Steps, WalkStep{Command: cmd, Step: best})
@@ -223,6 +227,37 @@ func RunCommands(run string) []string {
 	}
 	flush()
 	return cmds
+}
+
+// programWords is the words of a command with the program it runs named as
+// a tag names it: a program run by its path, such as bin/hyp or ./hyp, by the
+// last element of the path, hyp; and go run of a package of the commit, such
+// as go run ./cmd/hyp spec, by the package's last element and the words after
+// it, hyp spec. Any other command keeps its words.
+func programWords(words []string) []string {
+	if len(words) >= 2 && words[0] == "go" && words[1] == "run" {
+		for i := 2; i < len(words); i++ {
+			w := words[i]
+			if strings.HasPrefix(w, "-") {
+				continue
+			}
+			if !strings.HasPrefix(w, ".") {
+				return words
+			}
+			name := path.Base(strings.TrimRight(w, "/"))
+			if name == "." || name == ".." || name == "/" {
+				return words
+			}
+			return append([]string{name}, words[i+1:]...)
+		}
+		return words
+	}
+	if len(words) > 0 && strings.Contains(words[0], "/") {
+		if name := path.Base(strings.TrimRight(words[0], "/")); name != "." && name != ".." && name != "/" {
+			return append([]string{name}, words[1:]...)
+		}
+	}
+	return words
 }
 
 // assignment is a shell word that sets a variable for the command after it.
