@@ -44,7 +44,7 @@ hyp keeps a record only for what someone learned from it. Three things are learn
 - **A Goal names the findings that bear on its want.** You name a finding when you add the Goal, with `hyp add goal --finding F`. The grill names it in an example. That name is the fold: a state of the finding, not an act.
 - **You learn a want.** You see a consequence, such as an output, a stop or a finding. Then you state a want: a line of a new Goal, or a decline of a finding that you do not want fixed. Only you add a want. An agent can show a fact and ask.
 
-An issue tracks the process toward a want: the event, your decisions and the split into Goals. The want itself is a Goal, a snapshot of it at the moment you add it. The issue closes when each want it tracks is held by an added Goal.
+An issue tracks the process toward a want: the event, your decisions and the split into Goals. The want itself is a Goal, a snapshot of it at the moment you add it. The issue closes when the last Goal that holds a want of it has landed.
 
 The loop joins the three:
 

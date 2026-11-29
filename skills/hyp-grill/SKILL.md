@@ -69,13 +69,12 @@ The issue is the owner's record, not a rule for the runner:
 - **A "Not covered" item that another open issue owns** (it waits on that
   issue's change, or that issue decides it) goes to that issue too, with the
   owner's words, and the hand-off names that issue.
-- **The issue closes when each want it tracks is held by an added Goal.** An
-  issue tracks the process toward a want: the event, the owner's decisions,
+- **The issue closes when the last Goal that holds a want of it has landed.**
+  An issue tracks the process toward a want: the event, the owner's decisions,
   the split into Goals and where each stands. A Goal is the snapshot of one
-  want. When the want splits into several Goals, the issue stays open until
-  the last one is added: the record PR of each earlier Goal says "Part of #N",
-  and the record PR of the last says "Closes #N". Decisions made after an add
-  still go to that issue. A want whose lines are already known needs no issue.
+  want. Each PR of a Goal says "Part of #N", and the PR of the last land says
+  "Closes #N". Decisions made after an add still go to that issue. A want
+  whose lines are already known needs no issue.
 - **One event gets one issue, and the Goals are its split.** A page, or a chain
   of pages that one event started, becomes one issue: the top page is the
   body, and each page below it is one comment. The work splits into
@@ -126,10 +125,11 @@ Write each holder as the owner decides. Each tag has its kind of holder:
 - **Any tag**: the owner's close of the item, `close: "WORDS"`, in the
   owner's words.
 
-An item too vague for a sharp line is held by a line of a written Goal that
-holds the item's words, and the grill sharpens that line with the owner
-before the Goal opens. A finding never holds a vague item: a finding is a
-fact, and a vague item is a want.
+Several items may name one line, and an item carried from a page below takes
+the holder of the item it repeats. An item too vague for a sharp line is held
+by a line of a written Goal that holds the item's words, and the grill
+sharpens that line with the owner before the Goal opens. A finding never
+holds a vague item: a finding is a fact, and a vague item is a want.
 
 Run `python3 scripts/check_holders.py body.md` on the issue's current body
 (`gh issue view N --json body -q .body > body.md`) at every split of the
