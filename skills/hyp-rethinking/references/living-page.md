@@ -30,8 +30,6 @@ after item, and the page must say at every moment what is decided and what is pr
   marker, no "later" tag and no field for the old words: the backups hold them.
 - Quote the owner exactly inside quote marks. A paraphrase is not a quote.
 - An item the owner left for later stays tagged "Open", not dropped.
-- The tags are `Owner said`, `Proposed`, `Open`, `Fact` and `Hypothetical`. The checker
-  refuses any other.
 
 ## After each decision, sweep the page
 
@@ -55,14 +53,9 @@ contradicts the decision.
 
 ## Keep the page whole
 
-After each set of edits, run from the skill folder:
-
-1. `python3 scripts/check_items.py <page>.json`. It names each defect of the data by its
-   code and path, as the script's header lists them. Fix each one in the data file
-   until it exits 0.
-2. `python3 scripts/draw_page.py <page>.json <page>.html`, which draws the page again.
-3. `python3 scripts/check_page.py <page>.html`. Fix what it reports in the data file,
-   then draw again. It checks four things that went wrong by hand:
+After each set of edits, run the three steps of "Output" in SKILL.md again: check the
+data, draw the page, check the page. `check_page.py` checks four things that went wrong
+by hand:
 
 - Section numbers run in order, and no "section N" reference points at a missing section.
   It cannot tell whether a reference points at the *right* section; read the ones near
