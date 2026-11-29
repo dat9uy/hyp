@@ -55,6 +55,16 @@ A decision that no example checks is a gap: the grill reports it under
 sees what the examples cannot catch. It is never passed to the runner as an
 extra rule.
 
+## One voice for the owner
+
+Every sentence you write for the owner follows "The voice" and "Hard no" in
+[voice.md](voice.md). Read it before your first question. It holds for:
+
+- each reply, question and option, and the restatement of step 1;
+- the words and lines, the hand-off and each comment you post.
+
+A quote of the owner keeps the owner's words.
+
 ## The issue holds the decisions
 
 A chat, a local page and a memory note are read by no one else, so what the
@@ -225,10 +235,14 @@ the runner looks for no rivals until the owner unselects.
   each decision of the owner in the owner's words, and each "Not covered" item another open issue owns is on that issue.
 - The hand-off ends with the sentence that `hyp status G` prints the
   runner's Start prompt.
+- Every sentence you wrote for the owner passes the check of
+  [voice.md](voice.md).
 
 ## Resources
 
 - [run-rules.md](run-rules.md): the run part. Give it to the runner of the Goal.
+- [voice.md](voice.md): the voice of every sentence the owner reads. The
+  hyp-rethinking skill writes its pages in it too.
 - [re-grill.md](re-grill.md): the re-grill, at a stop for the owner, and the
   steps after a land.
 - [model.md](model.md): drafting the Goal's model and asking about its

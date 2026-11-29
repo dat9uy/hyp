@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.3.0
+  version: 2.4.0
 ---
 
 # Rethinking
@@ -57,8 +57,8 @@ rethink below only when a slot has no home, or the owner asks for it.
 2. **Gather the facts first.** Read the project's principles or philosophy, its glossary,
    its specs and the code that hold the concept. Every "today it works like this" claim cites a file and line or an id
    the reader can check. Look up each word you plan to use in the glossary before you
-   use it: a word with a fixed project meaning (for example "round") misleads when used
-   loosely. Then read what the owner already decided about the concept: the record
+   use it, and keep it in its glossary sense, as the voice of "Output" says. Then read
+   what the owner already decided about the concept: the record
    that points at it, every record it cites, with their comments, and any earlier
    rethink page on the concept. A later comment can replace a body's decision, and a
    closed or landed record still holds decisions nothing has built yet.
@@ -130,10 +130,10 @@ rethink below only when a slot has no home, or the owner asks for it.
 
 ## Output
 
-Write every sentence in the voice of `references/public-doc-voice.md`: read it and apply
-its "The voice" and "Hard no" rules. Its "Structure that works" section does not apply;
-use the page structure in `references/page-shape.md`. Keep project terms, CLI words and
-ids exactly as written in the project.
+Write every sentence in the voice of the hyp-grill skill's `voice.md`: read it and apply
+its "The voice" and "Hard no" rules. Take the page structure from
+`references/page-shape.md`. Keep project terms, CLI words and ids exactly as written in
+the project.
 
 The page is data first. Write its items, parties and approaches in a data file, as
 `references/page-shape.md`, "The data file", says, under the project's plans or visuals
@@ -165,8 +165,8 @@ read `references/section-grill.md`.
   in a diagram on the shared canvas. Section 8 holds a visual comparison.
 - `scripts/check_items.py` exits 0 on the data file, and the page is drawn from it.
 - Every claim carries a source tag, every sentence passes the "The voice"
-  rules of `references/public-doc-voice.md` (a descriptive sentence has 25 words or
-  fewer), and no item from its "Hard no" list remains.
+  rules of the hyp-grill skill's `voice.md` (a sentence has one main clause and 25 words
+  or fewer), and no item from its "Hard no" list remains.
 - After an update: the checks in `references/living-page.md` pass.
 - In a chain: each page above the one you changed either waits on it or was rewritten
   from it, and the reply shows the chain.
@@ -184,7 +184,8 @@ read `references/section-grill.md`.
   words. Read it for a section grill or an event walk.
 - `references/page-review.md`: how a second session reviews a page another session
   writes, round by round, and what it sends to the owner.
-- `references/public-doc-voice.md`: the voice every sentence of the page is written in.
+- The hyp-grill skill's `voice.md`, beside this one: the voice every sentence of the page
+  is written in. hyp-grill is installed with every copy of this skill.
 - The data file, its checker and its drawing take their ideas from ak-render (MIT). No
   code is copied from it, and no AgentKit tool is needed.
 - `scripts/check_items.py <page>.json`: refuses a data file with exit 1 and names each
