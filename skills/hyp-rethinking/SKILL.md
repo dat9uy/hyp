@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.2.1
+  version: 2.2.2
 ---
 
 # Rethinking
@@ -80,6 +80,9 @@ rethink below only when a slot has no home, or the owner asks for it.
    detail. For each, give the rows of the approach table in
    `references/page-shape.md`, including how the real event runs under it. An approach
    that removes or moves a concept a principle names says so, and cites the principle.
+   When the owner asks for a combination of two approaches, add it as a fourth approach
+   with the same table and diagram, and say which of its steps come from which. The
+   first three still differ in kind.
 7. **Prefer what exists.** When an approach lands on an existing concept of the system,
    say so and reuse it. Two approaches that collapse into one existing concept become
    one approach; name why.
@@ -142,6 +145,7 @@ Open the drawn page when the runtime can open one. Otherwise write the same stru
 Markdown in the reply, with a Mermaid diagram per approach. When the exercise runs again
 on a smaller concept, make a new page and keep the chain as `references/living-page.md`,
 "A chain of pages", says: the parent waits on the child, and the conclusion goes back up.
+Before the top page goes to hyp-grill, read "The combined page" there.
 
 When the owner asks to update a page, or decides items on it, read
 `references/living-page.md` first: it holds how tags move, the sweep after each decision,

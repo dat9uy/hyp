@@ -7,8 +7,7 @@ after item, and the page must say at every moment what is decided and what is pr
 
 - Edit the page's data file in place, under the project's plans or visuals folder, and
   draw the page again from it. The data file in the project is the only source. A copy
-  kept in a temporary folder is lost with the session. Never edit the drawn HTML: the
-  next draw replaces it.
+  kept in a temporary folder is lost with the session.
 - Before each edit, copy the data file to a backup named for the change. A wrong edit is
   then one copy away from undone, and the backups are the page's history.
 - Make each edit a replacement that must match exactly once, and stop when it does not.
@@ -96,16 +95,40 @@ back up one page at a time.
   Rewrite one page at a time, nearest parent first, up to the top page.
 - Each Owner said item of the child that bears on the parent enters the parent as a
   requirement. It keeps the tag and the exact quote, and its source is the child item.
+  The item that records the child's chosen approach is one of them.
 - Test each approach of the parent against those requirements again. Remove or rebuild
   an approach that breaks one, and say which in the reply. The page keeps its id.
-- The parent's Open item that raised the child stays Open. Show the child's answer beside
-  it as Proposed, and ask the owner.
+- The parent's Open item that raised the child stays Open. Show beside it, as Proposed,
+  the answer you read from the child for that question, and ask the owner.
 - Check again each "today" fact of the parent that the child's work touched. Then sweep
   the parent, as "After each decision, sweep the page" says.
 - The chain is done when the top page, the one with the real event, is rewritten and its
   open questions are in front of the owner. Hand only the top page to hyp-grill: its
   requirements carry the owner's words from every page below, and a child's Proposed
-  items were never decided.
+  items were never decided. Write the combined page first when the next section asks for
+  one.
+
+### The combined page
+
+Write it when the owner asks for one report of the chain, or when two or more pages of
+the chain hold a chosen approach. It is a read for the owner before any issue exists. It
+is not a source: the issue is drawn from the top page's data file. Write it as one file
+beside the data files, in HTML or Markdown, in this order. It has no data file, and the
+page checks do not run on it.
+
+1. The one problem behind the pages, in three points or fewer.
+2. What was chosen: one block for each page, with the page, the approach, and only its
+   Owner said items.
+3. Each open finding that the events name, against the chosen approaches: answered,
+   likely and not verified, needs a new rule or a new line of output, or outside. Give the count of each.
+4. The builds that the choices make, in the order they depend on each other. Mark the
+   order as proposed until the owner rules on it.
+5. What was not verified.
+6. What is left open, and who set it aside.
+
+Record that an approach is chosen only in the owner's words, as an Owner said item of
+that page. When the owner's answers imply an approach, show the page and the approach
+you read from them, and ask.
 
 ## The reply after an update
 
