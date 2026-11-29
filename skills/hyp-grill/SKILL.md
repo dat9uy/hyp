@@ -76,6 +76,12 @@ The issue is the owner's record, not a rule for the runner:
   the last one is added: the record PR of each earlier Goal says "Part of #N",
   and the record PR of the last says "Closes #N". Decisions made after an add
   still go to that issue. A want whose lines are already known needs no issue.
+- **One event gets one issue, and the Goals are its split.** A page, or a chain
+  of pages that one event started, becomes one issue. The work splits into
+  Goals, and a Goal that needs another names it with `--from`. Open no
+  sub-issue: no holder is an issue, so an item parked in one never passes the
+  holder check. A part too vague for a sharp line is held as "Write each
+  holder" below says. A second issue is for a second event.
 - **A record cites only what others can read**: an issue, a PR or a commit.
   Never a gitignored or local file, such as a design page, a report or a
   memory note, in the Goal's words, a `--why` or a comment.
