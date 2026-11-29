@@ -1,0 +1,12 @@
+-- words --
+Each sentence of the head names the states it rests on: above the events, hyp spec names written, open, selected and ended.
+-- run --
+go run ./cmd/hyp spec | sed '/^events:/q'
+-- floor: contains --
+written
+-- floor: contains --
+open
+-- floor: contains --
+selected
+-- floor: contains --
+ended

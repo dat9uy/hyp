@@ -1,0 +1,6 @@
+-- words --
+The guards list keeps only the rules of one Goal: under the heading guards, hyp spec prints none of Same base, Landed first, Own path and One in work.
+-- run --
+go run ./cmd/hyp spec | awk '/^[A-Za-z][A-Za-z0-9 ]*:/{p=($0 ~ /^guards:/)} p' | grep -cE '^ +(Same base|Landed first|Own path|One in work)( |\[|\(|,)'
+-- floor: equals --
+0

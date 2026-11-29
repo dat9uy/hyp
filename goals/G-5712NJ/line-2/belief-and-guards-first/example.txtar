@@ -1,0 +1,8 @@
+-- words --
+The states come before the events, each with its belief: above the events, hyp spec prints each state's belief and the guards that stop its moves.
+-- run --
+go run ./cmd/hyp spec | sed '/^events:/q'
+-- floor: contains --
+belief:
+-- floor: contains --
+does not allow

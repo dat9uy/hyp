@@ -1,0 +1,12 @@
+-- words --
+The rules of two Goals print in their own part: under a heading rules of two Goals, hyp spec prints Same base, Landed first, Own path and One in work.
+-- run --
+go run ./cmd/hyp spec | awk '/^[A-Za-z][A-Za-z0-9 ]*:/{p=($0 ~ /^rules of two Goals/)} p' | grep -E '^ +(Same base|Landed first|Own path|One in work)( |\[|\(|,)'
+-- floor: contains --
+Same base
+-- floor: contains --
+Landed first
+-- floor: contains --
+Own path
+-- floor: contains --
+One in work
