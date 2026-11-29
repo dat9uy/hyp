@@ -102,23 +102,30 @@ holds each item until a record holds it.
    page's sections that hold items, in page order, each item with its id, tag
    and text, and a holder table, `| Item | Tag | Holder |`, with one row for
    each item and its holder empty. It draws nothing while the data has a
-   defect, and exits 1.
+   defect, and exits 1. An item whose text or source names this conversation
+   or a local file, such as a page file `NAME.html` or a path under `/` or
+   `~/`, is a defect (`local-source`): cite an issue, a PR, a commit, or a
+   file of the repository at a commit instead.
 3. The grill opens the issue with that body:
    `gh issue create --title "PAGE TITLE" --body-file body.md`. When the page
    changes, draw the body again, carry over each holder already written, and
    replace the issue's body with `gh issue edit N --body-file body.md`.
-4. For a chain of pages, draw each page below the top the same way, cut its
-   `## Holders` section, and post it with `gh issue comment N --body-file`.
-   A comment is evidence: the holder check reads only the body, so a decision
-   counts only as a row of the body. Then post one comment that lists the
-   chain, top page first: each page, its chosen approach and its comment.
+4. For a chain of pages, draw them into one body, top page first:
+   `python3 scripts/draw_issue.py TOP.json BELOW.json ... > body.md`. Each
+   page's sections carry its id, and the one holder table has a row for each
+   item of every page. A comment is evidence: the holder check reads only the
+   body, so a decision counts only as a row of the body.
 
 Write each holder as the owner decides. Each tag has its kind of holder:
 
-- **Owner said** and **Proposed**: a line of an open or written Goal,
-  `G-XXXXXX line-N`.
+- **Owner said** and **Proposed**: a line of an open or written Goal, with
+  the line's words as `hyp status G` prints them, `G-XXXXXX line-N "WORDS"`.
+  When a replace of a written Goal changes the line's words, the check
+  refuses the holder (`holder-words`): read the line again and hold the item
+  with its new words, or with another line.
 - **Fact**: a finding, `F-XXXXXX`, when the page wants the fact gone;
-  otherwise the Goal line whose why holds the fact as evidence.
+  otherwise the Goal line whose why holds the fact as evidence, in the same
+  form with its words.
 - **Open**: the owner's answer, `owner: "WORDS"`.
 - **Hypothetical**: an example drafted for a line, `G-XXXXXX line-N/NAME`, or
   `draft NAME line-N/NAME` before the Goal is added.
@@ -145,10 +152,14 @@ Draw the body again after the split.
 Run `python3 scripts/check_holders.py body.md` on the issue's current body
 (`gh issue view N --json body -q .body > body.md`) at every split of the
 items into Goals and before any report of done, in the clone that holds the
-store. It lists each item with no holder (`holder-missing`), a holder whose
-kind does not fit its tag (`holder-kind`), a Goal or line the store does not
-hold (`holder-unknown`), and a Goal that ended with no select
-(`holder-ended`), and exits 1. A report of done waits until it exits 0. The
+store. It reads every holder table of the body. It lists each item with no
+holder (`holder-missing`), a holder of no known form, such as a Goal line
+with no words (`holder-form`), a holder whose kind does not fit its tag
+(`holder-kind`), a Goal or line the store does not hold, a finding this
+clone's trace does not hold, or an example its draft does not hold
+(`holder-unknown`), a refuted finding (`holder-refuted`), a Goal that ended
+with no select (`holder-ended`), and a Goal line whose words changed
+(`holder-words`), and exits 1. A report of done waits until it exits 0. The
 talk needs no end: the items stay in the table, so the check reads them at
 any time.
 
@@ -299,7 +310,7 @@ the runner looks for no rivals until the owner unselects.
   cannot run to a Probe writer.
 - The hyp-statechart skill, beside this one: the model, its variants and its
   chart, with the statechart tool.
-- [scripts/draw_issue.py](scripts/draw_issue.py) `PAGE.json` and
+- [scripts/draw_issue.py](scripts/draw_issue.py) `PAGE.json ...` and
   [scripts/check_holders.py](scripts/check_holders.py) `BODY.md`: used as "A
   rethink page becomes an issue" says. Each also exits 2 when a file cannot be
   read, and `check_holders.py` when `hyp` cannot run. Both use the Python 3

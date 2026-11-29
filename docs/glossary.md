@@ -114,7 +114,7 @@ A local page that `skills/hyp-rethinking` draws from a data file of items, each 
 _Avoid_: report, design page (as a record)
 
 **Holder** (of an item):
-The record that holds one item of a rethink page, written in the holder table of the issue drawn from the page: a Goal line, an example drafted for a line, a finding, the owner's answer, or the owner's close. Each tag has its kind of holder. `skills/hyp-grill/scripts/check_holders.py` lists each item with no holder, or with a holder of the wrong kind, unknown to the store or ended with no select.
+The record that holds one item of a rethink page, written in the holder table of the issue drawn from the page: a Goal line, an example drafted for a line, a finding, the owner's answer, or the owner's close. Each tag has its kind of holder. `skills/hyp-grill/scripts/check_holders.py` reads every holder table of the body and lists each item with no holder, or with a holder of the wrong kind, unknown to the store or the clone's trace, a refuted finding, ended with no select, or a Goal line whose words are no longer the words the holder names.
 _Avoid_: owner (of an item), assignee
 
 **Orchestrator**:
