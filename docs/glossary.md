@@ -110,7 +110,7 @@ A GitHub issue that tracks the process toward a want, not the want itself: the e
 _Avoid_: ticket, backlog item
 
 **Rethink page**:
-A local page that `skills/hyp-rethinking` draws from a data file of items, each with an id, one tag and a text. It is scratch: no record cites it. The grill opens an issue from it with `skills/hyp-grill/scripts/draw_issue.py`, and that issue holds every item.
+A local page that `skills/hyp-rethinking` draws from a data file of items, each with an id, one tag and a text. It is scratch: no record cites it. The grill opens an issue from it with `skills/hyp-grill/scripts/draw_issue.py`, and that issue holds every item. When the page rethinks a part of an issue written by hand, the grill posts the owner's decisions on that issue instead.
 _Avoid_: report, design page (as a record)
 
 **Holder** (of an item):

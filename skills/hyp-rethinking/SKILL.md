@@ -37,8 +37,10 @@ decision elsewhere. Write only the page and its files.
 
 The page is scratch: no record cites it. When the owner wants its items built, hand
 the data file to the hyp-grill skill, which draws an issue from it with every item and
-a holder table, and checks that each item has a holder. Do not copy items into an
-issue by hand: a copy made from memory drops items unseen.
+a holder table, and checks that each item has a holder. When the page rethinks a part
+of an issue written by hand, the grill's first act posts the owner's decisions on that
+issue instead. Do not copy items into an issue by hand: a copy made from memory drops
+items unseen.
 
 ## How to work
 
