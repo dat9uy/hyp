@@ -1,0 +1,12 @@
+-- words --
+A row with no holder is still refused with holder-missing.
+-- input/body.md --
+| Item | Tag | Holder |
+|---|---|---|
+| top-I1 | Proposed |  |
+-- run --
+python3 skills/hyp-grill/scripts/check_holders.py "$HYP_EXAMPLE/input/body.md"; echo "check exit $?"
+-- floor: contains --
+holder-missing top-I1
+-- floor: contains --
+check exit 1

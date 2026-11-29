@@ -1,0 +1,12 @@
+-- words --
+A holder whose words match what hyp status G prints for that line passes.
+-- input/body.md --
+| Item | Tag | Holder |
+|---|---|---|
+| top-I1 | Proposed | GOAL line-1 "Say hello." |
+-- run --
+python3 skills/hyp-grill/scripts/check_holders.py "$HYP_EXAMPLE/input/body.md"; echo "check exit $?"
+-- floor: contains --
+check exit 0
+-- ceiling --
+holder-form

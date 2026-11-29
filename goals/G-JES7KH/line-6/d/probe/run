@@ -1,0 +1,26 @@
+#!/bin/sh
+# Build hyp from the subject copy, make a fresh repo with a store, run the
+# example's run section there, print its stdout, then a last line "exit N".
+subj=$(pwd)
+bin=$(mktemp -d) || exit 3
+go build -o "$bin/hyp" ./cmd/hyp || exit 3
+PATH="$bin:$PATH"; export PATH
+export HOME="$bin/home"; mkdir "$HOME" || exit 3
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=owner GIT_AUTHOR_EMAIL=owner@example.invalid GIT_COMMITTER_NAME=owner GIT_COMMITTER_EMAIL=owner@example.invalid
+repo="$bin/repo"; mkdir "$repo" || exit 3
+cp -R "$subj/skills" "$repo/skills" || exit 3
+cd "$repo" || exit 3
+git init -q || exit 3
+git add -A >/dev/null && git commit -q -m base || exit 3
+out=$(HYP_ACTOR=owner HYP_ROLE=owner hyp add goal --base HEAD --words "Say hello." --line "gap:hyp says hello.") || exit 3
+g=$(printf "%s\n" "$out" | sed -nE "s/^recorded (G-[A-Z0-9]+).*/\1/p" | head -n 1)
+[ -n "$g" ] || exit 3
+HYP_ACTOR=owner HYP_ROLE=owner hyp close "$g" >/dev/null || exit 3
+sed -E "s/(^|[^A-Za-z0-9_-])GOAL([^A-Za-z0-9_-]|$)/\1$g\2/" "$HYP_EXAMPLE/input/body.md" >"$bin/body.new" || exit 3
+cat "$bin/body.new" >"$HYP_EXAMPLE/input/body.md" || exit 3
+tmp="$bin/out"
+sh -c "$HYP_RUN" >"$tmp"
+code=$?
+cat "$tmp"
+if [ -n "$(tail -c 1 "$tmp")" ]; then echo; fi
+echo "exit $code"

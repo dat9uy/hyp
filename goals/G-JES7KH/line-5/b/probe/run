@@ -1,0 +1,27 @@
+#!/bin/sh
+# Set up a repository holding a written Goal, point the body's holder at it, run the example there.
+fail() { echo "probe setup failed: $1" >&2; exit 3; }
+subject=$(pwd)
+bin=$(mktemp -d) || fail mktemp
+go build -o "$bin/hyp" ./cmd/hyp || fail build
+PATH="$bin:$PATH"; export PATH
+export GOCACHE=${GOCACHE:-$(go env GOCACHE)} GOPATH=${GOPATH:-$(go env GOPATH)} GOMODCACHE=${GOMODCACHE:-$(go env GOMODCACHE)}
+HOME=$(mktemp -d) || fail mktemp; export HOME
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=owner GIT_AUTHOR_EMAIL=owner@example.invalid GIT_COMMITTER_NAME=owner GIT_COMMITTER_EMAIL=owner@example.invalid
+export GIT_AUTHOR_DATE=2026-11-19T00:00:00Z GIT_COMMITTER_DATE=2026-11-19T00:00:00Z
+repo=$(mktemp -d) && cd "$repo" || fail repo
+git init -q && git commit -q --allow-empty -m base || fail git
+out=$(HYP_ACTOR=owner HYP_ROLE=owner hyp add goal --base HEAD --words "Say hello." --line "gap:Say hello.") || fail "add goal"
+g=$(printf '%s\n' "$out" | sed -n -E 's/^recorded (G-[A-Z0-9]+)$/\1/p' | head -n 1)
+[ -n "$g" ] || fail "no Goal id in: $out"
+HYP_ACTOR=owner HYP_ROLE=owner hyp add goal "$g" --base HEAD --words "Say goodbye." --line "gap:Say goodbye." >/dev/null || fail "replace goal"
+mkdir -p skills && cp -R "$subject/skills/." skills/ || fail "copy skills"
+body="$HYP_EXAMPLE/input/body.md"
+sed -E "s/(^|[^A-Za-z0-9_-])GOAL($|[^A-Za-z0-9_-])/\1$g\2/g" "$body" >"$body.new" && mv "$body.new" "$body" || fail "body"
+tmp=$(mktemp) || exit 3
+sh -c "$HYP_RUN" >"$tmp"
+code=$?
+cat "$tmp"
+if [ -n "$(tail -c 1 "$tmp")" ]; then echo; fi
+echo "exit $code"
+rm -f "$tmp"

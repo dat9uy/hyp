@@ -1,0 +1,12 @@
+-- words --
+Holder 'draft nosuch line-1/a', where draft nosuch holds no such example, prints holder-unknown.
+-- input/body.md --
+| Item | Tag | Holder |
+|---|---|---|
+| top-I1 | Hypothetical | draft nosuch line-1/a |
+-- run --
+python3 skills/hyp-grill/scripts/check_holders.py "$HYP_EXAMPLE/input/body.md"; echo "check exit $?"
+-- floor: contains --
+holder-unknown top-I1
+-- floor: contains --
+check exit 1

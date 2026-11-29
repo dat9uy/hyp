@@ -1,0 +1,12 @@
+-- words --
+A bare 'G-X line-1' with no words is refused, because the check can't compare it.
+-- input/body.md --
+| Item | Tag | Holder |
+|---|---|---|
+| top-I1 | Proposed | GOAL line-1 |
+-- run --
+python3 skills/hyp-grill/scripts/check_holders.py "$HYP_EXAMPLE/input/body.md"; echo "check exit $?"
+-- floor: contains --
+top-I1
+-- floor: contains --
+check exit 1
