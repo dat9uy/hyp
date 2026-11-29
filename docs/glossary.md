@@ -106,7 +106,7 @@ What a change must make true, held as words and lines and recorded by `add goal`
 _Avoid_: objective, epic, issue
 
 **Issue**:
-A GitHub issue that tracks the process toward a want, not the want itself: the event that started it, the owner's decisions in the owner's words, the split into Goals, and where each part stands. A Goal holds the want; the issue holds what happens before and around that snapshot. One issue may track several Goals, each named "Part of #N". It closes when each want it tracks is held by an added Goal, or by a new issue that its closing comment names. hyp neither reads nor writes issues.
+A GitHub issue that tracks the process toward a want, not the want itself: the event that started it, the owner's decisions in the owner's words, the split into Goals, and where each part stands. A Goal holds the want; the issue holds what happens before and around that snapshot. One issue may track several Goals, each named "Part of #N". It closes when the last Goal that holds a want of it has landed, or when a new issue that its closing comment names holds what is left. hyp neither reads nor writes issues.
 _Avoid_: ticket, backlog item
 
 **Rethink page**:
