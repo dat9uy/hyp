@@ -99,6 +99,7 @@ back up one page at a time.
 - Each Proposed item of the child enters the parent too, as Proposed, with the child
   item as its source. Put it in the section it had, or in section 9 when a check of that
   section refuses it. Every item counts: hyp-grill settles each one with the owner.
+- A carried item gets a new id of the parent page that ends in the child item's id.
 - A Fact of the child stays on the child page. It reaches the issue as evidence.
 - A source that points at another page of the chain names the item id, never the
   page's file: the pages are local files, and the issue shows the ids.
