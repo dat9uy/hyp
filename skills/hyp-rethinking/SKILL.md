@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.1.0
+  version: 2.2.1
 ---
 
 # Rethinking
@@ -23,6 +23,8 @@ presented as a new idea.
   and the owner asks what it means.
 - The owner decides, rejects or changes items on a page this skill wrote.
 - The owner asks to grill one section of a living page ("grill §3 of <page>").
+- The owner asks to rethink one fact of a page on its own, or to carry a deeper page's
+  conclusion back up to the pages above it.
 - Not for: a new feature with no existing concept, or a decision record after the
   owner chooses.
 
@@ -48,8 +50,8 @@ rethink below only when a slot has no home, or the owner asks for it.
 1. **Name the one concept** under rethink, and the event that points at it: a real run,
    a refusal, a defect, or the owner's words. With no event, say so on the page; an
    approach then has nothing real to be tested against.
-2. **Gather the facts first.** Read the project's glossary, specs and the code that hold
-   the concept. Every "today it works like this" claim cites a file and line or an id
+2. **Gather the facts first.** Read the project's principles or philosophy, its glossary,
+   its specs and the code that hold the concept. Every "today it works like this" claim cites a file and line or an id
    the reader can check. Look up each word you plan to use in the glossary before you
    use it: a word with a fixed project meaning (for example "round") misleads when used
    loosely. Then read what the owner already decided about the concept: the record
@@ -76,7 +78,8 @@ rethink below only when a slot has no home, or the owner asks for it.
 6. **Give three approaches that differ in kind.** They differ in what the concept *is*
    or where it lives (a node, a derived pattern, a part of an existing thing), not in
    detail. For each, give the rows of the approach table in
-   `references/page-shape.md`, including how the real event runs under it.
+   `references/page-shape.md`, including how the real event runs under it. An approach
+   that removes or moves a concept a principle names says so, and cites the principle.
 7. **Prefer what exists.** When an approach lands on an existing concept of the system,
    say so and reuse it. Two approaches that collapse into one existing concept become
    one approach; name why.
@@ -137,7 +140,8 @@ folder (for example `plans/visuals/<concept-slug>.json`). Then:
 
 Open the drawn page when the runtime can open one. Otherwise write the same structure as
 Markdown in the reply, with a Mermaid diagram per approach. When the exercise runs again
-on a smaller concept, make a new page and link the earlier one.
+on a smaller concept, make a new page and keep the chain as `references/living-page.md`,
+"A chain of pages", says: the parent waits on the child, and the conclusion goes back up.
 
 When the owner asks to update a page, or decides items on it, read
 `references/living-page.md` first: it holds how tags move, the sweep after each decision,
@@ -155,6 +159,8 @@ read `references/section-grill.md`.
   rules of `references/public-doc-voice.md` (a descriptive sentence has 25 words or
   fewer), and no item from its "Hard no" list remains.
 - After an update: the checks in `references/living-page.md` pass.
+- In a chain: each page above the one you changed either waits on it or was rewritten
+  from it, and the reply shows the chain.
 - The reply to the owner gives the page path, two or three lines per approach, the lean,
   and the open questions. It names what was not verified.
 
