@@ -250,6 +250,10 @@ type CommitRead struct {
 	Keeps bool       `json:"keeps"`           // the commit keeps a model there
 	Steps []KeptStep `json:"steps,omitempty"` // each step of it, in module order
 	Kept  []KeptItem `json:"kept,omitempty"`  // what it adds or changes against H0
+
+	// Module is the module path that the commit's go.mod names, or "" when
+	// the commit holds no go.mod at its root: a walk reads go run . by it.
+	Module string `json:"module,omitempty"`
 }
 
 // Chart is one chart (.mmd) of a spec folder: its path below the folder and

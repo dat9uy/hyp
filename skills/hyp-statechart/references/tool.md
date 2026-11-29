@@ -48,4 +48,4 @@ Aim for about 20 arrows or fewer, because a busier chart is hard to read. First 
 
 ## Show the chart
 
-Show `chart.mmd` to the user as a `mermaid` code block. SKILL.md step 7 gives the budget of 500 states and the chart config. Above the budget, the command still checks each rule, and the report gives the state count and each bug path. Run a chart config with a new `--out` folder.
+Show `chart.mmd` to the user as a `mermaid` code block. SKILL.md step 7 gives the budget of 500 states and the chart config. Above the budget, the command still checks each rule, and the report gives the state count and each bug path. In a Goal's spec folder, `goal.md` still gives each walk and prediction at any state count. Run a chart config with a new `--out` folder.

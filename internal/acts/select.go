@@ -160,6 +160,9 @@ func readSpec(root string, g *tables.Goal, commit string) (events.CommitRead, er
 		return read, err
 	}
 	read.Keeps = keeps
+	if read.Module, err = goModule(root, commit); err != nil {
+		return read, err
+	}
 	for _, st := range steps {
 		read.Steps = append(read.Steps, events.KeptStep{Name: st.name, Command: strings.Join(st.words, " ")})
 	}

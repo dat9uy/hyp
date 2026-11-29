@@ -130,6 +130,10 @@ export type CheckResult = {
   exit: 0 | 1 | 2;
   stop: Stop | undefined;
   drawing: { status: number | null } | undefined;
+  // the whole state graph the Goal part walks: the chart's graph at or below
+  // the chart budget; above it, a dump of the config as written, or undefined
+  // when TLC could not write the dump
+  walkGraph: Graph | undefined;
   states: { distinct: number; initial: number; complete: boolean; cut: boolean };
   messages: Iterable<Part>;
 };
