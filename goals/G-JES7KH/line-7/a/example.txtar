@@ -1,0 +1,10 @@
+-- words --
+An item whose source names 'skills/hyp-grill/SKILL.md at 1a03ff1f' is still drawn.
+-- input/page.json --
+{"id": "top", "title": "Top page", "items": [{"id": "top-I1", "tag": "Fact", "date": "2026-11-29", "section": 3, "text": "The grill names the holder kinds.", "source": "skills/hyp-grill/SKILL.md at 1a03ff1f"}], "diagrams": [{"id": "problem", "section": 0, "nodes": [{"id": "a", "label": "A"}]}]}
+-- run --
+python3 skills/hyp-grill/scripts/draw_issue.py "$HYP_EXAMPLE/input/page.json" 2>&1; echo "draw exit $?"
+-- floor: contains --
+| top-I1 | Fact |
+-- floor: contains --
+draw exit 0

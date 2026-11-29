@@ -1,0 +1,12 @@
+-- words --
+A holder that names an example of a Goal the store does not hold is still refused with holder-unknown.
+-- input/body.md --
+| Item | Tag | Holder |
+|---|---|---|
+| top-I1 | Hypothetical | G-ZZZZZZ line-1/a |
+-- run --
+python3 skills/hyp-grill/scripts/check_holders.py "$HYP_EXAMPLE/input/body.md"; echo "check exit $?"
+-- floor: contains --
+holder-unknown top-I1
+-- floor: contains --
+check exit 1

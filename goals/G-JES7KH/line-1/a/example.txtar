@@ -1,0 +1,16 @@
+-- words --
+Drawing two pages of a chain gives one body whose holder table has a row for each item of both pages. Today draw_issue.py takes exactly one page data file, so a chain of rethink pages cannot become one issue from more than its top page.
+-- input/top.json --
+{"id": "top", "title": "Top page", "items": [{"id": "top-I1", "tag": "Proposed", "date": "2026-11-29", "section": 3, "text": "The top page's item."}], "diagrams": [{"id": "problem", "section": 0, "nodes": [{"id": "a", "label": "A"}]}]}
+-- input/below.json --
+{"id": "below", "title": "Page below", "items": [{"id": "below-I1", "tag": "Proposed", "date": "2026-11-29", "section": 3, "text": "The item of the page below."}], "diagrams": [{"id": "problem", "section": 0, "nodes": [{"id": "a", "label": "A"}]}]}
+-- run --
+python3 skills/hyp-grill/scripts/draw_issue.py "$HYP_EXAMPLE/input/top.json" "$HYP_EXAMPLE/input/below.json"; echo "draw exit $?"
+-- floor: contains --
+| top-I1 | Proposed |
+-- floor: contains --
+| below-I1 | Proposed |
+-- floor: contains --
+draw exit 0
+-- findings --
+F-87P50T
