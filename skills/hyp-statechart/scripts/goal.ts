@@ -349,6 +349,56 @@ export function shellCommands(script: string) {
   return cmds;
 }
 
+// programWords is the words of a command with the program it runs named as
+// a tag names it: a program run by its path, such as bin/hyp or ./hyp, by the
+// last element of the path, hyp; and go run of a package of the commit, such
+// as go run ./cmd/hyp spec, by the name go gives its program and the words
+// after it, hyp spec. A package of the commit is a relative path, or a path
+// in module, the module path the repository's go.mod names; so with module
+// example.com/hyp, go run . spec reads hyp spec too. Any other command keeps
+// its words.
+export function programWords(words: string[], module = ""): string[] {
+  if (words[0] === "go" && words[1] === "run") {
+    const i = words.findIndex((w, j) => j >= 2 && !w.startsWith("-"));
+    const name = i < 0 ? undefined : ownPackage(words[i], module);
+    return name ? [name, ...words.slice(i + 1)] : words;
+  }
+  if (words.length && words[0].includes("/")) {
+    const name = path.posix.basename(words[0].replace(/\/+$/, ""));
+    if (name && name !== "." && name !== "..") return [name, ...words.slice(1)];
+  }
+  return words;
+}
+
+// ownPackage is the name go gives the program of the package pkg of go run
+// when pkg is a package of the commit: the last element of its import path,
+// the one before a major version suffix such as v2. With no module, a
+// relative path is named by its own last element.
+function ownPackage(pkg: string, module: string): string | undefined {
+  let imp: string;
+  if (pkg.startsWith(".")) {
+    const rel = path.posix.normalize(pkg).replace(/\/+$/, "") || ".";
+    imp = module && rel !== ".." && !rel.startsWith("../") ? path.posix.join(module, rel) : rel;
+  } else if (module && (pkg === module || pkg.startsWith(`${module}/`))) imp = path.posix.normalize(pkg);
+  else return undefined;
+  imp = imp.replace(/\/+$/, "");
+  let name = path.posix.basename(imp);
+  if (/^v([2-9]|[1-9][0-9]+)$/.test(name) && path.posix.dirname(imp) !== ".") name = path.posix.basename(path.posix.dirname(imp));
+  return name && name !== "." && name !== ".." ? name : undefined;
+}
+
+// goModule is the module path that the go.mod in dir names, or "" when dir
+// holds none.
+export function goModule(dir: string): string {
+  const file = path.join(dir, "go.mod");
+  if (!fs.existsSync(file)) return "";
+  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+    const f = line.replace(/\/\/.*/, "").trim().split(/\s+/);
+    if (f.length === 2 && f[0] === "module") return f[1].replace(/^["`]|["`]$/g, "");
+  }
+  return "";
+}
+
 // A command step of an example: the action of the model that a command of
 // its Probe or of its run section takes. run is true for a command of the
 // run section: only its prints are matched against the example.
@@ -362,10 +412,12 @@ export type CommandWalk =
 // commandWalk is the walk of the commands an example's Probe and its run
 // section call, in the order they call them. A Probe command that refers to
 // $HYP_RUN stands for the commands of the run section; with no Probe, the
-// walk is the run section's commands. A command of another program, such as
-// echo or mkdir, takes no step of the model.
-export function commandWalk(ex: Example, commands: Map<string, string>): CommandWalk {
-  const tags = [...commands].map(([action, command]) => ({ action, words: command.split(/\s+/) }));
+// walk is the run section's commands. A command matches a tag by its
+// programWords, so bin/hyp spec and go run ./cmd/hyp spec take the step of
+// hyp spec. A command of another program, such as echo or mkdir, takes no
+// step of the model.
+export function commandWalk(ex: Example, commands: Map<string, string>, module = ""): CommandWalk {
+  const tags = [...commands].map(([action, command]) => ({ action, words: programWords(command.split(/\s+/), module) }));
   tags.sort((a, b) => b.words.length - a.words.length);
   const programs = new Set(tags.map((t) => t.words[0]));
   const steps: CommandStep[] = [];
@@ -376,10 +428,11 @@ export function commandWalk(ex: Example, commands: Map<string, string>): Command
         take(ex.run, true);
         continue;
       }
-      const tag = tags.find((t) => t.words.every((w, i) => c.words[i] === w));
+      const words = programWords(c.words, module);
+      const tag = tags.find((t) => t.words.every((w, i) => words[i] === w));
       if (tag) steps.push({ action: tag.action, command: tag.words.join(" "), run });
-      else if (programs.has(c.words[0])) {
-        const name = c.words.slice(0, 2).join(" ");
+      else if (programs.has(words[0])) {
+        const name = words.slice(0, 2).join(" ");
         if (!unknown.includes(name)) unknown.push(name);
       }
     }
@@ -714,7 +767,7 @@ export async function goalReport(
     }
     broken.set(run.v, rules.filter((x) => out.includes(x)));
     notChecked.set(run.v, rules.filter((x) => skipped.includes(x)));
-    models.set(run.v, r.paths ? undefined : modelOf(r.graph, view));
+    models.set(run.v, r.walkGraph ? modelOf(r.walkGraph, view) : undefined);
   }
 
   // Write one variant config per variant.
@@ -746,8 +799,11 @@ export async function goalReport(
   // actions with the commands of the system, each example is predicted from
   // the walk of the commands its Probe and its run section call; a model with
   // no command tag falls back to the shortest walk whose prints meet it.
-  const baseModel = base.paths ? undefined : modelOf(base.graph, view);
+  const baseModel = base.walkGraph ? modelOf(base.walkGraph, view) : undefined;
   const commands = commandsOf(fs.readFileSync(specFile, "utf8"));
+  // The repository root holds goals/G: its go.mod names the module that go
+  // run . builds.
+  const module = goalDir ? goModule(path.dirname(path.dirname(path.resolve(goalDir)))) : "";
   const plans = new Map<string, Plan>();
   for (const ex of goal.examples) {
     if (!baseModel) continue;
@@ -755,7 +811,7 @@ export async function goalReport(
       plans.set(ex.key, { kind: "shortest", walk: findWalk(baseModel, ex) });
       continue;
     }
-    const cw = commandWalk(ex, commands);
+    const cw = commandWalk(ex, commands, module);
     if ("unknown" in cw) {
       plans.set(ex.key, { kind: "unknown", commands: cw.unknown });
       continue;
@@ -816,7 +872,7 @@ export async function goalReport(
   if (!baseModel)
     out.push(
       "",
-      "The model has more states than the chart budget, so the tool finds no walk and predicts no example.",
+      "TLC could not write the state graph of the model, so the tool finds no walk and predicts no example.",
     );
   for (const f of failed) out.push("", `The tool could not run variant ${f}`);
 
@@ -922,7 +978,7 @@ export async function goalReport(
       }
     }
   }
-  if (!baseModel) for (const ex of goal.examples) toTry.push(`- ${ex.key}: the model has more states than the chart budget.`);
+  if (!baseModel) for (const ex of goal.examples) toTry.push(`- ${ex.key}: TLC could not write the state graph of the model.`);
   if (toTry.length && variants.length)
     out.push(
       "",

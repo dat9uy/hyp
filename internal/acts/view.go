@@ -14,6 +14,7 @@ type CommitView struct {
 	loaded       bool
 	kept         bool
 	steps        []keptStep
+	module       string
 	err          error
 }
 
@@ -25,6 +26,9 @@ func CommitAt(root, commit string) *CommitView {
 func (c *CommitView) load() {
 	if !c.loaded {
 		c.kept, c.steps, c.err = keptSteps(c.root, c.commit)
+		if c.err == nil && c.kept {
+			c.module, c.err = goModule(c.root, c.commit)
+		}
 		c.loaded = true
 	}
 }
@@ -48,7 +52,7 @@ func (c *CommitView) Walk(hash string) (Walk, error) {
 	if c.err != nil || !c.kept {
 		return Walk{}, c.err
 	}
-	return walkOn(c.steps, ex.Run), nil
+	return walkOn(c.steps, c.module, ex.Run), nil
 }
 
 // GoalView is what the prints of one Goal read of git: whether its selected

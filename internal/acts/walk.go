@@ -16,8 +16,12 @@ import (
 // kept model it takes there. A step is a definition of the kept model tagged
 // with the command it takes (\* command: X); a command takes the step whose
 // command its words start with, the longest when two do. A command that
-// takes no step, such as echo, reads "no step". hyp calculates every walk
-// from the example and the kept model at the commit; no one writes it.
+// runs a program by its path, such as bin/hyp spec, or that runs the
+// commit's own build with go run, such as go run ./cmd/hyp spec, has the
+// words of that program, hyp spec; so does go run . spec when the commit's
+// go.mod names a module whose last element is hyp. A command that takes no step, such as
+// echo, reads "no step". hyp calculates every walk from the example and the
+// kept model at the commit; no one writes it.
 
 // WalkStep is one command of a run section and the name of the step of the
 // kept model it takes, or "" when it takes none.
@@ -71,7 +75,11 @@ func WalkRun(root, commit, run string) (Walk, error) {
 	if err != nil || !kept {
 		return Walk{}, err
 	}
-	return walkOn(steps, run), nil
+	module, err := goModule(root, commit)
+	if err != nil {
+		return Walk{}, err
+	}
+	return walkOn(steps, module, run), nil
 }
 
 // WalkRead is the walk of the run section of the example folder with tree
@@ -88,18 +96,20 @@ func WalkRead(root string, read *events.CommitRead, hash string) (Walk, error) {
 	for _, s := range read.Steps {
 		steps = append(steps, keptStep{name: s.Name, words: strings.Fields(s.Command)})
 	}
-	return walkOn(steps, ex.Run), nil
+	return walkOn(steps, read.Module, ex.Run), nil
 }
 
-// walkOn is the walk of the run section run on a kept model with steps.
-func walkOn(steps []keptStep, run string) Walk {
+// walkOn is the walk of the run section run on a kept model with steps, in
+// a commit whose go.mod names module ("" for none).
+func walkOn(steps []keptStep, module, run string) Walk {
 	w := Walk{Kept: true}
 	for _, cmd := range RunCommands(run) {
-		words := commandWords(cmd)
+		words := programWords(commandWords(cmd), module)
 		best, n := "", 0
 		for _, s := range steps {
-			if len(s.words) > n && len(s.words) <= len(words) && slices.Equal(words[:len(s.words)], s.words) {
-				best, n = s.name, len(s.words)
+			tag := programWords(s.words, module)
+			if len(tag) > n && len(tag) <= len(words) && slices.Equal(words[:len(tag)], tag) {
+				best, n = s.name, len(tag)
 			}
 		}
 		w.Steps = append(w.Steps, WalkStep{Command: cmd, Step: best})
@@ -223,6 +233,102 @@ func RunCommands(run string) []string {
 	}
 	flush()
 	return cmds
+}
+
+// programWords is the words of a command with the program it runs named as
+// a tag names it: a program run by its path, such as bin/hyp or ./hyp, by the
+// last element of the path, hyp; and go run of a package of the commit, such
+// as go run ./cmd/hyp spec, by the name go gives its program and the words
+// after it, hyp spec. A package of the commit is a relative path, or a path
+// in module, the module path the commit's go.mod names; so with module
+// example.com/hyp, go run . spec reads hyp spec too. Any other command keeps
+// its words.
+func programWords(words []string, module string) []string {
+	if len(words) >= 2 && words[0] == "go" && words[1] == "run" {
+		for i := 2; i < len(words); i++ {
+			w := words[i]
+			if strings.HasPrefix(w, "-") {
+				continue
+			}
+			if name := ownPackage(w, module); name != "" {
+				return append([]string{name}, words[i+1:]...)
+			}
+			return words
+		}
+		return words
+	}
+	if len(words) > 0 && strings.Contains(words[0], "/") {
+		if name := path.Base(strings.TrimRight(words[0], "/")); name != "." && name != ".." && name != "/" {
+			return append([]string{name}, words[1:]...)
+		}
+	}
+	return words
+}
+
+// ownPackage is the name go gives the program of the package pkg of go run
+// when pkg is a package of the commit, or "" when it is not one or has no
+// name: the last element of its import path, the one before a major version
+// suffix such as v2. With no module, a relative path is named by its own
+// last element.
+func ownPackage(pkg, module string) string {
+	var imp string
+	switch {
+	case strings.HasPrefix(pkg, "."):
+		rel := path.Clean(pkg)
+		if module != "" && rel != ".." && !strings.HasPrefix(rel, "../") {
+			imp = path.Join(module, rel)
+		} else {
+			imp = rel
+		}
+	case module != "" && (pkg == module || strings.HasPrefix(pkg, module+"/")):
+		imp = path.Clean(pkg)
+	default:
+		return ""
+	}
+	name := path.Base(imp)
+	if majorSuffix.MatchString(name) && path.Dir(imp) != "." {
+		name = path.Base(path.Dir(imp))
+	}
+	if name == "." || name == ".." || name == "/" {
+		return ""
+	}
+	return name
+}
+
+// majorSuffix is the last element of a module path that names a major
+// version, such as v2.
+var majorSuffix = regexp.MustCompile(`^v[2-9][0-9]*$|^v[1-9][0-9]+$`)
+
+// goModule is the module path that the go.mod at the root of commit names,
+// or "" when the commit holds no go.mod there or it names none.
+func goModule(root, commit string) (string, error) {
+	out, err := gitread.Git(root, "ls-tree", commit, "go.mod")
+	if err != nil {
+		return "", err
+	}
+	f := strings.Fields(string(out))
+	if len(f) < 4 || f[1] != "blob" {
+		return "", nil
+	}
+	data, err := gitread.Git(root, "cat-file", "blob", f[2])
+	if err != nil {
+		return "", err
+	}
+	return modulePath(string(data)), nil
+}
+
+// modulePath is the path of the module directive of a go.mod, or "".
+func modulePath(gomod string) string {
+	for _, line := range strings.Split(gomod, "\n") {
+		if c := strings.Index(line, "//"); c >= 0 {
+			line = line[:c]
+		}
+		f := strings.Fields(line)
+		if len(f) == 2 && f[0] == "module" {
+			return strings.Trim(f[1], "\"`")
+		}
+	}
+	return ""
 }
 
 // assignment is a shell word that sets a variable for the command after it.
