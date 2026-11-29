@@ -1,0 +1,50 @@
+#!/bin/sh
+# Setup: a test Goal G-TEST00 with a two-counter model bounded at 2
+# and its own examples; then run the example's run section in the subject
+# copy (the working directory), print its stdout, then "exit N".
+fail() { echo "probe setup: $1" >&2; exit 3; }
+g=goals/G-TEST00
+mkdir -p "$g/specs" || fail "cannot make $g/specs"
+cat > "$g/specs/goal.tla" <<'TLA' || fail "cannot write goal.tla"
+---- MODULE goal ----
+EXTENDS Naturals
+CONSTANTS BreakA
+VARIABLES a, b, bad
+vars == <<a, b, bad>>
+Init == a = 0 /\ b = 0 /\ bad = FALSE
+\* command: tool inc
+IncA == a < 2 /\ a' = a + 1 /\ UNCHANGED <<b, bad>>
+IncB == b < 2 /\ b' = b + 1 /\ UNCHANGED <<a, bad>>
+\* command: tool reset
+Reset == a' = (IF BreakA THEN a ELSE 0) /\ bad' = (BreakA /\ a > 0) /\ b' = b
+\* command: hyp spec
+SpecRead == UNCHANGED vars
+Next == IncA \/ IncB \/ Reset \/ SpecRead
+Spec == Init /\ [][Next]_vars
+\* source: G-TEST00:line-1
+ResetClears == ~bad
+====
+TLA
+cat > "$g/specs/goal.cfg" <<'CFG' || fail "cannot write goal.cfg"
+SPECIFICATION Spec
+CONSTANTS
+    BreakA = FALSE
+INVARIANTS
+    ResetClears
+CHECK_DEADLOCK FALSE
+CFG
+cat > "$g/specs/goal-view.mjs" <<'VIEW' || fail "cannot write goal-view.mjs"
+export const print = (action, from, to) => action === "IncA" ? "step" : action === "Reset" ? (to.a === 0 ? "cleared" : "kept") : action === "SpecRead" ? "spec" : "";
+VIEW
+ex() { # key, run, floor
+  mkdir -p "$g/line-1/$1" || fail "cannot make $g/line-1/$1"
+  printf -- '-- words --\nw\n-- run --\n%s\n-- floor: contains --\n%s\n' "$2" "$3" > "$g/line-1/$1/example.txtar" || fail "cannot write $g/line-1/$1/example.txtar"
+}
+ex a 'tool inc now' step
+tmp=$(mktemp) || exit 1
+sh -c "$HYP_RUN" >"$tmp"
+code=$?
+cat "$tmp"
+if [ -n "$(tail -c 1 "$tmp")" ]; then echo; fi
+echo "exit $code"
+rm -f "$tmp"

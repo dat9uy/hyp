@@ -1,0 +1,14 @@
+-- words --
+Walk and verdict: a model of 961 states, above the chart budget of 500, has one example that runs the tagged command 'tool inc'. goal.md gives its walk IncA and predicts it met, and the report still says it wrote no chart.mmd.
+-- run --
+out=$(mktemp -d); skills/hyp-statechart/scripts/statechart goals/G-TEST00/specs/goal.tla --config goals/G-TEST00/specs/goal.cfg --view goals/G-TEST00/specs/goal-view.mjs --out "$out/o" >/dev/null 2>&1; echo "tool exit $?"; ls "$out/o"; cat "$out/o/report.md" "$out/o/goal.md"
+-- floor: contains --
+line-1/a: walk IncA
+-- floor: contains --
+| line-1/a | met |
+-- floor: contains --
+wrote no chart.mmd
+-- ceiling --
+not searched
+-- ceiling --
+not predicted

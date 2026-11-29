@@ -1,0 +1,6 @@
+-- words --
+tool inc in the tool: the test Goal's example runs 'tool inc now', which starts with the words of the action IncA, tagged 'command: tool inc'. goal.md gives it the walk IncA, as it does today.
+-- run --
+out=$(mktemp -d); skills/hyp-statechart/scripts/statechart goals/G-TEST00/specs/goal.tla --config goals/G-TEST00/specs/goal.cfg --view goals/G-TEST00/specs/goal-view.mjs --out "$out/o" >/dev/null 2>&1; echo "tool exit $?"; cat "$out/o/goal.md"
+-- floor: contains --
+line-1/a: walk IncA

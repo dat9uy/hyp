@@ -1,0 +1,8 @@
+-- words --
+A built binary too: an example runs 'bin/hyp spec', a hyp binary built in the subject, in a repository whose kept model tags the step SpecRead 'hyp spec'. hyp status G gives that command the step SpecRead.
+-- run --
+hyp status G-TEST01
+-- floor: contains --
+bin/hyp spec: SpecRead
+-- ceiling --
+bin/hyp spec: no step
