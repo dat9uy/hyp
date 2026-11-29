@@ -331,6 +331,64 @@ var Commands = []Command{
 `},
 }
 
+// Sentence is one sentence of the head of hyp spec, with the states of a
+// Goal it rests on.
+type Sentence struct {
+	Text   string
+	States []string
+}
+
+// Head is the head of hyp spec, which it prints before every entry: what the
+// states of one Goal believe, and that two Goals add nothing new. Each state
+// its text names is one of its States, and each of its States is a state of
+// a Goal.
+var Head = []Sentence{
+	{"The prior is the Goal's lines against its H0: the Goal is written when the owner states them, and open once every example gives on H0 the verdict its line needs.",
+		[]string{StateWritten, StateOpen}},
+	{"Evidence is always about one H0: the Goal is selected on the one candidate met on every line within the budget, and ended when the owner lands that evidence as a snapshot of one commit, or closes the Goal.",
+		[]string{StateSelected, StateEnded}},
+	{"Two Goals add nothing new: each rule that two Goals need prints apart, under " + TwoGoalsHeading + ", marked as an exception to the rule of one Goal that it bends, in the states written, open and selected, where a Goal is in work.",
+		[]string{StateWritten, StateOpen, StateSelected}},
+}
+
+// TwoGoalsHeading is the heading of the part of hyp spec that holds the
+// rules of two Goals.
+const TwoGoalsHeading = "rules of two Goals"
+
+// Exception is one rule of two Goals: an exception to a rule of one Goal.
+// A guard's exception has its entry in Guards, and hyp spec prints that
+// entry in the rules of two Goals, not under guards; any other exception
+// holds its own rule.
+type Exception struct {
+	Name  string // a guard's name, or the name of a rule that no guard holds alone
+	Guard bool   // whether Name is a guard with an entry in Guards
+	Of    string // the rule of one Goal it bends
+	Rule  string // its rule, when it is no guard
+}
+
+// TwoGoals are the rules of two Goals, in the order hyp spec prints them.
+var TwoGoals = []Exception{
+	{Name: string(fault.GuardSameBase), Guard: true,
+		Of: "evidence is always about one H0, the base commit of the Goal's add, even when a run stands on code another Goal brought in"},
+	{Name: string(fault.GuardLandedFirst), Guard: true,
+		Of: "guard Evidence, by which a land needs only its own Goal's evidence"},
+	{Name: string(fault.GuardOwnPath), Guard: true,
+		Of: "the own change, by which a runner's commit writes only its own Goal's folder"},
+	{Name: string(fault.GuardOneInWork), Guard: true,
+		Of: "the findings a Goal names, by their ids in its own record"},
+	{Name: "the move",
+		Of:   "guards Selected and Candidate",
+		Rule: "a run on a merge commit one of whose parents is the commit this clone's Results select, with no select event, moves the Goal from it and passes Selected; a row a move above the select stands on stays a leaf until the move's row is met on every line"},
+	{Name: "a premise",
+		Of:   "state open, whose H0 is the Goal's base commit, and merge order and replay, by which open reads only events stored in git",
+		Rule: "a Goal added with --from a Goal in work rests on that Goal, its premise; its H0 is the commit the premise is selected or landed on, and each example's verdict there is its cell in this clone's trace; so it is open on the premise's select only in a clone whose trace shows the premise selected and holds its examples' cells there, which the run that selects the premise measures"},
+}
+
+// IsTwoGoals reports whether guard g is a rule of two Goals.
+func IsTwoGoals(g fault.Guard) bool {
+	return slices.ContainsFunc(TwoGoals, func(e Exception) bool { return e.Guard && e.Name == string(g) })
+}
+
 // Stop is one act a state does not allow, with the guard that refuses it.
 type Stop struct {
 	Act   string
@@ -341,6 +399,7 @@ type Stop struct {
 // State is the entry of one state of a Goal.
 type State struct {
 	Name   string
+	Belief string // what the evidence of a Goal in this state says; empty for a finding's state
 	Holds  string
 	Allows []string // the acts hyp status may offer in it
 	Stops  []Stop
@@ -349,7 +408,8 @@ type State struct {
 // States are the entries of the four states, in the order a Goal moves
 // through them. ended wins over selected, and selected over open.
 var States = []State{
-	{Name: StateWritten, Holds: "a goal.add exists that carries no example, and the Goal is not open",
+	{Name: StateWritten, Belief: "the prior is stated: the Goal's lines against its H0; no example shows yet that the prior can fail",
+		Holds: "a goal.add exists that carries no example, and the Goal is not open",
 		Allows: []string{ActAddGoal, ActPlace, ActRun, ActClose},
 		Stops: []Stop{
 			{ActRun, "on a commit that is not H0", fault.GuardOpen},
@@ -357,7 +417,8 @@ var States = []State{
 			{ActLand, "a written Goal has no stop", fault.GuardStop},
 			{ActUnselect, "the Goal has no select", fault.GuardSelected},
 		}},
-	{Name: StateOpen, Holds: "every line holds a placed example, and every current example gives on H0 the verdict its line's kind needs; the H0 of a Goal that rests on a premise is the commit the premise is selected or landed on, and each example's verdict there is its cell in this clone's trace",
+	{Name: StateOpen, Belief: "every example gives its line's verdict on H0: the prior can be tested",
+		Holds: "every line holds a placed example, and every current example gives on H0 the verdict its line's kind needs",
 		Allows: []string{ActPlace, ActRun, ActSelect, ActLand, ActClose},
 		Stops: []Stop{
 			{ActAddGoal, "a replace", fault.GuardDraft},
@@ -367,15 +428,17 @@ var States = []State{
 			{ActLand, "on a commit where an example is not met, or that an unselect rejected", fault.GuardEvidence},
 			{ActUnselect, "the Goal has no select", fault.GuardSelected},
 		}},
-	{Name: StateSelected, Holds: "this clone's Results show one candidate row, met on every line, holding a spec, that no unselect rejected; or a select event that no unselect undid, of the older form or the owner's among two candidates; and no end",
+	{Name: StateSelected, Belief: "one candidate is met on every line within the budget: the evidence about H0 names one build",
+		Holds: "this clone's Results show one candidate row, met on every line, holding a spec, that no unselect rejected; or a select event that no unselect undid, of the older form or the owner's among two candidates; and no end",
 		Allows: []string{ActPlace, ActLand, ActUnselect, ActClose},
 		Stops: []Stop{
 			{ActAddGoal, "a replace", fault.GuardDraft},
 			{ActPlace, "while a select event holds the Goal", fault.GuardSelected},
-			{ActRun, "on a commit that is not a merge of the commit this clone's Results select, or while a select event holds the Goal", fault.GuardSelected},
+			{ActRun, "", fault.GuardSelected},
 			{ActSelect, "", fault.GuardSelected},
 		}},
-	{Name: StateEnded, Holds: "the Goal has a land or a close",
+	{Name: StateEnded, Belief: "a land is the owner's snapshot of the evidence on one commit; a close ends the Goal with no snapshot",
+		Holds: "the Goal has a land or a close",
 		Stops: []Stop{
 			{ActAddGoal, "a replace", fault.GuardDraft},
 			{ActPlace, "", fault.GuardNotEnded},
@@ -479,7 +542,7 @@ var Guards = []Guard{
 		[]fault.Code{fault.TooManyLines, fault.BadLineKind, fault.NoGapLine}, ""},
 	{fault.GuardNotEnded, "no write after the owner's land or close ends the Goal; replay also stops an event of the Goal ahead of the end that the end's snapshot does not name",
 		[]fault.Code{fault.Ended, fault.NotInSnapshot}, ""},
-	{fault.GuardSelected, "place, run and select need the Goal not selected; a run on a merge commit one of whose parents is the commit this clone's Results select, with no select event, moves the Goal from it and passes; unselect needs it selected, on the commit it names, which no unselect rejected before",
+	{fault.GuardSelected, "place, run and select need the Goal not selected; unselect needs it selected, on the commit it names, which no unselect rejected before",
 		[]fault.Code{fault.HasSelect, fault.NoSelect, fault.NotSelectedOn, fault.AlreadyUnselected}, ", against a select event; the act reads the select this clone's Results show"},
 	{fault.GuardOwnerPlaces, "only the owner places an example, with the Goal's actor; a place of the older form names the grill and replays as it was",
 		[]fault.Code{fault.NotOwnerPlace}, ""},
@@ -507,7 +570,7 @@ var Guards = []Guard{
 		[]fault.Code{fault.BaseDiffers, fault.TwoBases}, ": it reads git and runs the Probes"},
 	{fault.GuardStable, "two runs on the same bytes give one verdict; a run it stops still records its Result, marked, which counts nothing",
 		[]fault.Code{fault.OtherVerdict, fault.VerdictsDiffered}, ": it reads the cells of the clone's trace; replay keeps the mark a Result was recorded with"},
-	{fault.GuardCandidate, "the row is a candidate, a leaf row met on every line that no unselect rejected; a row a move above the select stands on stays a leaf until the move's row is met on every line; only the owner selects, and a lone candidate is selected by the Results that show it, with no select event",
+	{fault.GuardCandidate, "the row is a candidate, a leaf row met on every line that no unselect rejected; only the owner selects, and a lone candidate is selected by the Results that show it, with no select event",
 		[]fault.Code{fault.RoleCannotSelect, fault.NoRow, fault.OwnerSelectsAmong, fault.RowNotLeaf, fault.RowNotMet, fault.NoResultOnRow}, ": it reads the cells of the clone's trace"},
 	{fault.GuardNewCell, "after an unselect, the runner selects only once a run recorded a cell whose example version, or whose row, had not run before it; the owner selects at any time",
 		[]fault.Code{fault.NoNewCell}, ": it reads the cells of the clone's trace"},
@@ -596,7 +659,7 @@ var Rules = []Rule{
 		"The trace is a cache of this clone: a clone that lacks a cell prints that the cell is not in this clone's trace, with the ready hyp try line that runs it again, and a try of a missing cell saves it there.",
 	}},
 	{"merge order and replay", []string{
-		"Replay reads every event of git and of the clone's trace by id, then by actor, then by line bytes, and calculates every table and state on every command; no state is stored. The states written, open and ended read only events stored in git, so every clone calculates them the same, except for a Goal that rests on a premise: it is open on the premise's select only in a clone whose trace shows the premise selected and holds its examples' cells there, which the run that selects the premise measures; selected is calculated from the Results of this clone's trace, so a clone that lacks them shows the Goal open, and a land carries the evidence it approves into git.",
+		"Replay reads every event of git and of the clone's trace by id, then by actor, then by line bytes, and calculates every table and state on every command; no state is stored. The states written, open and ended read only events stored in git, so every clone calculates them the same, except for a Goal that rests on a premise, which the rules of two Goals print; selected is calculated from the Results of this clone's trace, so a clone that lacks them shows the Goal open, and a land carries the evidence it approves into git.",
 		"Replay checks again, at each event's place, the guards whose entry says checked at replay; an event that fails them is listed under refused at replay and never deleted.",
 		"An end names its snapshot, the Goal's events stored in git that replay applied when the owner ended it; an event of a kind an end freezes that the snapshot does not name is stopped by Not ended.",
 	}},
@@ -607,7 +670,7 @@ var Rules = []Rule{
 	{"findings", []string{
 		"A finding is a fact an agent found, with a pointer to its evidence, and names no Goal. Any agent adds one, or refutes it when its fact is false; a finding may carry an add goal its agent drafted for the owner. The owner declines, with a why, a finding that no Goal named whose fact is true and that the owner does not want fixed.",
 		"A decided want is a line of a written Goal; a fact no line needs is a finding.",
-		"A Goal names the findings it is about in its own record, in git, by their ids alone: the owner names them at add goal with --finding F, and the grill in the findings section of an example, one id per line. Add goal and place refuse an id this clone's trace does not hold, a refuted or a declined finding, and a finding another Goal in work names; place refuses the set while a finding the Goal names at add goal has no example that names it. An old fold event counts as a name of each finding it folds by its Goal.",
+		"A Goal names the findings it is about in its own record, in git, by their ids alone: the owner names them at add goal with --finding F, and the grill in the findings section of an example, one id per line. Add goal and place refuse an id this clone's trace does not hold, and a refuted or a declined finding; place refuses the set while a finding the Goal names at add goal has no example that names it. An old fold event counts as a name of each finding it folds by its Goal.",
 		"A finding's state follows from the Goals that name it: folded into G while G, a Goal in work, names it; settled once no Goal in work names it and a Goal that names it landed with a select; ended, not settled, when every Goal that named it ended with no select, and a later Goal may name it.",
 		"Its events are in the clone's trace and never in git: they change no file under .tree/ and no Goal's state, and an end's snapshot names none of them. A finding of the old form, recorded on a Goal, reads not folded until a Goal names it.",
 		"hyp finding list prints each finding with its state: not folded, folded into G, settled in G, ended in G, the old form's folded into #N, refuted, or declined with its why; a settled, ended, refuted or declined finding is left out unless --all. hyp status G prints the id of each finding G names on any clone, with its state and fact when this clone's trace holds it, and says so when it does not; hyp status counts the findings not folded, which wait for a Goal.",
@@ -621,7 +684,7 @@ var Rules = []Rule{
 	{"budget and stops", []string{
 		"The budget is three Hypotheses since the boundary, H0 never counted; a refused run costs nothing.",
 		"The boundary is the latest of the latest example-changing place and the latest unselect, else the Goal's start.",
-		"The stops: selected (one candidate this clone's Results show that holds a spec and writes no other Goal's folder, or a select event), two candidates (two or more candidates and no select), budget used (three Hypotheses counted, the third with a live cell for every example, and no candidate). A row an unselect rejected is no candidate.",
+		"The stops: selected (one candidate this clone's Results show that holds a spec and that Own path passes, or a select event), two candidates (two or more candidates and no select), budget used (three Hypotheses counted, the third with a live cell for every example, and no candidate). A row an unselect rejected is no candidate.",
 		"A stop is calculated, never stored; it waits for the owner. At two candidates and budget used the state block adds the table of outputs.",
 		"Runs, rows, candidates and every stop are calculated from the Results of this clone's trace; a select event of the older form, or the owner's select among two candidates, is read from git.",
 		"No state or print reads git history: an act that reads git, such as run or land, carries what it read in its event, the commits of the Goal's rows its commit descends from, its spec folder and its kept model, and rows, leaves, candidates, the Spec guard of the calculated select and the prints of the selected commit are calculated from events. A select or land of the older form, which carries no read, is printed from git.",

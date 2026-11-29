@@ -393,3 +393,35 @@ func TestSpecPrintsEachGuardFromItsEntry(t *testing.T) {
 		t.Errorf("%s has no words in the channel", fault.SetNotPlaced)
 	}
 }
+
+// TestSpecPrintsOneGoalFirst: hyp spec prints its head, then the states with
+// their beliefs, before any event kind; the guards part holds only the rules
+// of one Goal, and each rule of two Goals prints in its own part, marked as
+// an exception.
+func TestSpecPrintsOneGoalFirst(t *testing.T) {
+	_, out, _ := run(t, "spec")
+	events, two := strings.Index(out, "\nevents:"), strings.Index(out, "\n"+spec.TwoGoalsHeading+":")
+	guards := strings.Index(out, "\nguards:")
+	if events < 0 || two < 0 || guards < 0 || two < guards {
+		t.Fatalf("hyp spec lacks a part, or prints the rules of two Goals before the guards")
+	}
+	for _, h := range spec.Head {
+		if i := strings.Index(out, "  "+h.Text+"  rests on: "+strings.Join(h.States, ", ")+"\n"); i < 0 || i > events {
+			t.Errorf("hyp spec does not print before the events the head sentence %q", h.Text)
+		}
+	}
+	for _, s := range spec.States {
+		if i := strings.Index(out, "  "+s.Name+"  belief: "+s.Belief+"\n"); i < 0 || i > events {
+			t.Errorf("hyp spec does not print before the events the belief of %s", s.Name)
+		}
+	}
+	guardsPart, twoPart := out[guards:two], out[two:]
+	for _, e := range spec.TwoGoals {
+		if strings.Contains(guardsPart, "\n  "+e.Name+"  rule: ") {
+			t.Errorf("the guards part prints %s, a rule of two Goals", e.Name)
+		}
+		if !strings.Contains(twoPart, "\n  "+e.Name+"  rule: ") || !strings.Contains(twoPart, "  exception to: "+e.Of+"\n") {
+			t.Errorf("the rules of two Goals lack %s, marked as an exception", e.Name)
+		}
+	}
+}
