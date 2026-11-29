@@ -60,8 +60,10 @@ Write each holder as the owner decides. Each tag has its kind of holder:
   model, tagged `\* source: G-XXXXXX:line-N` with the line it follows from,
   in words that need nothing outside the Goal to be read. Its holder is that
   line, in the form above. The detail is never a line of its own: the Goal's
-  words and lines come from the owner's words for the option. A Goal with no
-  model holds the detail inside a line the owner agrees to.
+  words and lines come from the owner's words for the option. A detail the
+  model cannot state, such as a test the build must add, and each detail of a
+  Goal with no model, go inside a line the owner agrees to: a rule of the
+  model binds the model, not the build.
 - **Fact**: a finding, `F-XXXXXX`, when the page wants the fact gone;
   otherwise the Goal line whose why holds the fact as evidence, in the same
   form with its words.
