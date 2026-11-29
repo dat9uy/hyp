@@ -7,8 +7,7 @@ after item, and the page must say at every moment what is decided and what is pr
 
 - Edit the page's data file in place, under the project's plans or visuals folder, and
   draw the page again from it. The data file in the project is the only source. A copy
-  kept in a temporary folder is lost with the session. Never edit the drawn HTML: the
-  next draw replaces it.
+  kept in a temporary folder is lost with the session.
 - Before each edit, copy the data file to a backup named for the change. A wrong edit is
   then one copy away from undone, and the backups are the page's history.
 - Make each edit a replacement that must match exactly once, and stop when it does not.

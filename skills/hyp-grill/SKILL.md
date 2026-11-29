@@ -224,10 +224,9 @@ names, and the event the why names. Make the worktree of step 9 on branch
 
 When the owner agreed to the Goal's words and lines, and before the owner adds
 the Goal, follow [examples.md](examples.md): you show the readings of each
-line, the owner chooses, you draft one example per chosen reading in a draft
-draft, try each on H0 with `hyp try --draft`, and the owner adds the Goal
-with the draft, `hyp add goal ... --draft NAME`. It
-also says when the Goal has enough.
+line, the owner chooses, you draft one example per chosen reading in a named
+draft, try each on H0 with `hyp try --draft`, and the owner adds the Goal with
+`hyp add goal ... --draft NAME`. It also says when the Goal has enough.
 
 ## How to re-grill
 
@@ -244,8 +243,7 @@ The grill ends with a record branch that holds the Goal's
 folder with the examples the owner's add copied there from the draft, and the owner's add,
 and a hand-off for the owner: the Goal's lines, the owner's decisions
 numbered with their words, and "Not covered" with each decision no example
-checks. Before the record PR, the issues already hold those decisions and the
-"Not covered" items they own. With no issue, the record PR's body holds them.
+checks.
 
 A runner works from the Goal: what `hyp status G --role runner` prints, which
 holds the Goal's words, lines and placed examples, and the model in the spec
