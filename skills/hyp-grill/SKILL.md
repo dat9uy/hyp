@@ -196,11 +196,13 @@ When the owner agreed to the Goal's words and lines, read
 [examples.md](examples.md) before you ask about the first reading. Its steps
 are not in this file. It holds:
 
+- the surfaces of each line, listed before the readings, and the place each
+  one ends in;
 - the two rounds of questions on the readings of each line;
 - the folder and the sections of each example;
 - why a gap example fails on H0, and the H0 ceilings;
 - the findings an example names, and the owner's add with `--draft NAME`;
-- when the Goal has enough, and the surfaces no example covers.
+- when the Goal has enough.
 
 Draft one example first, of the line whose setup is the hardest. Take it
 through its Probe, H0 and, when the Goal has a model, the statechart tool,
@@ -219,10 +221,13 @@ owner's land reaches the default branch and the issue.
 ## Hand-off
 
 The grill ends with the owner's add, which keeps the Goal and its examples
-in the clone's store, the Goal's model in the draft's `specs/` folder, and a
-hand-off for the owner: the Goal's lines, the owner's decisions
-numbered with their words, and "Not covered" with each decision no example
-checks.
+in the clone's store, and the Goal's model in the draft's `specs/` folder.
+It also ends with a hand-off for the owner:
+
+- the Goal's lines;
+- the owner's decisions, numbered, with their words;
+- each surface of each line, with the example that holds it or "Not covered";
+- "Not covered", with each decision and each surface no example checks.
 
 A runner works from the Goal: what `hyp status G --role runner` prints, which
 holds the Goal's words, lines and placed examples, and the model in the spec
@@ -243,6 +248,8 @@ the runner looks for no rivals until the owner unselects.
   either output is fine and it is listed under "Not covered".
 - Each decision of the owner is the words, a line or an example, or is listed
   under "Not covered".
+- Each surface of each line is held by an example, or is listed under
+  "Not covered" with its reason.
 - The issue you grill, or the hand-off when there is no issue, holds
   each decision of the owner in the owner's words, and each "Not covered" item another open issue owns is on that issue.
 - The hand-off ends with the sentence that `hyp status G` prints the
