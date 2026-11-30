@@ -14,6 +14,9 @@ run it. Then:
   a Probe nested inside the setup too. The one exception is a setup act that
   the Goal's own gap makes possible, which H0 refuses by design: name it, and
   tell the writer to tolerate its refusal, print it to stderr and go on.
+- Tell the writer to print each input its setup writes for the subject, such
+  as a model file, to stderr. hyp never compares stderr, and `hyp try` shows
+  it, so you can read what the setup wrote.
 - When the Goal has a model, tell the writer to call the program by its name
   in each act, never through a shell function. Write
   `HYP_ACTOR=owner hyp add goal ...`, not `owner add goal ...`. The
