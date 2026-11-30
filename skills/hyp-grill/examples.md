@@ -12,6 +12,33 @@ from candidates at the re-grill.
 While a question is open, each message that ends your turn repeats it in
 full: the owner may read only the last message, not the status before it.
 
+**First, list the surfaces of every line.** A surface is a file, output or
+command where the line's words can be true or false. Make the list before
+the readings of step 1, because the readings come from it. Listing a surface
+is not a question to the owner.
+
+- **Find each surface by search, not from memory.** Search the code, the help
+  of each command and the docs for each thing the line names.
+- **A line that moves a thing reaches its old place.** When a line moves a
+  file, a folder or a store, the old place has readers and writers. Each of
+  them is a surface, not only the act the line names.
+- **A claim about today is a surface.** A source of the Goal can say what the
+  system does today, with words such as "as today", "already" or "still". When
+  a line depends on such a claim, check it on H0 with a guard example. When H0
+  does not agree, the claim is false: show the owner the case before you go on.
+
+Each surface ends in one of three places:
+
+- a surface the build must change gets a gap example;
+- a surface that must keep working gets a guard example, on a guard line;
+- a surface that no example can check cheaply goes under "Not covered",
+  with the reason.
+
+A surface the build must change and no chosen reading reaches is a reading
+the owner has not seen yet: show it in step 1. A surface that must keep
+working and no guard line holds needs a guard line: propose it, and the
+owner decides.
+
 1. **Show the readings of each line, and let the owner choose.** Start the
    part of the message for each Goal line with one line that gives its key and
    words, and put its readings under it. Each reading shows a case, what the
@@ -130,14 +157,17 @@ full: the owner may read only the last message, not the status before it.
      prints, with `--draft NAME` naming a draft that holds the whole set,
      every placed example and the new one, under the same rules. A placed example stays in the set: never remove its
      folder.
-8. **Stop when the Goal has enough.** The Goal has enough when every line
-   holds an example that gives its line's verdict on H0 (`hyp status G` shows
-   the Goal `open`), and every variant of the model is separated by an example
-   or the owner said either output is fine (listed under "Not covered"). Then
-   stop asking: say "This is enough.", and give the hand-off.
+8. **Stop when the Goal has enough.** The Goal has enough when all three
+   hold:
+   - every line holds an example that gives its line's verdict on H0
+     (`hyp status G` shows the Goal `open`);
+   - every variant of the model is separated by an example, or the owner
+     said either output is fine (listed under "Not covered");
+   - every surface of the list is in one of its three places.
+
+   Then stop asking: say "This is enough.", and give the hand-off.
    Ask no further question and offer no more examples; more examples come only
    from real outputs.
-9. **Report the surfaces no example covers.** List every surface each line
-   reaches: each file, output or command where the line's words can be true
-   or false. Each surface that no example covers goes under "Not covered" in
-   the hand-off. Listing a surface is not a question to the owner.
+9. **Report the surfaces in the hand-off.** List each surface with its line
+   and its place: the key of the example that holds it, or "Not covered" with
+   the reason.
