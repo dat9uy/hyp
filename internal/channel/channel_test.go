@@ -167,7 +167,7 @@ func TestV1CommandGone(t *testing.T) {
 
 func TestCommandsAreSorted(t *testing.T) {
 	got := Commands()
-	if !slices.Equal(got, []string{"add", "close", "draft", "finding", "help", "land", "open", "place", "prune", "run", "select", "show", "spec", "status", "try", "unselect", "version"}) {
+	if !slices.Equal(got, []string{"add", "close", "draft", "finding", "help", "land", "model", "open", "place", "prune", "run", "select", "show", "spec", "status", "try", "unselect", "version"}) {
 		t.Fatalf("Commands = %v", got)
 	}
 }

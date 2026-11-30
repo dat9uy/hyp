@@ -3,6 +3,7 @@ package tables
 import (
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/dat9uy/hyp/internal/events"
 	"github.com/dat9uy/hyp/internal/fault"
@@ -90,6 +91,35 @@ type Goal struct {
 	Refusal *LandRefusal
 	// Opens are the owner's opens of the Goal again, in merge order.
 	Opens []Open
+
+	// Model is the Goal's model, as the latest add or place that carried
+	// one names it, with each source tag G-XXXXXX naming the Goal's id;
+	// ModelEvent is that event, whose model the clone's store keeps under
+	// models/<id>/. Model is nil when no add or place carried one.
+	Model      *events.GoalModel
+	ModelEvent string
+}
+
+// ModelPlaceholder is the Goal id a draft's model names in its source tags
+// before the add gives the Goal its id.
+const ModelPlaceholder = "G-XXXXXX"
+
+// keepModel makes m, the model an add or a place ev carries, the Goal's
+// model, with each source tag G-XXXXXX naming the Goal's id. A nil m keeps
+// the model the Goal has.
+func (g *Goal) keepModel(ev events.Event, m *events.GoalModel) {
+	if m == nil {
+		return
+	}
+	c := *m
+	c.Rules = make([]events.ModelRule, len(m.Rules))
+	for i, r := range m.Rules {
+		if rest, ok := strings.CutPrefix(r.Source, ModelPlaceholder+":"); ok {
+			r.Source = g.ID + ":" + rest
+		}
+		c.Rules[i] = r
+	}
+	g.Model, g.ModelEvent = &c, ev.ID
 }
 
 // LandRefusal is a row of the land refusals: a land the owner asked for on
@@ -780,6 +810,7 @@ func (g *Goal) placeSet(ev events.Event, p events.ExamplesPlace) {
 	for _, x := range p.Examples {
 		g.addPlacement(ev, x.Line, x.Example, x.Hash, x.H0, x.Findings)
 	}
+	g.keepModel(ev, p.Model)
 	g.epoch++
 }
 
@@ -988,6 +1019,7 @@ func replayGoalAdd(t *Tables, ev events.Event, payload any, refuse func(events.E
 		for _, x := range p.Examples {
 			g.addPlacement(ev, x.Line, x.Example, x.Hash, x.H0, x.Findings)
 		}
+		g.keepModel(ev, p.Model)
 		g.epoch++
 		g.refresh()
 	}

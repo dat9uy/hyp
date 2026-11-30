@@ -213,6 +213,8 @@ func dispatch(c *call, args []string, stdout, stderr io.Writer) error {
 		return tryCmd(c, args[1:], stdout, stderr)
 	case "draft":
 		return draftCmd(c, args[1:], stdout, stderr)
+	case "model":
+		return modelCmd(c, args[1:], stdout)
 	case "show":
 		return showCmd(c, args[1:], stdout)
 	case "prune":
@@ -598,6 +600,28 @@ func draftCmd(c *call, args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	fmt.Fprintln(stdout, dir)
+	return nil
+}
+
+// modelCmd writes the files of a Goal's model, as the clone's store keeps
+// it, into a folder: model G --out DIR. It writes no event and no git
+// state.
+func modelCmd(c *call, args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("model", flag.ContinueOnError)
+	var out string
+	fs.StringVar(&out, "out", "", "")
+	positional, _, err := readFlagsWith(c, "model", args, fs)
+	if err != nil {
+		return err
+	}
+	if len(positional) != 1 || out == "" {
+		return fault.BadArg(codeModelArgs, len(positional))
+	}
+	dir, err := acts.ReadModelFiles(acts.ModelOpts{Dir: c.dir, Goal: positional[0], Out: out})
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "wrote the model of %s to %s\n", positional[0], dir)
 	return nil
 }
 

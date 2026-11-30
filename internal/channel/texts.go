@@ -25,6 +25,7 @@ const (
 	codeShowArgs       fault.Code = "show-args"       // count
 	codeDraftWhat      fault.Code = "draft-what"      // no values
 	codeDraftArgs      fault.Code = "draft-args"      // count
+	codeModelArgs      fault.Code = "model-args"      // count
 	codeShowActor      fault.Code = "show-actor"      // actor
 	codeShowGoal       fault.Code = "show-goal"       // Goal id
 	codeReplaceTwice   fault.Code = "replace-twice"   // count
@@ -96,10 +97,14 @@ var words = map[fault.Code]string{
 	fault.ExampleChanged:  "%s changed from %s to %s while the Probes ran; run again",
 	fault.SelectNotInLog:  "the select of %s is not in the log",
 	fault.NoResultOnRow:   "row %s has no Result to select",
-	fault.NoSpec:          "commit %s holds no file under %s; commit the spec, then run one line on that commit",
-	fault.NoRead:          "no Result of commit %s in this clone's trace carries what its run read of goals/%s/specs/; run one line on that commit",
+	fault.NoRead:          "no Result of commit %s in this clone's trace carries what its run of Goal %s read of it; run one line on that commit",
 	fault.RuleNoVariant:   "commit %s holds a model whose rules no variant config names: %s; commit a variant config under %s that lists each rule it breaks, then run one line on that commit",
 	fault.NoChart:         "commit %s holds a model and no chart under %s; commit the chart (.mmd), then run one line on that commit",
+	fault.ModelNoVariant:  "no variant config of the Goal's model in the clone's store names these rules that commit %s needs named: %s; the owner places a draft whose specs/variants/ holds a variant config that lists each rule it breaks",
+	fault.ModelNoChart:    "the Goal's model in the clone's store holds no chart (.mmd) for commit %s; the owner places a draft whose specs/ holds the chart",
+	fault.LoopRuleMissing: "the draft's model does not check these rules of H0's loop part: %s; copy %s and the loop part's module into the draft's specs/, so a check config there checks each rule",
+	fault.NoModel:         "Goal %s has no model: its add and its places carried no specs/ folder",
+	fault.ModelNotStored:  "this clone's store does not keep the model of Goal %s; read it in the clone that added or placed it, or in the record goals/G/specs/ once it lands",
 
 	// events and their payloads
 	fault.EventVersion:  "event version %d, want %d",
@@ -280,6 +285,7 @@ var words = map[fault.Code]string{
 	codeStatusArgs:     "status takes at most one Goal, got %d",
 	codeDraftWhat:      "draft what? only draft path NAME exists",
 	codeDraftArgs:      "draft path takes one draft name, for example: hyp draft path x; got %d arguments",
+	codeModelArgs:      "model takes one Goal and --out DIR, for example: hyp model G-NXHHVA --out model; got %d arguments",
 	codeShowArgs:       "show takes one actor, for example: hyp show runner-1; got %d arguments",
 	codeShowActor:      "show takes an actor name, such as runner-1; %s is not one: an actor matches ^[a-z0-9][a-z0-9-]{0,39}$",
 	codeShowGoal:       "show takes an actor name, such as runner-1; %[1]s is a Goal id: hyp status %[1]s prints that Goal",

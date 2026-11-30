@@ -289,13 +289,13 @@ The one candidate row that is the Goal's answer, with the commit of the row's la
 _Avoid_: pick, choose, accept, merge
 
 **Spec** (of a Goal):
-The runner's files under `goals/<G>/specs/`: a Goal's own whole model and its chart, or, when the commit changes the kept model, the variant configs and the chart of that change. A select needs the selected commit to hold one. When the spec is a model, every rule of its check configs must be named by a variant config, and the folder must hold a chart (`hyp spec`, Spec).
+The Goal's model, which the grill drafts in the draft's `specs/` folder: a Goal's own whole model, or, in a repository that keeps a model, a copy of the loop part and the Goal's change, with the variant configs and the chart. The add, or a place, carries it into the clone's store with the examples, with each source tag `G-XXXXXX` naming the Goal's id; the runner copies no model, and a commit needs no `goals/<G>/specs/`. Every rule of its check configs, and every kept rule the selected commit adds or changes, must be named by a variant config, and the model must hold a chart (`hyp spec`, Spec). The land writes it into the record, `goals/<G>/specs/`.
 
 **Model**:
-A TLA+ module of the machine, with its check config. It is either the kept model of the repository or a Goal's own whole model in its spec folder. hyp reads its configs and its chart at select, and runs no model checker (`hyp spec`, Spec). The skill `skills/hyp-statechart` teaches how to write one.
+A TLA+ module of the machine, with its check config. It is either the kept model of the repository or a Goal's model, which the clone's store keeps from its add. hyp reads its configs and its chart at select, and runs no model checker (`hyp spec`, Spec). The skill `skills/hyp-statechart` teaches how to write one.
 
 **Kept model**:
-The one model of a repository's machine, in `goals/model/`. It is no Goal's folder, so a runner's own commit may change it. A Goal's model is a change to it, carried only by the Goal's selected commit. At select, each rule that the commit adds or changes against H0 needs a variant config in the Goal's spec folder; a rule left as H0 holds it needs none. At `Selected`, `hyp status G` lists what the commit adds or changes in it (`hyp spec`, Spec).
+The one model of a repository's machine, in `goals/model/`. It is no Goal's folder, so a runner's own commit may change it. A Goal's model is a change to it, carried only by the Goal's selected commit. At select, each rule that the commit adds or changes against H0 needs a variant config of the Goal's model in the clone's store; a rule left as H0 holds it needs none. Its loop part, `goals/model/loop.tla` and `loop.cfg`, is the part every Goal's model checks (`hyp spec`, Loop part). At `Selected`, `hyp status G` lists what the commit adds or changes in it (`hyp spec`, Spec).
 _Avoid_: shared model, global model
 
 **Step**:
@@ -318,7 +318,7 @@ A `.cfg` file of a model that is not under `specs/variants/` (or the older `spec
 A `.cfg` file under `specs/variants/`. It names exactly the rules that one variant of the model breaks: a boolean constant that the check config sets FALSE, which stands for one potential Hypothesis. The statechart tool writes it. A spec folder written before the rename holds its variant configs under `specs/switches/`, and hyp reads them there too. A rule of a check config that no variant config names makes hyp refuse the select (`hyp spec`, Spec).
 
 **Chart**:
-A `.mmd` file of a spec folder outside its variant config folders. A model with no chart is refused at select, and the PR body prints each chart in a `mermaid` block (`hyp spec`, Spec).
+A `.mmd` file of a Goal's model outside its variant config folders. A model with no chart is refused at select, and the PR body prints each chart in a `mermaid` block (`hyp spec`, Spec).
 
 **Land PR**:
 The one PR that lands a Goal: the selected build and the Goal's record, `goals/<G>/`, which the owner's land writes into the worktree of the landed commit, uncommitted. A Goal in work lives in the clone's store, so no PR carries it before the land.
@@ -428,7 +428,8 @@ _Avoid_: check, validation, rule (alone)
 | Budget | the run adds no fourth counted Hypothesis since the boundary |
 | Candidate | the Hypothesis is a candidate; with two or more, the role is owner |
 | New cell | after an unselect, a runner's select follows a run that recorded a new cell; the owner's select does not need one |
-| Spec | the selected commit holds a file under `goals/<G>/specs/`; a model also names every check-config rule in a variant config, and holds a chart |
+| Spec | the Goal's model in the store names every check-config rule, and every kept rule the commit adds or changes, in a variant config, and holds a chart |
+| Loop part | the model an add or a place carries checks every rule of H0's loop part, `goals/model/loop.cfg` |
 | Own path | the commit changes no file under `goals/` that H0 holds, outside its own Goal's folder and `goals/model/` |
 | Selected | the Goal has no select, for `run` and `select`, and no select event holds it, for `place`; it has one, for `unselect` |
 | Owner lands | the act's role is owner, for a land |

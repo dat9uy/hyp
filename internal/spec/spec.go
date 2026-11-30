@@ -92,7 +92,7 @@ var Commands = []Command{
 	{Name: "add goal", Roles: []string{"owner"},
 		Guards: []fault.Guard{fault.GuardDraft, fault.GuardWholeLines, fault.GuardCitesEnded,
 			fault.GuardNotRefuted, fault.GuardNotDeclined,
-			fault.GuardWholeSet, fault.GuardMeetable, fault.GuardCovered, fault.GuardKind}, Writes: "goal.add; a new Goal is in no state before it",
+			fault.GuardWholeSet, fault.GuardMeetable, fault.GuardCovered, fault.GuardLoopPart, fault.GuardKind}, Writes: "goal.add; a new Goal is in no state before it",
 		Help: `  add goal [G] --words TEXT --line gap:TEXT [--line guard:TEXT ...]
            [--draft NAME] [--from G] [--finding F ...] [--why TEXT]
                                          record a Goal in this clone's store,
@@ -104,33 +104,37 @@ var Commands = []Command{
                                          carries H0 and each example's hash
                                          and verdict, the Goal is open at
                                          once, the bytes it hashed are kept
-                                         in the store, and an example that
-                                         does not agree with its line records
-                                         no Goal; with G, replace a Goal that
-                                         is still written; each --finding
-                                         names a finding of this clone's trace
-                                         that the Goal is about; --from G
-                                         cites an ended Goal G as the Goal it
-                                         starts from
+                                         in the store, with the Goal's model
+                                         from the draft's specs/, and an
+                                         example that does not agree with its
+                                         line records no Goal; with G, replace
+                                         a Goal that is still written; each
+                                         --finding names a finding of this
+                                         clone's trace that the Goal is about;
+                                         --from G cites an ended Goal G as the
+                                         Goal it starts from
 `},
 	{Name: "place", Roles: []string{"owner"},
 		Guards: []fault.Guard{fault.GuardNotEnded, fault.GuardSelected, fault.GuardOwnerPlaces, fault.GuardGoalsActor, fault.GuardWholeSet,
 			fault.GuardCommitted, fault.GuardAddsOnly, fault.GuardMeetable, fault.GuardNotRefuted, fault.GuardNotDeclined,
-			fault.GuardCovered, fault.GuardKind}, Writes: "examples.place",
+			fault.GuardCovered, fault.GuardLoopPart, fault.GuardKind}, Writes: "examples.place",
 		Help: `  place G [--draft NAME] [--why TEXT]
                                          the owner places the whole example set
                                          of Goal G: every folder
                                          goals/G/LINE/EXAMPLE, or with --draft,
                                          the draft NAME of the clone's trace,
                                          LINE/EXAMPLE, read once and kept in
-                                         the clone's store; each new or changed
-                                         one run on H0; the place that opens a
-                                         written Goal reads the default tip
-                                         origin/HEAD as its H0; it places the
-                                         set only when every example agrees with
-                                         its line and each finding G names is
-                                         named by an example, and otherwise
-                                         places none and names each cause
+                                         the clone's store, with the Goal's
+                                         model from the draft's specs/ in
+                                         place of the one it keeps; each new
+                                         or changed one run on H0; the place
+                                         that opens a written Goal reads the
+                                         default tip origin/HEAD as its H0; it
+                                         places the set only when every example
+                                         agrees with its line and each finding
+                                         G names is named by an example, and
+                                         otherwise places none and names each
+                                         cause
 `},
 	{Name: "run", Roles: []string{"runner"},
 		Guards: []fault.Guard{fault.GuardNotEnded, fault.GuardSelected, fault.GuardBytes, fault.GuardOpen,
@@ -166,6 +170,15 @@ var Commands = []Command{
                                          and place read them with --draft NAME;
                                          the folder is in no commit, and hyp
                                          creates nothing
+`},
+	{Name: "model",
+		Help: `  model G --out DIR                      write the files of Goal G's model, as
+                                         this clone's store keeps it from the
+                                         add or the place that carried the
+                                         draft's specs/, into the folder DIR,
+                                         with each source tag naming the
+                                         Goal's id; it writes no event and no
+                                         git state
 `},
 	{Name: "select", Roles: []string{"owner"},
 		Guards: []fault.Guard{fault.GuardNotEnded, fault.GuardSelected, fault.GuardCandidate, fault.GuardNewCell,
@@ -560,8 +573,10 @@ var Guards = []Guard{
 		[]fault.Code{fault.NoNewCell}, ": it reads the cells of the clone's trace"},
 	{fault.GuardGoalsActor, "only the actor that added the Goal selects for the owner, lands, closes or unselects it",
 		[]fault.Code{fault.NotGoalsActor}, ""},
-	{fault.GuardSpec, "the selected commit holds a spec under goals/G/specs/; a model there names each rule of its check configs in a variant config, and holds a chart; when the commit changes the kept model, goals/model/, against H0, whatever commit the clone has checked out, a variant config under goals/G/specs/ names each kept rule that is new or whose definition text differs, the other kept rules need none, and the folder holds a chart",
-		[]fault.Code{fault.NoSpec, fault.NoRead, fault.RuleNoVariant, fault.NoChart}, ": run and land read git and their events carry what they read; the calculated select and hyp status check what the Result of the commit carries"},
+	{fault.GuardSpec, "the Goal's model, which the clone's store keeps from its add or place, holds a chart, and a variant config of it names each rule its check configs check; when the commit changes the kept model, goals/model/, against H0, whatever commit the clone has checked out, a variant config of the model names each kept rule that is new or whose definition text differs, and the other kept rules need none; a Goal with no model needs nothing more when the commit leaves the kept model as H0 holds it; a Goal whose add and places carried no model reads the commit's goals/G/specs/ in its place; a commit needs no goals/G/specs/",
+		[]fault.Code{fault.NoRead, fault.ModelNoVariant, fault.ModelNoChart, fault.RuleNoVariant, fault.NoChart}, ": run and land read git and their events carry what they read; the calculated select and hyp status check the Goal's model and what the Result of the commit carries"},
+	{fault.GuardLoopPart, "in a repository whose H0 keeps a loop part, goals/model/loop.cfg, the model of an add goal --draft, or of a place --draft whose draft holds specs/ or whose Goal has no model, checks each rule of it in a check config; a draft with no specs/ checks none; the other parts of the kept model are not needed",
+		[]fault.Code{fault.LoopRuleMissing}, ": it reads the draft and git"},
 	{fault.GuardOwnerLands, "only the owner lands a Goal",
 		[]fault.Code{fault.NotOwner}, ""},
 	{fault.GuardTip, "a land reads the default branch's history and nothing else does: the commit holds H0, and holds no commit of the default tip origin/HEAD newer than H0; when the tip is newer than H0, every placed example gives on the tip the verdict its line needs, and the build merges into the tip with no conflict, which git merge-tree checks with a temporary object folder; a failure of the tip records the stop land refused with each example's verdict there and the conflicting paths",
@@ -601,7 +616,7 @@ var Guards = []Guard{
 			fault.IDNotULID, fault.ActorNotFile, fault.NoIDAfter, fault.NoGoalToPlace, fault.NoGoalToRun, fault.NoGoalToSelect,
 			fault.NoGoalToLand, fault.NoGoalToOpen, fault.NoGoalToClose, fault.NoGoalToUnselect, fault.NoGoalForFinding, fault.NoFinding, fault.NoExampleAtCommit, fault.FoldNoFinding, fault.FoldGoalAndIssue, fault.NoExampleTxtar,
 			fault.TextBeforeFirst, fault.SecondSection, fault.ExternalNotName, fault.InputOutside, fault.InputTwice,
-			fault.UnknownSection, fault.NoSection, fault.Submodule, fault.EntryLeaves, fault.NotFileOrDir, fault.ReadFolder}, ""},
+			fault.UnknownSection, fault.NoSection, fault.Submodule, fault.EntryLeaves, fault.NotFileOrDir, fault.ReadFolder, fault.NoModel}, ""},
 }
 
 // Exit is the entry of one exit code.
