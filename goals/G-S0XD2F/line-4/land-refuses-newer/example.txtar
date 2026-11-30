@@ -1,0 +1,12 @@
+-- words --
+The Goal is selected on C2, a merge of the fix with new work from origin. The owner lands C2: hyp refuses it, because C2 holds default-branch code newer than H0. So no change of another Goal on newer main counts as this Goal's (F-WT8RAM).
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp land GOAL C2 2>&1; echo "land exit $?"
+-- floor: contains --
+land exit 1
+-- ceiling --
+land exit 0
+-- findings --
+F-WT8RAM
+-- ceiling --
+landed GOAL

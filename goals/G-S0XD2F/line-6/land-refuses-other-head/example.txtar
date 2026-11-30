@@ -1,0 +1,12 @@
+-- words --
+The Goal is selected on C1, and the worktree's HEAD is main, not C1. The owner lands C1: hyp refuses the land and writes no file.
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp land GOAL C1 2>&1; echo "land exit $?"; git status --porcelain
+-- floor: contains --
+land exit 1
+-- ceiling --
+land exit 0
+-- ceiling --
+goals/GOAL/
+-- ceiling --
+.tree/

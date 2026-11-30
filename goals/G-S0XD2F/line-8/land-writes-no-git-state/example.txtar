@@ -1,0 +1,8 @@
+-- words --
+The Goal is selected on C1, and new work on origin moved the tip. The owner lands C1: the refs, objects, config, index and hooks of the repository stay the same.
+-- run --
+snap() { git for-each-ref; git count-objects -v | grep -v size; git config --local --list; ls .git/hooks; git ls-files -s | git hash-object --stdin; }; b=$(snap); HYP_ACTOR=owner HYP_ROLE=owner hyp land GOAL C1 >/dev/null 2>&1; a=$(snap); [ "$b" = "$a" ] && echo 'git state same' || echo 'git state changed'
+-- floor: contains --
+git state same
+-- ceiling --
+git state changed

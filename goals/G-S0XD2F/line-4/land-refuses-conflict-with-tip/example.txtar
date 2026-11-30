@@ -1,0 +1,14 @@
+-- words --
+The Goal is selected on C1. New work on origin, T1, changes the counter line that C1 changes. The owner lands C1: the merge with T1 conflicts, so the land is refused.
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp land GOAL C1 2>&1; echo "land exit $?"
+-- floor: contains --
+land exit 1
+-- floor: contains --
+land refused
+-- floor: contains --
+conflict
+-- ceiling --
+land exit 0
+-- ceiling --
+landed GOAL
