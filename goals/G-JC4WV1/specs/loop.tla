@@ -78,9 +78,9 @@ CONSTANTS OpenOnDisagreeing, SelectOnSomeLines, NoBudget, RunMovesH0,
 \* commit), "onOther", or "git" (in git before any land). pushed: the owner
 \* pushed the land's files. hypCommit: hyp wrote a commit. gone: prune
 \* removed the Goal's trace; named: the owner named the Goal at the prune.
-VARIABLES added, h0, addTip, openedOn, tip, placed, met, fails, landed, closed, spec, refused, agreesOn, files, pushed, hypCommit, gone, named, rowsOn, landTip, landClean
+VARIABLES seen, drafted, added, h0, addTip, openedOn, tip, placed, met, fails, landed, closed, spec, refused, agreesOn, files, pushed, hypCommit, gone, named, rowsOn, landTip, landClean
 
-vars == <<added, h0, addTip, openedOn, tip, placed, met, fails, landed, closed, spec, refused, agreesOn, files, pushed, hypCommit, gone, named, rowsOn, landTip, landClean>>
+vars == <<seen, drafted, added, h0, addTip, openedOn, tip, placed, met, fails, landed, closed, spec, refused, agreesOn, files, pushed, hypCommit, gone, named, rowsOn, landTip, landClean>>
 
 Ex == {"e1", "bad"}
 Tips == {"t0", "t1", "t2"}
@@ -134,7 +134,7 @@ Init ==
     /\ closed = FALSE
     /\ spec = [head |-> {}, first |-> "none"]
     /\ refused = NoRefusal
-    /\ agreesOn \in {{"t0"}, {"t0", "t1"}, {"t0", "t1", "t2"}}
+    /\ agreesOn = {"t0"}
     /\ files = "none"
     /\ pushed = FALSE
     /\ hypCommit = FALSE
@@ -143,20 +143,23 @@ Init ==
     /\ rowsOn = {}
     /\ landTip = "none"
     /\ landClean = FALSE
+    /\ seen = "none"
+    /\ drafted = FALSE
 
 \* Work of another Goal reaches the default branch, and the clone fetches it.
 \* No act of hyp takes this step, and it changes nothing of this Goal.
-TipMoves ==
+TipMoves0 ==
     /\ tip # "t2"
     /\ tip' = NextTip(tip)
+    /\ \E ag \in BOOLEAN :
+           agreesOn' = IF ag THEN agreesOn \cup {NextTip(tip)} ELSE agreesOn
     /\ UNCHANGED <<added, h0, addTip, openedOn, placed, met, fails, landed,
-                       closed, spec, refused, agreesOn, files, pushed, hypCommit,
+                       closed, spec, refused, files, pushed, hypCommit,
                        gone, named, rowsOn, landTip, landClean>>
 
 \* The owner adds the Goal, with its examples or with none. With examples,
 \* the add is the open, and H0 is the tip it reads.
-\* command: hyp add goal
-LoopAdd ==
+LoopAdd0 ==
     \E S \in {{}, {"e1"}, {"e1", "bad"}} :
         /\ ~added
         /\ S = {} \/ Kind(S, tip)
@@ -175,8 +178,7 @@ OpenH0 == IF H0AtAdd THEN addTip ELSE tip
 
 \* The owner places the examples of a written Goal: the open. The guard
 \* Kind reads each example on the H0 the open records.
-\* command: hyp place
-LoopPlace ==
+LoopPlace0 ==
     \E S \in {{"e1"}, {"e1", "bad"}} :
         /\ LoopState = "written" /\ ~gone
         /\ Kind(S, OpenH0)
@@ -190,8 +192,7 @@ LoopPlace ==
 
 \* The runner runs a Hypothesis on a commit on H0, or on one that holds
 \* newer default code. The guard Budget refuses a fourth Hypothesis.
-\* command: hyp run
-LoopRun ==
+LoopRun0 ==
     \E ok \in BOOLEAN, b \in Bases :
         /\ LoopState = "open" /\ ~gone
         /\ NoBudget \/ Counted < 3
@@ -214,8 +215,7 @@ TipConflicts(c) == tip # h0 /\ c
 \* verdict or a conflict writes the refused-land entry with both checks.
 \* Otherwise the land writes goals/G/ into the worktree, whose HEAD must be
 \* the landed commit.
-\* command: hyp land
-LoopLand ==
+LoopLand0 ==
     \E r \in {"met", "failed"}, c \in BOOLEAN, onLanded \in BOOLEAN :
         /\ LoopState \in {"open", "selected"} /\ ~gone
         /\ IF LandOffSelect THEN (r = "met" /\ met # "none") \/ (r = "failed" /\ FailsRun > 0)
@@ -240,8 +240,7 @@ LoopLand ==
 \* At the stop "land refused", the owner opens the Goal again on the tip the
 \* entry names. The entry's verdicts are the new H0's: no new check runs.
 \* The rows and the budget of the old H0 count for nothing.
-\* command: hyp open
-LoopReopen ==
+LoopReopen0 ==
     /\ Stop = "land refused" /\ ~gone
     /\ ReopenOnWrongVerdict \/ refused.verdict = "agrees"
     /\ h0' = refused.tip
@@ -255,15 +254,14 @@ LoopReopen ==
 
 \* The owner commits the land's files and pushes them; the land PR follows.
 \* No act of hyp takes this step.
-OwnerPushes ==
+OwnerPushes0 ==
     /\ files = "onLanded" /\ ~pushed
     /\ pushed' = TRUE
     /\ UNCHANGED <<added, h0, addTip, openedOn, tip, placed, met, fails, landed,
                        closed, spec, refused, agreesOn, files, hypCommit, gone,
                        named, rowsOn, landTip, landClean>>
 
-\* command: hyp close
-LoopClose ==
+LoopClose0 ==
     /\ added /\ ~ended /\ ~gone
     /\ closed' = TRUE
     /\ UNCHANGED <<added, h0, addTip, openedOn, tip, placed, met, fails, landed,
@@ -273,8 +271,7 @@ LoopClose ==
 \* Prune removes the trace of a clone gone from its path. It refuses an open
 \* or a selected Goal. It removes a written Goal, or a land not yet pushed,
 \* only when the owner names it.
-\* command: hyp prune
-LoopPrune ==
+LoopPrune0 ==
     \E nm \in BOOLEAN :
         /\ added /\ ~gone
         /\ PruneInWork \/ LoopState \in {"written", "ended"}
@@ -287,8 +284,7 @@ LoopPrune ==
 
 \* hyp spec: a read. It prints the head, then the states in the life of a
 \* Goal, each with its belief, then the other entries.
-\* command: hyp spec
-LoopSpec ==
+LoopSpec0 ==
     /\ spec' = [head |-> IF HeadNamesStale THEN States \cup {"waiting"}
                          ELSE States,
                 first |-> IF StatesAfterEvents THEN "events" ELSE "states"]
@@ -296,9 +292,56 @@ LoopSpec ==
                        closed, refused, agreesOn, files, pushed, hypCommit, gone,
                        named, rowsOn, landTip, landClean>>
 
+\* The reads below change only what they print, held in seen and drafted.
+reads == <<seen, drafted>>
+work == <<added, h0, addTip, openedOn, tip, placed, met, fails, landed, closed, spec, refused, agreesOn, files, pushed, hypCommit, gone, named, rowsOn, landTip, landClean>>
+
+TipMoves == TipMoves0 /\ UNCHANGED reads
+
+\* command: hyp add goal
+LoopAdd == LoopAdd0 /\ UNCHANGED reads
+
+\* command: hyp place
+LoopPlace == LoopPlace0 /\ UNCHANGED reads
+
+\* command: hyp run
+LoopRun == LoopRun0 /\ UNCHANGED reads
+
+\* command: hyp land
+LoopLand == LoopLand0 /\ UNCHANGED reads
+
+\* command: hyp open
+LoopReopen == LoopReopen0 /\ UNCHANGED reads
+
+OwnerPushes == OwnerPushes0 /\ UNCHANGED reads
+
+\* command: hyp close
+LoopClose == LoopClose0 /\ UNCHANGED reads
+
+\* command: hyp prune
+LoopPrune == LoopPrune0 /\ UNCHANGED reads
+
+\* command: hyp spec
+LoopSpec == LoopSpec0 /\ UNCHANGED reads
+
+\* hyp status: a read. It prints the Goal's state, its stop and its runs.
+\* command: hyp status
+LoopStatus ==
+    /\ added
+    /\ seen' = IF Stop # "none" THEN Stop ELSE LoopState
+    /\ UNCHANGED drafted /\ UNCHANGED work
+
+\* hyp draft path: a read. It prints the folder of a draft.
+\* command: hyp draft
+LoopDraft ==
+    /\ ~drafted
+    /\ drafted' = TRUE
+    /\ UNCHANGED seen /\ UNCHANGED work
+
 Next ==
     \/ TipMoves \/ LoopAdd \/ LoopPlace \/ LoopRun \/ LoopLand \/ LoopReopen
-    \/ OwnerPushes \/ LoopClose \/ LoopPrune \/ LoopSpec
+    \/ OwnerPushes \/ LoopClose \/ LoopPrune \/ LoopSpec \/ LoopStatus
+    \/ LoopDraft
 
 Spec == Init /\ [][Next]_vars
 

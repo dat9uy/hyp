@@ -25,9 +25,25 @@ export const step = (action) => ({
   LoopClose: "the owner closes the Goal",
   LoopPrune: "the owner prunes the trace",
   LoopSpec: null,
+  LoopStatus: "the owner reads hyp status",
+  LoopDraft: null,
 }[action] ?? action);
 
+const goalState = (v) =>
+  v.landed !== "none" || v.closed ? "ended"
+  : v.placed.length === 0 ? "written"
+  : v.met !== "none" ? "selected" : "open";
+
+const runs = (v) => (v.met !== "none" ? 1 : 0) + v.fails.h0 + v.fails.newer;
+
 export const print = (action, from, to) => {
+  if (action === "LoopDraft") return "";
+  if (action === "LoopStatus") {
+    const head = `GOAL  ${goalState(to)}  runs: ${runs(to)} of 3 used`;
+    if (to.seen !== "land refused") return head;
+    const cause = to.refused.conflict === "yes" ? "a conflict with the tip" : "an example's verdict on the tip";
+    return `${head}\nstop: land refused: ${cause}`;
+  }
   if (action === "LoopSpec") {
     const s = to.spec;
     return `the rules of one Goal: the prior, on one H0 (${[...s.head].join(", ")})\n${s.first === "states" ? "states:" : "events:"}`;
