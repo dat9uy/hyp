@@ -86,7 +86,10 @@ owner put in a line and what the owner left out.
    words never ends. Each build stops somewhere, and the next case lies just
    past it. "Any state count" is such a line.
    - **It fits.** Keep nothing. `hyp try` saves cells in this clone's trace
-     only, so the walk adds nothing to git. Commit no walk folder.
+     only, so the walk adds nothing to git. Commit no walk folder. When the
+     owner unselects for another case, the runner builds again and can lose
+     this output. Then keep the case as a new example key on a line whose
+     verdict it gives on H0, with the owner's answer as its floor.
    - **A finding.** The build misses the owner's answer, and the case may not
      hold the select. Record it with `hyp finding add`, with the case as its
      evidence. It is a remainder of the land, listed under "Not covered".

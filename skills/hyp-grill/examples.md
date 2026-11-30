@@ -19,6 +19,10 @@ is not a question to the owner.
 
 - **Find each surface by search, not from memory.** Search the code, the help
   of each command and the docs for each thing the line names.
+- **A text example checks the claim, not the phrases you found.** Build its
+  pattern from the claim's key words in each form they take, such as "hold",
+  "holds" and "must hold". Then run a wider search on those words alone, and
+  read each hit the pattern misses.
 - **A line that moves a thing reaches its old place.** When a line moves a
   file, a folder or a store, the old place has readers and writers. Each of
   them is a surface, not only the act the line names.
