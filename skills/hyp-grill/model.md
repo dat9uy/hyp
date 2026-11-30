@@ -13,12 +13,12 @@ Goal's model is a change to that kept model, not a new whole model:
   the Goal's lines touch, and give each rule you add the source of its line
   as `G:line-N`.
 - Keep the draft with the Goal. Write it as a copy of the kept module in
-  `goals/<G>/specs/`, never in `goals/model/` on the record branch: the
-  record PR merges before any select, and the kept model on a commit must
-  describe that commit's code. The runner carries the change into
-  `goals/model/` in the commit it selects.
-- A repository with no kept model writes a Goal's own whole model in
-  `goals/<G>/specs/`.
+  the draft's `specs/` folder, which `hyp draft path NAME` prints, never in
+  `goals/model/`: the kept model on a commit must describe that commit's
+  code. The runner copies the draft into `goals/<G>/specs/` and carries the
+  change into `goals/model/` in the commit it selects.
+- A repository with no kept model writes a Goal's own whole model in the
+  draft's `specs/` folder, and the runner copies it into `goals/<G>/specs/`.
 
 For every model:
 

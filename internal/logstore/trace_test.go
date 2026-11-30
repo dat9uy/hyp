@@ -164,9 +164,6 @@ func TestEventGoesWhereItsKindSays(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	r := testutil.NewRepo(t)
 	r.Commit(t, map[string]string{"a": "a"})
-	if err := Create(r.Dir); err != nil {
-		t.Fatal(err)
-	}
 	read := events.Event{Type: events.TypeRead, Payload: []byte(`{"role":"","command":["status"],"exit":0,"stdout":"","stderr":""}`)}
 	if _, err := Append(r.Dir, "runner-1", func([]events.Event) (events.Event, error) { return read, nil }); err != nil {
 		t.Fatalf("a read: %v", err)
@@ -185,7 +182,7 @@ func TestEventGoesWhereItsKindSays(t *testing.T) {
 	if _, err := tr.Append("owner-1", unsel); fault.CodeOf(err) != fault.EventHome {
 		t.Errorf("an unselect in the trace: %v, want %s", err, fault.EventHome)
 	}
-	if _, err := os.Stat(filepath.Join(r.Dir, ".tree", "events", "runner-1.jsonl")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(r.Dir, ".tree")); !os.IsNotExist(err) {
 		t.Errorf("the read went to git: %v", err)
 	}
 }
@@ -197,7 +194,8 @@ func TestGitHoldsOnlyStateEvents(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	r := testutil.NewRepo(t)
 	r.Commit(t, map[string]string{"a": "a"})
-	if err := Create(r.Dir); err != nil {
+	// a store written by an earlier hyp in git
+	if err := os.MkdirAll(filepath.Join(r.Dir, ".tree", "events"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	lines := `{"v":2,"id":"01K00000000000000000000001","ts":"2026-01-01T00:00:00Z","actor":"runner-1","type":"close","node":"01K00000000000000000000001","payload":{"role":"owner"},"why":""}

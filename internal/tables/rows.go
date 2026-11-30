@@ -13,22 +13,19 @@ import (
 // boundary, H0 never counted. It is three for every Goal.
 const MaxHypotheses = 3
 
-// Ancestry answers the two questions about git that the run guards ask.
-// gitread.Ancestry is the real one. Rows read none: the run's Result
-// carries what it read.
+// Ancestry answers the one question about git that the run guards ask.
+// gitread.Ancestry is the real one. No run guard reads how commits stand.
 type Ancestry interface {
-	// IsAncestor reports whether a is an ancestor of b, or b itself.
-	IsAncestor(a, b string) (bool, error)
 	// HasCommit reports whether this clone holds the commit.
 	HasCommit(commit string) (bool, error)
 }
 
 // Row is a row of the Rows table: one subject tree of one Goal.
 type Row struct {
-	Goal     string   // the goal.add event id
-	RowTree  string   // the subject tree hash
-	Commits  []string // the commits it was seen at, in order
-	Leaf     bool
+	Goal     string            // the goal.add event id
+	RowTree  string            // the subject tree hash
+	Commits  []string          // the commits it was seen at, in order
+	Leaf     bool              // every row is a leaf: no rule reads how commits stand
 	Verdicts map[string]string // by example key: the live cell's verdict, or NotRun
 }
 
@@ -53,10 +50,7 @@ func (g *Goal) rowCommits() (trees []string, commits map[string][]string) {
 	return trees, commits
 }
 
-// Rows calculates the rows of every Goal, H0's row first. A row is a leaf
-// when no Result on another row names one of its commits among the commits
-// its run's commit descends from (CommitRead.Above): the run read git, and
-// its Result carries what it read, so no row reads git.
+// Rows calculates the rows of every Goal, H0's row first. No row reads git.
 func Rows(t Tables) []Row {
 	var out []Row
 	for _, g := range sortedGoals(t) {
@@ -74,7 +68,7 @@ func (g *Goal) Rows() []Row {
 		for _, p := range g.Placed() {
 			row.Verdicts[p.Key] = g.Verdict(p.Key, tree)
 		}
-		row.Leaf = g.leaf(tree, commits[tree])
+		row.Leaf = true
 		out = append(out, row)
 	}
 	return out
@@ -87,63 +81,6 @@ func sortedGoals(t Tables) []*Goal {
 	}
 	slices.SortFunc(gs, func(a, b *Goal) int { return strings.Compare(a.EventID, b.EventID) })
 	return gs
-}
-
-// leaf reports whether the row with tree, seen at commits, is a leaf: no
-// Result that makes a row on another tree carries one of commits in Above.
-// Leaf only refuses a run on an ancestor of a row, so a row recorded later
-// never lies below one recorded before it, and the Result of the lower row
-// is always the earlier one; the later Result names it.
-//
-// A move above a select, a run on a merge of the selected commit, makes
-// the rows below it no leaf only once its row is met on every line: until
-// then the Goal stays selected on the commit it moves from.
-func (g *Goal) leaf(tree string, commits []string) bool {
-	for _, r := range g.Results {
-		if r.Refused != "" || r.RowTree == tree || r.Read == nil {
-			continue
-		}
-		if r.Move != "" && !g.metEverywhere(r.RowTree) {
-			continue
-		}
-		for _, c := range r.Read.Above {
-			if slices.Contains(commits, c) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-// Above is each commit of g's rows, H0's included, other than commit, that
-// commit descends from, as anc answers: what a run carries in its Result.
-func (g *Goal) Above(anc Ancestry, commit string) ([]string, error) {
-	var out []string
-	trees, commits := g.rowCommits()
-	for _, tree := range trees {
-		for _, c := range commits[tree] {
-			if c == commit || slices.Contains(out, c) {
-				continue
-			}
-			below, err := anc.IsAncestor(c, commit)
-			if err != nil {
-				return nil, fault.EnvFault(fault.LeafNeedsCommit, g.ID, missingOf(anc, c, commit), err)
-			}
-			if below {
-				out = append(out, c)
-			}
-		}
-	}
-	return out, nil
-}
-
-// missingOf names the commit of a failed ancestry question that this clone
-// lacks, a first, else b.
-func missingOf(anc Ancestry, a, b string) string {
-	if ok, err := anc.HasCommit(a); err != nil || !ok {
-		return a
-	}
-	return b
 }
 
 // GuardOpen is the Open guard: the Goal is open, unless the commit's row tree
@@ -176,111 +113,25 @@ func GuardBytes(anc Ancestry, commit string) error {
 	return nil
 }
 
-// GuardLeafOnly is the Leaf only guard: the run is on H0, or on a commit that
-// no row of the Goal descends from. A commit of a row that this clone lacks
-// is an environment problem naming it.
-func GuardLeafOnly(g *Goal, anc Ancestry, commit string) error {
-	if commit == g.Base {
-		return nil
-	}
-	trees, commits := g.rowCommits()
-	for _, tree := range trees {
-		for _, c := range commits[tree] {
-			if c == commit {
-				continue
-			}
-			below, err := anc.IsAncestor(commit, c)
-			if err != nil {
-				return fault.EnvFault(fault.LeafNeedsCommit, g.ID, missingOf(anc, commit, c), err)
-			}
-			if below {
-				return fault.Refuse(fault.GuardLeafOnly, fault.AncestorOfRow, commit, c, g.ID)
-			}
-		}
-	}
-	return nil
-}
-
-// GoalTree is what Own path reads of a run's commit: the tree hash at a
-// path, and who wrote the bytes at a path.
-type GoalTree interface {
-	TreeHash(path string) (string, error)
-	Writer(path string) (gitread.Writer, error)
-}
-
-// GuardOwnPath is the Own path guard. It checks each Goal folder of the
-// run's commit against the store t, where the commit's goals/ tree differs
-// from H0's (changes): a file under goals/X/ of another Goal X holds bytes
-// X's owner acts recorded, and no file is added or changed under a goals/X/
-// folder of no Goal. An example folder of X, goals/X/<line>/<example>/,
-// holds a tree whose hash an add or a place of X recorded for that example;
-// any other file of X's folder, such as its spec, was written by a commit
-// that adds the file of an event of X the store holds, as the owner's
-// record of an act on X does, or by a commit H0's history holds. So it reads what the runner wrote, whatever
-// branch brought the owner's acts on other Goals. goals/model/, the
-// repository's kept model, is no Goal's folder: a Goal's model is a change
-// to it. A file the commit lacks is no write.
-func GuardOwnPath(g *Goal, t Tables, tree GoalTree, changes []gitread.OwnPath) error {
+// GuardOwnPath is the Own path guard. It compares the goals/ tree of the
+// run's commit with H0's (changes), by hash, and reads no writer and no
+// history: the commit changes no file under goals/ that H0 holds, outside
+// the Goal's own folder goals/G/ and the kept model goals/model/. A file
+// that H0 lacks, such as a new folder that newer default code brings, is
+// no change of H0's, and a file the commit lacks is no write.
+func GuardOwnPath(g *Goal, changes []gitread.OwnPath) error {
 	for _, c := range changes {
 		rest, ok := strings.CutPrefix(c.Path, "goals/")
-		if !ok || c.Deleted {
+		if !ok || c.Deleted || c.Added {
 			continue
 		}
-		name, inner, _ := strings.Cut(rest, "/")
+		name, _, _ := strings.Cut(rest, "/")
 		if name == g.ID || name == "model" {
 			continue
 		}
-		other := t.ByID(name)
-		if other != nil {
-			ok, err := recordedPath(other, tree, c.Path, inner)
-			if err != nil {
-				return err
-			}
-			if ok {
-				continue
-			}
-		}
-		w, err := tree.Writer(c.Path)
-		if err != nil {
-			return err
-		}
-		if other != nil {
-			return fault.Refuse(fault.GuardOwnPath, fault.OtherGoalPath, w.Commit, c.Path, g.ID)
-		}
-		return fault.Refuse(fault.GuardOwnPath, fault.NoGoalFolder, w.Commit, c.Path)
+		return fault.Refuse(fault.GuardOwnPath, fault.OtherGoalPath, c.Path, g.ID)
 	}
 	return nil
-}
-
-// recordedPath reports whether the file at path, inner within the folder
-// of Goal x, holds bytes x's owner acts recorded.
-func recordedPath(x *Goal, tree GoalTree, path, inner string) (bool, error) {
-	parts := strings.SplitN(inner, "/", 3)
-	if len(parts) == 3 {
-		if _, isLine := x.line(parts[0]); isLine {
-			key := parts[0] + "/" + parts[1]
-			h, err := tree.TreeHash("goals/" + x.ID + "/" + key)
-			if err != nil {
-				return false, err
-			}
-			for _, p := range x.Placements[key] {
-				if h != "" && p.Hash == h {
-					return true, nil
-				}
-			}
-			return false, nil
-		}
-	}
-	w, err := tree.Writer(path)
-	if err != nil || w.Old {
-		return w.Old, err
-	}
-	for _, id := range w.Events {
-		if slices.Contains(x.seen, id) {
-			return true, nil
-		}
-	}
-	return false, nil
 }
 
 // countedTrees are the distinct row trees, H0's excluded, of the Goal's
@@ -396,14 +247,8 @@ func guardRunGit(t Tables, ev events.Event, p *events.ResultRecord) (*Goal, erro
 	if err := GuardNotEnded(g); err != nil {
 		return nil, err
 	}
-	if IsMove(g, p.Move) {
-		return g, nil
-	}
 	if err := GuardNotSelected(g); err != nil {
 		return nil, err
-	}
-	if g.openAtReplay() {
-		return g, nil
 	}
 	if err := GuardOpen(g, p.RowTree, p.Line); err != nil {
 		return nil, err
@@ -411,51 +256,6 @@ func guardRunGit(t Tables, ev events.Event, p *events.ResultRecord) (*Goal, erro
 	return g, nil
 }
 
-// RefusedStable and RefusedSameBase are the marks of a Result its run
-// recorded although a guard refused it: it counts for nothing.
-const (
-	RefusedStable   = "Stable"
-	RefusedSameBase = "Same base"
-)
-
-// RowBases maps each commit of g's rows, H0's excluded, to the base its
-// latest Result recorded, "" for H0: the walk of a later run's base goes
-// through them (gitread.Bases).
-func (g *Goal) RowBases() map[string]string {
-	out := map[string]string{}
-	for _, r := range g.Results {
-		if r.Refused != "" || r.Commit == g.Base {
-			continue
-		}
-		out[r.Commit] = ""
-		if r.Base != nil {
-			out[r.Commit] = r.Base.Commit
-		}
-	}
-	return out
-}
-
-// BaseOf is the base the latest Result on commit that counts recorded, and
-// whether such a Result exists; the base is nil when the commit stood on H0.
-func (g *Goal) BaseOf(commit string) (*events.BaseRead, bool) {
-	var base *events.BaseRead
-	found := false
-	for _, r := range g.Results {
-		if r.Commit == commit && r.Refused == "" {
-			base, found = r.Base, true
-		}
-	}
-	return base, found
-}
-
-// RefusedMoves are the Results of g refused by Same base, in merge order:
-// the moves onto a newer base that wait for the owner.
-func (g *Goal) RefusedMoves() []*Result {
-	var out []*Result
-	for _, r := range g.Results {
-		if r.Refused == RefusedSameBase {
-			out = append(out, r)
-		}
-	}
-	return out
-}
+// RefusedStable is the mark of a Result its run recorded although Stable
+// refused it: it counts for nothing.
+const RefusedStable = "Stable"

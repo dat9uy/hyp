@@ -20,7 +20,7 @@ func selectEv(t *testing.T, actor, role, commit, rowTree string) events.Event {
 	return events.Event{V: 2, ID: nextID(), TS: "2026-11-19T00:00:00Z", Actor: actor, Type: events.TypeSelect, Node: id1, Payload: p}
 }
 
-func TestCandidateIsLeafMetOnEveryLine(t *testing.T) {
+func TestCandidateIsMetOnEveryLine(t *testing.T) {
 	r, a, b, c := fork(t)
 	g := realGoal(t, r, a, gap)
 	tb := Replay([]events.Event{
@@ -32,7 +32,8 @@ func TestCandidateIsLeafMetOnEveryLine(t *testing.T) {
 	if len(cands) != 1 || cands[0].RowTree != treeOf(t, r, b) {
 		t.Fatalf("candidates = %+v, want only the leaf row B that is met", cands)
 	}
-	// B met but no longer a leaf once a commit below it is a row of the Goal.
+	// B stays a candidate when a commit above it is a row of the Goal: no
+	// rule reads how commits stand
 	testutil.Git(t, r.Dir, "checkout", "-q", "main")
 	d := r.Commit(t, map[string]string{"d.go": "d"})
 	tb = Replay([]events.Event{
@@ -40,8 +41,8 @@ func TestCandidateIsLeafMetOnEveryLine(t *testing.T) {
 		result(t, id1, "line-1", b, treeOf(t, r, b), cell(hashA, "met")),
 		resultAbove(t, id1, "line-1", d, treeOf(t, r, d), []string{a, b}, cell(hashA, "failed")),
 	})
-	if cands := Candidates(tb.Goals[id1]); len(cands) != 0 {
-		t.Fatalf("candidates = %+v, want none: B is not a leaf", cands)
+	if cands := Candidates(tb.Goals[id1]); len(cands) != 1 || cands[0].RowTree != treeOf(t, r, b) {
+		t.Fatalf("candidates = %+v, want B", cands)
 	}
 }
 

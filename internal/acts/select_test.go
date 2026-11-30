@@ -181,9 +181,10 @@ func TestNoSpecHoldsTheSelectBack(t *testing.T) {
 }
 
 func TestOtherGoalPathHoldsTheSelectBack(t *testing.T) {
-	e := newRunEnv(t)
-	// A Result recorded on a commit whose own change writes another Goal's
-	// path: run would refuse it, so the Result is appended by hand.
+	e := newRunEnvOn(t, map[string]string{"goals/G-OTHER1/note": "m\n"})
+	// A Result recorded on a commit whose own change writes a file of
+	// another Goal that H0 holds: run would refuse it, so the Result is
+	// appended by hand.
 	c := e.child(t, e.base, map[string]string{
 		"counter": "ok\n", "goals/" + e.goal + "/specs/spec.md": "s\n", "goals/G-OTHER1/note": "n\n",
 	})

@@ -124,8 +124,8 @@ func TestEveryEventKindHasOneEntry(t *testing.T) {
 			t.Errorf("event type %s has two entries", k.Type)
 		}
 		seen[k.Type] = true
-		// one rule stores every kind: git when it changes a Goal's state
-		if want := map[bool]string{true: events.HomeGit, false: events.HomeTrace}[k.Changes]; k.Home() != want {
+		// one rule stores every kind: the store when it changes a Goal's state
+		if want := map[bool]string{true: events.HomeStore, false: events.HomeTrace}[k.Changes]; k.Home() != want {
 			t.Errorf("event type %s is stored in %q, want %q", k.Type, k.Home(), want)
 		}
 	}
@@ -144,7 +144,7 @@ func TestExitCodes(t *testing.T) {
 // description column adds nothing to it.
 func TestUsageJoinsEveryLine(t *testing.T) {
 	want := map[string]string{
-		"add goal": "add goal [G] --base COMMIT --words TEXT --line gap:TEXT [--line guard:TEXT ...] [--draft NAME] [--from G] [--finding F ...] [--why TEXT]",
+		"add goal": "add goal [G] --words TEXT --line gap:TEXT [--line guard:TEXT ...] [--draft NAME] [--from G] [--finding F ...] [--why TEXT]",
 		"try":      "try G LINE/EXAMPLE [--worktree | --commit COMMIT] try --draft NAME --base COMMIT LINE/EXAMPLE",
 		"run":      "run COMMIT G/LINE [--why TEXT]",
 	}
@@ -187,35 +187,10 @@ func TestHeadNamesOnlyWhatHypHas(t *testing.T) {
 				t.Errorf("a sentence of the head names %q and does not list it among the states it rests on: %s", s.Name, h.Text)
 			}
 		}
-		if strings.Contains(h.Text, "rules of") && !strings.Contains(h.Text, TwoGoalsHeading) {
-			t.Errorf("the head names a part hyp spec does not print: %s", h.Text)
-		}
 	}
 	for _, s := range States {
 		if s.Belief == "" {
 			t.Errorf("state %s has no belief", s.Name)
-		}
-	}
-}
-
-// TestEveryRuleOfTwoGoalsIsAnException: each rule of two Goals names the
-// rule of one Goal it bends; a guard among them has its entry, once.
-func TestEveryRuleOfTwoGoalsIsAnException(t *testing.T) {
-	seen := map[string]bool{}
-	for _, e := range TwoGoals {
-		if seen[e.Name] {
-			t.Errorf("%s is a rule of two Goals twice", e.Name)
-		}
-		seen[e.Name] = true
-		if e.Of == "" {
-			t.Errorf("%s names no rule of one Goal that it bends", e.Name)
-		}
-		has := slices.ContainsFunc(Guards, func(g Guard) bool { return string(g.Name) == e.Name })
-		if e.Guard != has {
-			t.Errorf("%s: marked a guard %v, and Guards holds its entry: %v", e.Name, e.Guard, has)
-		}
-		if e.Guard == (e.Rule != "") {
-			t.Errorf("%s: a guard's rule is its entry's, and any other exception holds its own", e.Name)
 		}
 	}
 }

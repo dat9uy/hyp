@@ -81,9 +81,6 @@ func GuardCandidate(g *Goal, tree, role string) (Row, error) {
 		}
 		return row, nil
 	}
-	if !row.Leaf {
-		return Row{}, fault.Refuse(fault.GuardCandidate, fault.RowNotLeaf, row.RowTree)
-	}
 	return Row{}, fault.Refuse(fault.GuardCandidate, fault.RowNotMet, row.RowTree)
 }
 

@@ -1,7 +1,6 @@
 package channel
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -163,7 +162,7 @@ func TestShowNamesWhatItTakes(t *testing.T) {
 // actor it is a bad argument and leaves no trace.
 func TestReadNeedsAnActor(t *testing.T) {
 	f := newFx(t, map[string]string{"line-1/a": counterEx})
-	evs, _, err := logstore.Events(f.r.Dir)
+	evs, _, err := logstore.Load(f.r.Dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +175,7 @@ func TestReadNeedsAnActor(t *testing.T) {
 	if code, _, _ := run(t, "status", "--actor", "Bad Actor"); code != 2 {
 		t.Errorf("a bad actor: code %d", code)
 	}
-	after, _, _ := logstore.Events(f.r.Dir)
+	after, _, _ := logstore.Load(f.r.Dir)
 	if len(after) != len(evs) {
 		t.Fatalf("%d events after reads with no actor, want %d", len(after), len(evs))
 	}
@@ -233,8 +232,6 @@ func TestValuesPrintAsHeld(t *testing.T) {
 // every other worktree of that clone, before any commit or merge.
 func TestShowAcrossWorktrees(t *testing.T) {
 	f := newFx(t, map[string]string{"line-1/a": counterEx})
-	testutil.Git(t, f.r.Dir, "add", "-f", ".tree")
-	testutil.Git(t, f.r.Dir, "commit", "-q", "-m", "the store")
 	wt := filepath.Join(t.TempDir(), "wt")
 	testutil.Git(t, f.r.Dir, "worktree", "add", "-q", "-b", "runner", wt)
 	t.Chdir(wt)
@@ -256,35 +253,6 @@ func TestShowAcrossWorktrees(t *testing.T) {
 	}
 }
 
-// TestShowReadsNoReadInTheLog: a read event in git's .tree/events is not
-// read: show prints only the reads of the clone's trace, and nothing about it.
-func TestShowReadsNoReadInTheLog(t *testing.T) {
-	f := newFx(t, map[string]string{"line-1/a": counterEx})
-	old := "what a read in git names\n"
-	hash, err := logstore.PutOutput(f.r.Dir, []byte(old))
-	if err != nil {
-		t.Fatal(err)
-	}
-	empty, err := logstore.PutOutput(f.r.Dir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	payload, _ := json.Marshal(events.Read{Role: "runner", Command: []string{"status"}, Stdout: hash, Stderr: empty})
-	// hyp writes no read to the log (its kind is stored in the trace), so
-	// the test writes the line itself.
-	line, _ := json.Marshal(events.Event{V: events.Version, ID: "01K0000000000000000000READ", TS: "2026-01-01T00:00:00Z",
-		Actor: "runner-1", Type: events.TypeRead, Node: "01K0000000000000000000READ", Payload: payload})
-	file := filepath.Join(f.r.Dir, ".tree", "events", "runner-1.jsonl")
-	if err := os.WriteFile(file, append(line, '\n'), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_, now, _ := run(t, "status")
-	code, shown, _ := run(t, "show", "runner-1")
-	if code != 0 || strings.Contains(shown, old) || !strings.Contains(shown, now) || !strings.HasPrefix(shown, "runner-1: 1 read,") {
-		t.Fatalf("show: code %d:\n%s", code, shown)
-	}
-}
-
 // TestPruneListsThenRemovesGoneTraces: hyp prune names the trace of a
 // repository that no longer exists, not a live one, and removes nothing;
 // hyp prune --remove removes only that trace and leaves $HOME/.local alone.
@@ -296,12 +264,16 @@ func TestPruneListsThenRemovesGoneTraces(t *testing.T) {
 		t.Fatal(err)
 	}
 	dead := inRepo(t)
-	if code, _, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "w", "--line", "gap:g"); code != 0 {
+	t.Setenv("HOME", home)
+	code, out, errs := run(t, "add", "goal", "--words", "w", "--line", "gap:g")
+	if code != 0 {
 		t.Fatalf("add goal: %s", errs)
 	}
+	deadGoal := strings.Fields(out)[1]
 	deadTrace := trace(t, dead.Dir)
 	live := inRepo(t)
-	if code, _, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "w", "--line", "gap:g"); code != 0 {
+	t.Setenv("HOME", home)
+	if code, _, errs := run(t, "add", "goal", "--words", "w", "--line", "gap:g"); code != 0 {
 		t.Fatalf("add goal: %s", errs)
 	}
 	liveTrace := trace(t, live.Dir)
@@ -311,14 +283,23 @@ func TestPruneListsThenRemovesGoneTraces(t *testing.T) {
 	if err := os.RemoveAll(dead.Dir); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errs := run(t, "prune")
+	code, out, errs = run(t, "prune")
 	if code != 0 || !strings.Contains(out, deadTrace.Clone) || strings.Contains(out, live.Dir) {
 		t.Fatalf("prune: code %d, stdout %q, stderr %q", code, out, errs)
 	}
 	if _, err := os.Stat(deadTrace.Dir); err != nil {
 		t.Fatalf("prune removed a trace: %v", err)
 	}
-	code, out, errs = run(t, "prune", "--remove")
+	// the gone clone's trace holds a written Goal: it is removed only when
+	// that Goal is named
+	code, _, errs = run(t, "prune", "--remove")
+	if code != 1 || !strings.Contains(errs, "Keeps work") || !strings.Contains(errs, deadGoal) {
+		t.Fatalf("prune --remove of a trace with a written Goal: code %d, stderr %q", code, errs)
+	}
+	if _, err := os.Stat(deadTrace.Dir); err != nil {
+		t.Fatalf("a refused prune removed a trace: %v", err)
+	}
+	code, out, errs = run(t, "prune", "--remove", deadGoal)
 	if code != 0 || !strings.Contains(out, "removed 1 trace") || !strings.Contains(out, deadTrace.Clone) || strings.Contains(out, live.Dir) {
 		t.Fatalf("prune --remove: code %d, stdout %q, stderr %q", code, out, errs)
 	}
@@ -339,11 +320,11 @@ func TestPruneListsThenRemovesGoneTraces(t *testing.T) {
 	}
 }
 
-// TestPruneNeedsAStore: like every command but add goal, prune in a
-// repository with no store is refused, exit 1.
-func TestPruneNeedsAStore(t *testing.T) {
+// TestPruneNeedsNoGoal: prune in a repository whose trace holds no Goal
+// lists the gone traces like anywhere else.
+func TestPruneNeedsNoGoal(t *testing.T) {
 	inRepo(t)
-	if code, _, errs := run(t, "prune"); code != 1 || !strings.Contains(errs, "no store; run hyp add goal") {
-		t.Fatalf("prune with no store: code %d, stderr %q", code, errs)
+	if code, out, errs := run(t, "prune"); code != 0 || !strings.HasPrefix(out, "no trace under ") {
+		t.Fatalf("prune with no Goal: code %d, stdout %q, stderr %q", code, out, errs)
 	}
 }

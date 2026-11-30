@@ -34,6 +34,7 @@ func readyLine(t *testing.T, out, role, prefix string) []string {
 // the line hyp printed. Git holds only the owner's acts: the add, which
 // carries the examples, and the land, which carries the evidence.
 func TestOneGoalEndToEnd(t *testing.T) {
+	homeOfItsOwn(t)
 	r := testutil.NewRepo(t)
 	keepStoreOut(t, r.Dir)
 	r.Commit(t, map[string]string{"title.sh": titleBefore})
@@ -58,24 +59,24 @@ func TestOneGoalEndToEnd(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	base := testutil.Git(t, r.Dir, "rev-parse", "HEAD")
+	_ = testutil.Git(t, r.Dir, "rev-parse", "HEAD")
 
 	// the owner adds the Goal with the draft folder: it is open at once
 	t.Setenv("HYP_ACTOR", "owner-1")
 	t.Setenv("HYP_ROLE", "owner")
-	code, out, errs := run(t, "add", "goal", "--base", base, "--words", "Show the whole title.",
+	setTip(t, r.Dir)
+	code, out, errs := run(t, "add", "goal", "--words", "Show the whole title.",
 		"--line", "gap:status shows the whole title", "--line", "guard:short titles print as today",
 		"--draft", "title")
 	fields := strings.Fields(out)
-	if code != 0 || len(fields) < 2 || !strings.Contains(out, " is open") || !strings.Contains(out, "copied the examples to goals/") {
+	if code != 0 || len(fields) < 2 || !strings.Contains(out, " is open") {
 		t.Fatalf("add goal: code %d, stdout %q, stderr %q", code, out, errs)
 	}
 	goal := fields[1]
-	if _, err := os.Stat(filepath.Join(r.Dir, "goals", goal, "line-1", "a", "example.txtar")); err != nil {
-		t.Fatalf("the examples are not copied to the Goal's folder: %v", err)
+	// the Goal is in the clone's trace, and the checkout holds no file of it
+	if _, err := os.Stat(filepath.Join(r.Dir, "goals", goal)); !os.IsNotExist(err) {
+		t.Fatalf("the add wrote the Goal's folder in the checkout: %v", err)
 	}
-	testutil.Git(t, r.Dir, "add", "-A")
-	testutil.Git(t, r.Dir, "commit", "-q", "-m", "add the Goal")
 	if _, out, _ = run(t, "status"); !strings.Contains(out, goal+"  open  runs: 0 of 3 used\nstop: none\n") {
 		t.Fatalf("the Goal is not open after the add:\n%s", out)
 	}
@@ -115,6 +116,17 @@ func TestOneGoalEndToEnd(t *testing.T) {
 	}
 	if _, status, _ = run(t, "status", goal); !strings.Contains(status, "ended") {
 		t.Fatalf("status after the land:\n%s", status)
+	}
+	// the land wrote the Goal's record into the checkout, uncommitted, for
+	// the land PR
+	for _, f := range []string{"line-1/a/example.txtar", "line-2/a/probe/run"} {
+		if _, err := os.Stat(filepath.Join(r.Dir, "goals", goal, f)); err != nil {
+			t.Fatalf("the land did not write %s: %v", f, err)
+		}
+	}
+	evs, _ := filepath.Glob(filepath.Join(r.Dir, "goals", goal, "events", "*", "*.json"))
+	if len(evs) == 0 {
+		t.Fatal("the land wrote no event of the Goal's record")
 	}
 }
 

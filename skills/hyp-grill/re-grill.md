@@ -97,7 +97,7 @@ owner put in a line and what the owner left out.
      the budget's boundary, so the runner runs the selected build again, as
      run 1 of 3.
    - **Hold it, and no line's words cover it.** This is a new Goal. The owner
-     lands G, then adds a Goal `--from G`, in the same record PR.
+     lands G, then adds a Goal `--from G`, which cites the ended G.
 6. **Code reading stays behind the walk.** When the owner finds a consequence
    in the code that no case showed, record it with `hyp finding add`, with the
    case that would have shown it as its evidence.
@@ -134,8 +134,8 @@ then. The `--why` of the land or close says which, or that the want is dropped.
 
 The ended Goal's builds stay commits on their branches. They are not
 Hypotheses of the new Goal, and the hand-off never offers one to the runner.
-A runner that builds on one picks it onto the new record branch, because
-hyp reads the Goal's spec from the selected commit. Record what
+A runner that builds on one picks it onto its own branch from the new
+Goal's H0, because hyp reads the Goal's spec from the selected commit. Record what
 agents found about those builds, such as their verdicts or why a Probe
 failed, as findings with `hyp finding add`, and name each in the new Goal:
 with `--finding F` in its `add goal`, or in the `findings` section of one of
@@ -150,7 +150,7 @@ comment, so give each one as a drafted `add goal` with its words, lines and
 why, to run `--from` the Goal after the land:
 
 ```text
-hyp add goal --base COMMIT --from G --words TEXT --line gap:TEXT --why TEXT
+hyp add goal --from G --words TEXT --line gap:TEXT --why TEXT
 ```
 
 The owner edits and runs it after `hyp land G`. Read
@@ -160,32 +160,30 @@ new Goal.
 
 ## After a land
 
-The owner's land writes one event file under `.tree/events/` in the checkout
-where it runs. Git holds the land only when that file reaches the default
-branch through a land PR; until then, every other clone shows the Goal still
-in work. The owner's word to land covers each step below, the merge of the
-land PR included, because that PR holds only the event of an act the owner
-already ran. The build PR is different: it merges only on the owner's word,
-and before the land, so that the default branch holds the commit the Goal
-lands on. A PR that also holds another act, such as the add of a Goal
-`--from G`, is a record PR, and it merges only on the owner's word.
+A Goal in work lives in the clone's store, off git. The land is the one act
+that writes into the checkout: it runs in the worktree whose HEAD is the
+landed commit, the runner's selected commit, and writes the Goal's record,
+`goals/<G>/`, there without committing it. One PR, the land PR, then holds
+the build and the record. The owner's word to land covers each step below,
+the merge of the land PR included, because that PR holds only the build the
+owner selected and the record of acts the owner already ran.
 
-1. **Make a land branch in a worktree of its own**, as for the record:
-   `git fetch origin` and `git worktree add -b land/<G> <path> origin/main`
-   (or the default branch). The owner runs the land in that path.
-2. **Commit only the land's event file, push it, and open the land PR.** Its
-   body names the commit, tree and row that the land printed, and the build
-   PR. It says "Part of #N", or "Closes #N" when the Goal is the last one
-   that holds a want of the issue.
-3. **Post the land on the issue in one comment:** the commit, the record,
-   build and land PRs, and each remainder, a part the Goal left out or fixed
-   only in part, with the finding or the written Goal that holds it. When the
-   issue keeps a list of its Goals or steps, mark the Goal's item done there.
-   For an issue drawn from a rethink page, write each new holder into its
-   table and run the check, as [rethink-issue.md](rethink-issue.md) says.
-   With no issue, each remainder is a finding only: record it with
-   `hyp finding add`, and open no issue for it.
-4. **Merge the land PR, then remove the land worktree.** A PR that says
-   "Closes #N" closes the issue when it merges, so it waits until each
-   remainder has a holder, and, for an issue drawn from a page, until the
-   check exits 0.
+1. **Land in the runner's worktree.** `git fetch origin` first: the land
+   checks the build on the default tip `origin/HEAD`. When the tip refuses
+   it, the Goal stops at `land refused`, and the owner opens it again with
+   `hyp open G` or unselects or closes it.
+2. **Commit the record, push it, and open the land PR.** Commit only
+   `goals/<G>/` on the landed commit's branch. The PR body names the commit,
+   tree and row that the land printed. It says "Part of #N", or "Closes #N"
+   when the Goal is the last one that holds a want of the issue.
+3. **Post the land on the issue in one comment:** the commit, the land PR,
+   and each remainder, a part the Goal left out or fixed only in part, with
+   the finding or the written Goal that holds it. When the issue keeps a list
+   of its Goals or steps, mark the Goal's item done there. For an issue drawn
+   from a rethink page, write each new holder into its table and run the
+   check, as [rethink-issue.md](rethink-issue.md) says. With no issue, each
+   remainder is a finding only: record it with `hyp finding add`, and open no
+   issue for it.
+4. **Merge the land PR.** A PR that says "Closes #N" closes the issue when it
+   merges, so it waits until each remainder has a holder, and, for an issue
+   drawn from a page, until the check exits 0.

@@ -164,22 +164,13 @@ func GuardNotDeclined(f *Finding) error {
 	return nil
 }
 
-// GuardNameable checks a name of finding f by Goal g, at add goal or at a
-// place: the finding is not refuted, not declined, and no Goal in work but g
-// names it. g is nil for a new Goal.
-func GuardNameable(f *Finding, g *Goal) error {
+// GuardNameable checks a name of finding f, at add goal or at a place: the
+// finding is not refuted and not declined. It reads no other Goal.
+func GuardNameable(f *Finding) error {
 	if err := GuardNotRefuted(f); err != nil {
 		return err
 	}
-	if err := GuardNotDeclined(f); err != nil {
-		return err
-	}
-	for _, h := range f.Names {
-		if h != g && h.State != StateEnded {
-			return fault.Refuse(fault.GuardOneInWork, fault.NamedInWork, f.ID, h.ID)
-		}
-	}
-	return nil
+	return GuardNotDeclined(f)
 }
 
 // linkNames adds each Goal of the tables to the findings its record names:

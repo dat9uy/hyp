@@ -1,6 +1,7 @@
 G-XXXXXX  open  runs: 3 of 3 used
 stop: budget used, by run <id> at <time>
 waits: owner
+H0: <hash>
 owner may:
   hyp land G-XXXXXX
   hyp place G-XXXXXX

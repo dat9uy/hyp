@@ -1,66 +1,75 @@
 -------------------------------- MODULE own ---------------------------------
-\* Own path at one run of a Goal G. The run's commit holds "g", the runner's
-\* change, and may hold more: "O" is an owner's act from the default branch,
-\* such as another Goal's add, whose bytes that act recorded, examples and
-\* specs; "we" is a runner's write to another Goal's example; "ws" is a
-\* runner's write to another Goal's spec; "f" is a runner's new file in a
-\* goals/ folder of no Goal; "N" is another fix newer than H0 that the
-\* runner merged. The owner's act changes no code, so it is no base. A
-\* write the owner's acts did not record is the runner's, whatever branch
-\* brought it.
+\* Own path at one run and one land of a Goal G, with the store off git. No
+\* Goal in work has a folder in git: a goals/X/ folder is the record of a
+\* landed Goal X, and only the land writes one. Own path compares the trees of
+\* the commit and of H0 by hash, and reads no history and no writer.
+\* The run's commit holds "g", the runner's change, and may hold more: "we"
+\* is a change to a file of an example folder H0 holds; "ws" is a change to
+\* any other file under goals/X/ that H0 holds, such as a spec; "f" is a new
+\* file under goals/, outside goals/model/, that the runner wrote; "N" is
+\* newer default code the runner merged; "L" is newer default code that
+\* brings another Goal's land, a goals/Y/ folder H0 lacks. A run cannot tell
+\* "f" from "L" without the history, so the run lets both pass, and the
+\* land, which refuses newer default code, refuses "f".
 
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS AuthorWalk, NoForeignCheck, ExamplesOnly, NoFolderCheck,
-          OwnerActIsBase
+\* NoForeignCheck: the run lets a change to a file H0 holds under goals/ pass.
+\* FolderCheckAtRun: the run refuses a new folder under goals/ of no Goal in
+\* the store, as before, so a run on newer default code that brings another
+\* clone's land is refused at the run.
+\* NoFolderCheck: the land lets a new file under goals/ of no Goal pass.
+CONSTANTS NoForeignCheck, FolderCheckAtRun, NoFolderCheck
 
-VARIABLES run, result
+VARIABLES run, result, landResult
 
-vars == <<run, result>>
+vars == <<run, result, landResult>>
 
-Parts == {"O", "we", "ws", "f", "N"}
-
-\* The bases of a commit: each build below it newer than H0 that is not the
-\* runner's. OwnerActIsBase counts the owner's act as one.
-Bases(c) == ({"N"} \cap c) \cup (IF OwnerActIsBase THEN {"O"} \cap c ELSE {})
+Parts == {"we", "ws", "f", "N", "L"}
 
 Commits == {c \in SUBSET (Parts \cup {"g"}) : "g" \in c}
 
-\* What the check reads as a write to another Goal's folder. AuthorWalk
-\* reads the owner's act as the runner's, because it is on the branch.
-Foreign(c) == \/ "we" \in c
-              \/ ("ws" \in c /\ ~ExamplesOnly)
-              \/ ("O" \in c /\ AuthorWalk)
+Foreign(c) == "we" \in c \/ "ws" \in c
+Newer(c) == "N" \in c \/ "L" \in c
+NewFolder(c) == "f" \in c \/ "L" \in c
 
-Init == run = {} /\ result = "none"
+Init == run = {} /\ result = "none" /\ landResult = "none"
 
 \* command: hyp run
 Run(c) ==
     /\ result = "none"
     /\ run' = c
     /\ result' = IF Foreign(c) /\ ~NoForeignCheck THEN "other goal"
-                 ELSE IF "f" \in c /\ ~NoFolderCheck THEN "no goal"
-                 ELSE IF Cardinality(Bases(c)) > 1 THEN "two bases"
+                 ELSE IF FolderCheckAtRun /\ NewFolder(c) THEN "no goal"
                  ELSE "recorded"
+    /\ UNCHANGED landResult
 
-Next == \E c \in Commits : Run(c)
+\* The land of the run's commit. It refuses newer default code, and then
+\* reads a new folder under goals/ as the runner's write.
+\* command: hyp land
+Land ==
+    /\ result = "recorded" /\ landResult = "none"
+    /\ landResult' = IF Newer(run) THEN "newer"
+                     ELSE IF "f" \in run /\ ~NoFolderCheck THEN "no goal"
+                     ELSE "landed"
+    /\ UNCHANGED <<run, result>>
+
+Next == (\E c \in Commits : Run(c)) \/ Land
 
 Spec == Init /\ [][Next]_vars
 
-\* source: G-B3HMNX:line-1
-OwnerActNotRefused ==
-    result = "other goal" => ("we" \in run \/ "ws" \in run)
-
-\* source: G-B3HMNX:line-2
-OwnerActIsNoBase ==
-    result = "two bases" => Cardinality(run \ {"g", "O", "we", "ws", "f"}) > 1
-
-\* source: G-B3HMNX:line-3
+\* source: G-JC4WV1:line-3
 ForeignWriteRefused ==
     result = "recorded" => ("we" \notin run /\ "ws" \notin run)
 
-\* source: G-B3HMNX:line-4
+\* A run on newer default code is recorded and spends a Hypothesis, also
+\* when it brings another Goal's land: no run reads the history.
+\* source: G-JC4WV1:line-3
+NewerRunRecorded ==
+    (run # {} /\ ~Foreign(run)) => result = "recorded"
+
+\* source: hyp spec, guard Own path
 NoGoalFolderRefused ==
-    result = "recorded" => "f" \notin run
+    landResult = "landed" => "f" \notin run
 
 =============================================================================

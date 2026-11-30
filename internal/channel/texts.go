@@ -28,7 +28,7 @@ const (
 	codeShowActor      fault.Code = "show-actor"      // actor
 	codeShowGoal       fault.Code = "show-goal"       // Goal id
 	codeReplaceTwice   fault.Code = "replace-twice"   // count
-	codeNeedsBase      fault.Code = "needs-base"      // no values
+	codeOpenArgs       fault.Code = "open-args"       // count
 	codeNeedsWords     fault.Code = "needs-words"     // no values
 	codeLineFlag       fault.Code = "line-flag"       // the --line value
 	codeWorkDir        fault.Code = "work-dir"        // cause
@@ -61,10 +61,8 @@ var words = map[fault.Code]string{
 	fault.EncodeEvent: "encode %s: %s",
 
 	// add goal
-	fault.EmptyWords:    "the Goal's words are empty",
-	fault.LineNoText:    "line %d has no text",
-	fault.BaseNotCommit: "--base %s is not a commit",
-	fault.BaseNotHere:   "--base %s is not a commit of this repository",
+	fault.EmptyWords: "the Goal's words are empty",
+	fault.LineNoText: "line %d has no text",
 
 	// try
 	fault.TryWorktreeCommit: "try takes --worktree or --commit, not both",
@@ -151,7 +149,6 @@ var words = map[fault.Code]string{
 	fault.NotInRepo:    "%s is not in a git repository: %s",
 	fault.ObjectFormat: "object format %s: hyp reads sha1 repositories only",
 	fault.CreateStore:  "create store: %s",
-	fault.NoStore:      "no store; run hyp add goal",
 	fault.IDNotULID:    "id %s is not a ULID",
 	fault.ActorNotFile: "actor %s is not the file's actor %s",
 	fault.ReadEvents:   "read events: %s",
@@ -187,10 +184,19 @@ var words = map[fault.Code]string{
 	fault.NothingPlaced:        "%s has no placed example for %s; there is nothing to run",
 	fault.NotOpen:              "%s is %s; only H0 may run before the Goal is open",
 	fault.CommitNotHere:        "commit %s is not in this clone",
-	fault.LeafNeedsCommit:      "Leaf only: the leaf mark of %s needs commit %s, which this clone lacks (%s)",
-	fault.AncestorOfRow:        "%s is an ancestor of %s, a commit of a row of %s; run a leaf",
-	fault.OtherGoalPath:        "commit %[1]s writes %[2]s, a path of another Goal; %[3]s may write only under goals/%[3]s/",
-	fault.NoGoalFolder:         "commit %s writes %s, in a goals/ folder of no Goal in the store; a Goal's examples go in its own folder, and a draft of examples is kept with hyp draft path",
+	fault.OtherGoalPath:        "the commit changes %[1]s, a path of another Goal that H0 holds; %[2]s changes only goals/%[2]s/ and goals/model/ under goals/",
+	fault.NoDefaultTip:         "the clone at %s has no default tip origin/HEAD; run git remote set-head origin --auto, or fetch, so origin/HEAD names the default branch",
+	fault.FromNotEnded:         "--from cites %s, which is %s; a Goal cites only an ended Goal, landed or closed",
+	fault.LandLacksH0:          "%s does not hold H0, %s; the land is on a commit built on H0",
+	fault.LandHoldsNewer:       "%s holds %s, a commit of the default branch newer than H0, %s; land the build on H0 alone, and the land checks it on the default tip",
+	fault.HeadNotCommit:        "the land writes the Goal's record into this worktree, whose HEAD is %[2]s, not %[1]s; check out %[1]s and land again",
+	fault.NoLandRefusal:        "%s is at the stop %s; the owner opens a Goal again only at the stop land refused",
+	fault.ReopenWrongVerdict:   "%[1]s: %[2]s gives %[3]s on the default tip %[5]s, and its line needs %[4]s; so the tip cannot be H0 as it stands",
+	fault.NotOwnerOpen:         "only the owner opens a Goal again; the role is %s",
+	fault.NoGoalToOpen:         "no Goal %s to open",
+	fault.PruneInWork:          "the trace of %s, a clone that no longer exists, holds %s, which is %s; prune removes no trace of an open or a selected Goal",
+	fault.PruneNotNamed:        "the trace of %s, a clone that no longer exists, holds %s, %s; name it, hyp prune --remove %[2]s, to remove the trace",
+	fault.MergeTree:            "git merge-tree failed: %s",
 	fault.BudgetUsed:           "%s has used %d of %d Hypotheses since its last change; the owner decides",
 	fault.OtherVerdict:         "%s on this Hypothesis gave another verdict than its live cell: %s",
 	fault.NoGoalToRun:          "no Goal %s to run on",
@@ -199,9 +205,8 @@ var words = map[fault.Code]string{
 	fault.RoleCannotSelect:     "the role is %s; only the owner selects: the runner's Results show a Goal selected, and hyp status prints it",
 	fault.NoTree:               "select needs a subject hash",
 	fault.TreeTwice:            "%s matches %d rows of %s; give more of the subject hash",
-	fault.NoRow:                "%s has no row %s; a candidate is a leaf row met on every line",
+	fault.NoRow:                "%s has no row %s; a candidate is a row met on every line",
 	fault.OwnerSelectsAmong:    "%s has %d candidates; only the owner selects among them",
-	fault.RowNotLeaf:           "row %s is not a leaf; a commit of another row descends from it",
 	fault.RowNotMet:            "row %s is not met on every line",
 	fault.NotGoalsActor:        "%s was added by %s, not %s; only that actor acts for the owner",
 	fault.NoGoalToReplace:      "no Goal %s to replace",
@@ -210,7 +215,6 @@ var words = map[fault.Code]string{
 	fault.BadLineKind:          "line %d (%s) has kind %s; want gap or guard",
 	fault.NoGapLine:            "the Goal has no gap line",
 	fault.HasSelect:            "%s has a select; it takes no place, run or second select",
-	fault.TwoBases:             "%s stands on two bases newer than H0 of %s, %s; merge them into one commit first, so one base holds the code the run is measured against",
 	fault.NotOwnerPlace:        "only the owner places an example; the role is %s",
 	fault.BadExamplesFolder:    "%s is not a folder inside the repository",
 	fault.BadDraftName:         "%s is not a draft name: use 1 to 40 characters of a-z, 0-9 and -, the first not a dash",
@@ -234,11 +238,9 @@ var words = map[fault.Code]string{
 	fault.NotOwnerClose:        "only the owner closes a Goal; the role is %s",
 	fault.NoGoalToClose:        "no Goal %s to close",
 	fault.NotOwner:             "only the owner lands a Goal; the role is %s",
-	fault.NoStop:               "%s has no stop; the owner lands a Goal once it is selected, has two candidates or has used its budget",
+	fault.NoStop:               "%s has no stop for a land with no commit; the owner lands a Goal on its commit once it is selected, or with no commit at two candidates or budget used",
 	fault.NoGoalToLand:         "no Goal %s to land",
 	fault.StopNotHeld:          "the land names the stop %s, which %s does not hold",
-	fault.PremiseNotLanded:     "%s rests on %s, which is %s and not landed on a commit; land it first",
-	fault.LandWithoutPremise:   "%s does not hold the commit %s landed on, %s; land a commit that holds it",
 	fault.NotOwnerUnselect:     "only the owner unselects a Goal; the role is %s",
 	fault.NoSelect:             "%s is %s and has no select; only a selected Goal is unselected",
 	fault.NoGoalToUnselect:     "no Goal %s to unselect",
@@ -256,7 +258,6 @@ var words = map[fault.Code]string{
 	fault.DeclineFolded:        "%s is named by %s; the owner declines only a finding that no Goal named",
 	fault.DeclineFoldedIssue:   "%s is folded into #%d; the owner declines only a finding that no Goal named",
 	fault.FoldNoFinding:        "the fold names no finding",
-	fault.NamedInWork:          "%s is named by %s, a Goal in work; one Goal in work names a finding",
 	fault.NotCovered:           "%s names %s, and no example of the set names it in its findings section",
 	fault.EmptyFact:            "finding add needs --fact TEXT",
 	fault.EmptyEvidence:        "finding add needs --evidence TEXT, a pointer to the evidence",
@@ -282,13 +283,13 @@ var words = map[fault.Code]string{
 	codeShowActor:      "show takes an actor name, such as runner-1; %s is not one: an actor matches ^[a-z0-9][a-z0-9-]{0,39}$",
 	codeShowGoal:       "show takes an actor name, such as runner-1; %[1]s is a Goal id: hyp status %[1]s prints that Goal",
 	codeReplaceTwice:   "add goal takes at most one Goal to replace, got %d",
-	codeNeedsBase:      "add goal needs --base COMMIT",
+	codeOpenArgs:       "open takes one Goal, for example: hyp open G-NXHHVA; got %d arguments",
 	codeNeedsWords:     "add goal needs --words TEXT",
 	codeLineFlag:       "--line %s: want gap:TEXT or guard:TEXT",
 	codeWorkDir:        "working directory: %s",
 	codeStateBlock:     "state block: %s",
 	codeNeedsActor:     "%s needs an actor (--actor or $HYP_ACTOR): hyp records what it prints to each actor",
-	codePruneArgs:      "prune takes no argument but --remove; got %d arguments",
+	codePruneArgs:      "prune takes a Goal only with --remove, to remove the trace that holds it; got %d arguments",
 	codeFindingWhat:    "finding what? finding add, finding refute, finding decline or finding list",
 	codeFindingArgs:    "%s takes the arguments its usage in hyp help names; got %d arguments",
 	codeLandArgs:       "land takes one Goal and at most one commit, for example: hyp land G-NXHHVA 1a2b3c4d; got %d arguments",
@@ -301,7 +302,7 @@ var words = map[fault.Code]string{
 
 // shaped are the codes whose values do not fit one format: bodyText prints
 // each with a function of its own, kindText and stableText.
-var shaped = map[fault.Code]bool{fault.WrongVerdictOnH0: true, fault.VerdictsDiffered: true, fault.SetNotPlaced: true, fault.BaseDiffers: true}
+var shaped = map[fault.Code]bool{fault.WrongVerdictOnH0: true, fault.VerdictsDiffered: true, fault.SetNotPlaced: true, fault.LandRefused: true}
 
 // failText is the text hyp prints for err: "refused: " and the guard for a
 // refusal, then the words of its code with its values. root is the git top
@@ -331,8 +332,8 @@ func bodyText(err error, root string) string {
 		text = kindText(e.Args)
 	} else if e.Code == fault.VerdictsDiffered {
 		text = stableText(e.Args, root)
-	} else if e.Code == fault.BaseDiffers {
-		text = baseText(e.Args)
+	} else if e.Code == fault.LandRefused {
+		text = tipText(e.Args)
 	} else if ok {
 		values := make([]any, len(e.Args))
 		for i, a := range e.Args {
@@ -442,36 +443,26 @@ func stableText(args []any, root string) string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
-// baseText is the Same base refusal: the commit, its base, and each example
-// that measures differently there than on H0, with the floors and ceilings
-// that changed and whether the environment changed.
-func baseText(args []any) string {
+// tipText is the refusal of a land the default tip refused: each example
+// that does not give its line's verdict there, and each conflicting path.
+func tipText(args []any) string {
 	if len(args) != 1 {
-		return "(" + string(fault.BaseDiffers) + ")"
+		return "(" + string(fault.LandRefused) + ")"
 	}
-	f, ok := args[0].(acts.BaseFacts)
+	f, ok := args[0].(acts.TipFacts)
 	if !ok {
-		return "(" + string(fault.BaseDiffers) + ")"
+		return "(" + string(fault.LandRefused) + ")"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s stands on %s, code newer than H0 of %s, and %s measures %s differently than H0; %s stays on its old base, the run adds no row and uses no run, and hyp status %s lists the refused move for the owner; the base is the newest commit below %s whose change writes nothing under goals/%s/\n",
-		f.Commit, f.Base, f.Goal, f.Base, plural(len(f.Diffs), "an example", "examples"), f.Goal, f.Goal, f.Commit, f.Goal)
-	for _, d := range f.Diffs {
-		fmt.Fprintf(&b, "%s: %s on H0, %s on %s", d.Key, d.H0Verdict, d.BaseVerdict, f.Base)
-		for _, m := range d.Changed {
-			on, off := "H0", f.Base
-			if !m.Holds {
-				on, off = f.Base, "H0"
-			}
-			fmt.Fprintf(&b, "; %s holds on %s, not on %s", m.Name, on, off)
-		}
-		if d.Environment {
-			b.WriteString("; H0 now measures it differently than at its place too: the environment changed, not the code\n")
-		} else {
-			b.WriteString("; H0 measures it as at its place: the code changed\n")
-		}
+	fmt.Fprintf(&b, "land refused: the default tip %s refuses %s, so %s stops at land refused and waits for the owner\n", f.Tip, f.Commit, f.Goal)
+	for _, w := range f.Wrong {
+		fmt.Fprintf(&b, "%s gives %s on the tip, and its line needs %s\n", w.Key, w.Verdict, w.Needs)
 	}
-	return strings.TrimSuffix(b.String(), "\n")
+	if len(f.Conflict) > 0 {
+		fmt.Fprintf(&b, "a conflict with the tip: merging %s into %s conflicts on %s\n", f.Commit, f.Tip, strings.Join(f.Conflict, ", "))
+	}
+	fmt.Fprintf(&b, "the owner opens %s again on the tip with hyp open %s, when every example gives there the verdict its line needs", f.Goal, f.Goal)
+	return b.String()
 }
 
 // plural is one when n is 1, else many.

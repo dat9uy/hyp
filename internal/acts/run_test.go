@@ -46,6 +46,12 @@ type runEnv struct {
 // before the whole-set place holds it: it stays written.
 func newRunEnv(t *testing.T, lines ...LineInput) *runEnv {
 	t.Helper()
+	return newRunEnvOn(t, nil, lines...)
+}
+
+// newRunEnvOn is newRunEnv with more files in the base.
+func newRunEnvOn(t *testing.T, files map[string]string, lines ...LineInput) *runEnv {
+	t.Helper()
 	if len(lines) == 0 {
 		lines = []LineInput{gapLine}
 	}
@@ -55,7 +61,11 @@ func newRunEnv(t *testing.T, lines ...LineInput) *runEnv {
 	if err := os.WriteFile(filepath.Join(r.Dir, ".git", "info", "exclude"), []byte(".tree/\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	base := r.Commit(t, map[string]string{"counter": "bad\n"})
+	baseFiles := map[string]string{"counter": "bad\n"}
+	for p, b := range files {
+		baseFiles[p] = b
+	}
+	base := r.Commit(t, baseFiles)
 	rep, err := AddGoal(opts(r.Dir, base, lines...))
 	if err != nil {
 		t.Fatal(err)
@@ -207,22 +217,6 @@ func twoLines(t *testing.T) *runEnv {
 	return e
 }
 
-func TestRunOnH0BeforeOpen(t *testing.T) {
-	e := twoLines(t)
-	rep, err := e.run(e.base)
-	if err != nil {
-		t.Fatalf("a run on H0 before the Goal opens was refused: %v", err)
-	}
-	if rep.Cells[0].Verdict != "failed" || rep.Used != 0 {
-		t.Fatalf("report = %+v, want failed and no budget used", rep)
-	}
-	// line-2 has no placed example: nothing to run, even on H0.
-	o := e.opts(e.base)
-	o.Line = e.goal + "/line-2"
-	_, err = Run(o)
-	refusedBy(t, err, "Open")
-}
-
 func TestRunRefusesBeforeOpen(t *testing.T) {
 	e := twoLines(t)
 	_, err := e.run(e.leaf(t, e.base, "ok"))
@@ -253,22 +247,6 @@ func TestRunAfterSelectRefusedBySelectedState(t *testing.T) {
 	}
 	_, err = e.run(e.leaf(t, e.base, "ok2"))
 	refusedBy(t, err, "Selected")
-}
-
-func TestRunRefusesAncestorRow(t *testing.T) {
-	e := newRunEnv(t)
-	// each commit of the runner's own change writes the Goal's folder, so
-	// c1 is no base of c2
-	c1 := e.own(t, e.base, "ok")
-	c2 := e.own(t, c1, "ok2")
-	if _, err := e.run(c2); err != nil {
-		t.Fatalf("a leaf was refused: %v", err)
-	}
-	_, err := e.run(c1)
-	refusedBy(t, err, "Leaf only")
-	if _, err := e.run(e.base); err != nil {
-		t.Fatalf("a run on H0 was refused: %v", err)
-	}
 }
 
 func TestRunRepeatSameVerdictRecords(t *testing.T) {
@@ -422,11 +400,12 @@ func TestRunWritesNoGitState(t *testing.T) {
 }
 
 func TestRefusedRunRunsNoProbe(t *testing.T) {
-	e := twoLines(t) // placed with MARKER_FILE unset: no marker yet
+	// placed with MARKER_FILE unset: no marker yet
+	open, written := newRunEnv(t), twoLines(t)
 	marker := filepath.Join(t.TempDir(), "marker")
 	t.Setenv("MARKER_FILE", marker)
 	// Positive first: a run that is allowed runs the Probe and leaves the marker.
-	if _, err := e.run(e.base); err != nil {
+	if _, err := open.run(open.base); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(marker); err != nil {
@@ -435,8 +414,8 @@ func TestRefusedRunRunsNoProbe(t *testing.T) {
 	if err := os.Remove(marker); err != nil {
 		t.Fatal(err)
 	}
-	// Open refuses a leaf before any Probe runs.
-	_, err := e.run(e.leaf(t, e.base, "ok"))
+	// Open refuses a run on a written Goal before any Probe runs.
+	_, err := written.run(written.leaf(t, written.base, "ok"))
 	refusedBy(t, err, "Open")
 	if _, statErr := os.Stat(marker); statErr == nil {
 		t.Fatal("a refused run ran a Probe")
@@ -463,46 +442,26 @@ func TestRunChecksAgainAfterTheProbes(t *testing.T) {
 }
 
 func TestRunRefusesOtherGoalPath(t *testing.T) {
-	e := newRunEnv(t)
+	other := "goals/G-OTHER00/line-1/a/example.txtar"
+	e := newRunEnvOn(t, map[string]string{other: "x", "goals/draft-x/f": "x"})
 	good := e.leaf(t, e.base, "ok")
 	if _, err := e.run(good); err != nil {
 		t.Fatal(err)
 	}
-	bad := e.child(t, e.base, map[string]string{"counter": "ok9\n", "goals/G-OTHER00/line-1/a/example.txtar": "x"})
-	_, err := e.run(bad)
-	refusedBy(t, err, "Own path")
-	if !testutil.Mentions(err, "goals/G-OTHER00/line-1/a/example.txtar") || !testutil.Mentions(err, bad) {
-		t.Fatalf("err = %v, want the path and the commit", err)
+	// a file H0 holds, changed, is refused, in another Goal's folder or a
+	// folder of no Goal
+	for _, p := range []string{other, "goals/draft-x/f"} {
+		bad := e.child(t, e.base, map[string]string{"counter": "ok9\n", p: "y"})
+		_, err := e.run(bad)
+		refusedBy(t, err, "Own path")
+		if !testutil.Mentions(err, p) {
+			t.Fatalf("err = %v, want the path %s", err, p)
+		}
 	}
-}
-
-func TestRunRefusesFolderOfNoGoalWithItsOwnCode(t *testing.T) {
-	e := newRunEnv(t)
-	bad := e.child(t, e.base, map[string]string{"counter": "ok9\n", "goals/draft-x/f": "x"})
-	_, err := e.run(bad)
-	refusedBy(t, err, "Own path")
-	if !testutil.Mentions(err, "no-goal-folder") || testutil.Mentions(err, "other-goal-path") {
-		t.Fatalf("err = %v, want the folder of no Goal, not another Goal's path", err)
-	}
-}
-
-func TestRunLeafMarkNeedsEveryCommit(t *testing.T) {
-	e := newRunEnv(t)
-	if _, err := e.run(e.leaf(t, e.base, "ok")); err != nil {
-		t.Fatal(err)
-	}
-	// a Result at a commit this clone lacks, as a merged log can hold
-	missing := strings.Repeat("0", 40)
-	rowTree := strings.Repeat("1", 40)
-	p, _ := json.Marshal(events.ResultRecord{Role: "runner", Line: "line-1", Commit: missing, RowTree: rowTree})
-	if _, err := logstore.Append(e.root, "runner-2", func([]events.Event) (events.Event, error) {
-		return events.Event{Type: events.TypeResultRecord, Node: e.goalRow(t).EventID, Payload: p}, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	_, err := e.run(e.leaf(t, e.base, "ok2"))
-	if err == nil || fault.KindOf(err) != fault.Environment || !testutil.Mentions(err, missing) {
-		t.Fatalf("err = %v, want an environment error naming %s", err, missing)
+	// a file H0 lacks is added, which a merge of newer default code brings
+	added := e.child(t, e.base, map[string]string{"counter": "ok8\n", "goals/G-NEWER0/events/o/x.json": "{}"})
+	if _, err := e.run(added); err != nil {
+		t.Fatalf("an added file of another Goal was refused: %v", err)
 	}
 }
 
@@ -523,15 +482,6 @@ func TestRunBadArguments(t *testing.T) {
 		if _, err := Run(o); err == nil || fault.KindOf(err) != fault.BadArguments {
 			t.Errorf("%s: err = %v, want bad arguments", name, err)
 		}
-	}
-}
-
-func TestRunWithoutStoreIsRefusal(t *testing.T) {
-	r := testutil.NewRepo(t)
-	r.Commit(t, map[string]string{"a": "a"})
-	_, err := Run(RunOpts{Dir: r.Dir, Actor: "runner-1", Role: "runner", Commit: "HEAD", Line: "G-ABCDEF/line-1"})
-	if fault.KindOf(err) != fault.Refusal || fault.CodeOf(err) != fault.NoStore {
-		t.Fatalf("err = %v, want a refusal naming no store", err)
 	}
 }
 
@@ -557,14 +507,14 @@ func TestRunRefusedAfterTheProbesStoresNoOutput(t *testing.T) {
 	}
 }
 
-// A run carries what it read of git about its commit: the commits of the
-// Goal's rows it descends from and its spec folder. The rows and the
+// A run carries what it read of git about its commit: its spec folder. The rows and the
 // calculated select then read no git: once the commits are gone from the
 // clone, the Goal still shows selected on the same commit.
 func TestRunCarriesWhatItRead(t *testing.T) {
 	e := newRunEnv(t)
 	spec := "goals/" + e.goal + "/specs/spec.md"
-	c1 := e.child(t, e.base, map[string]string{"counter": "ok\n"})
+	// c1 fails, so c2 is the one candidate: every row is a leaf
+	c1 := e.child(t, e.base, map[string]string{"counter": "nope\n"})
 	if _, err := e.run(c1); err != nil {
 		t.Fatal(err)
 	}
@@ -575,9 +525,6 @@ func TestRunCarriesWhatItRead(t *testing.T) {
 	rs := e.results(t)
 	if len(rs) != 2 || rs[0].Read == nil || rs[1].Read == nil {
 		t.Fatalf("results = %+v, want two that carry a read", rs)
-	}
-	if !slices.Equal(rs[0].Read.Above, []string{e.base}) || !slices.Equal(rs[1].Read.Above, []string{e.base, c1}) {
-		t.Fatalf("above = %v and %v, want [H0] and [H0 C1]", rs[0].Read.Above, rs[1].Read.Above)
 	}
 	if rs[1].Read.SpecFiles != 1 {
 		t.Fatalf("spec files = %d, want 1", rs[1].Read.SpecFiles)

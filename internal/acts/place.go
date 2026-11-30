@@ -120,7 +120,7 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 	}
 
 	var first scan
-	err = w.check(placeView, func(t tables.Tables) error {
+	err = w.check(eventsView, func(t tables.Tables) error {
 		var err error
 		first, err = scanSet(root, o, t)
 		if err != nil {
@@ -131,8 +131,16 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 	if err != nil {
 		return PlaceReport{}, err
 	}
+	// the place that opens a written Goal reads its H0: the default tip
+	// the clone last fetched
+	base, baseTree, opens := first.goal.Base, first.goal.BaseTree, first.goal.State == tables.StateWritten
+	if opens {
+		if base, baseTree, err = defaultTip(root); err != nil {
+			return PlaceReport{}, err
+		}
+	}
 
-	runs, err := measureOnH0(root, first.goal.Base, first.changes, o.ProbeTimeout)
+	runs, err := measureOnH0(root, base, first.changes, o.ProbeTimeout)
 	if err != nil {
 		return PlaceReport{}, err
 	}
@@ -141,8 +149,7 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 	}
 
 	var rep PlaceReport
-	var written []change
-	ev, err := w.append(placeView, func(t tables.Tables, _ []events.Event) (events.Event, error) {
+	ev, err := w.append(eventsView, func(t tables.Tables, _ []events.Event) (events.Event, error) {
 		ev := events.Event{Type: events.TypeExamplesPlace, Why: o.Why, Actor: o.Actor}
 		again, err := scanSet(root, o, t)
 		if err != nil {
@@ -151,7 +158,7 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 		if err := again.refusal(); err != nil {
 			return ev, err
 		}
-		if again.goal.Base != first.goal.Base {
+		if again.goal.Base != first.goal.Base || (again.goal.State == tables.StateWritten) != opens {
 			return ev, fault.Refuse(fault.GuardKind, fault.H0MovedWhilePlacing, again.goal.ID, first.goal.Base, again.goal.Base)
 		}
 		if !sameChanges(first.changes, again.changes) {
@@ -160,8 +167,11 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 		if causes := kindCauses(again.changes, runs); len(causes) > 0 {
 			return ev, setRefusal(again.goal.ID, causes)
 		}
-		placed, outs, cells := placedExamples(again.goal.Base, again.goal.BaseTree, again.changes, runs)
+		placed, outs, cells := placedExamples(base, baseTree, again.changes, runs)
 		p := events.ExamplesPlace{Role: o.Role, Examples: placed}
+		if opens {
+			p.Base, p.BaseTree = base, baseTree
+		}
 		payload, err := json.Marshal(p)
 		if err != nil {
 			return ev, fault.EnvFault(fault.EncodeEvent, events.TypeExamplesPlace, err)
@@ -178,8 +188,18 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 		if err := putCells(root, cells...); err != nil {
 			return ev, err
 		}
+		// the examples the place changed are kept in the clone's store:
+		// hyp writes no file of the checkout and no git state
+		for _, c := range again.changes {
+			dir := c.dir
+			if dir == "" {
+				dir = filepath.Join(root, "goals", again.goal.ID, c.line, c.name)
+			}
+			if err := keepExample(root, c.hash, dir); err != nil {
+				return ev, err
+			}
+		}
 		rep.Goal = again.goal.ID
-		written = again.changes
 		for i, c := range again.changes {
 			rep.Placed = append(rep.Placed, PlacedRow{Key: c.key, Hash: c.hash, Verdict: string(runs[i].verdict), Exit: runs[i].out.Exit})
 		}
@@ -187,20 +207,6 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 	})
 	if err != nil {
 		return PlaceReport{}, err
-	}
-	if o.snap != "" {
-		// the Goal's own folder gets the examples the place changed, as later
-		// places read them by default; hyp writes no git state, so the owner
-		// commits them
-		for _, c := range written {
-			to := filepath.Join(root, "goals", rep.Goal, c.line, c.name)
-			if err := os.RemoveAll(to); err != nil {
-				return PlaceReport{}, fault.EnvFault(fault.CopyExamples, c.dir, to, err)
-			}
-			if err := copyFolder(c.dir, to); err != nil {
-				return PlaceReport{}, fault.EnvFault(fault.CopyExamples, c.dir, to, err)
-			}
-		}
 	}
 	after, _, err := load(root, eventsView)
 	if err != nil {
@@ -421,7 +427,7 @@ func (s *scan) nameFindings(t tables.Tables) []SetCause {
 			if id == "" {
 				f, err := t.FindFinding(name)
 				if err == nil {
-					err = tables.GuardNameable(f, g)
+					err = tables.GuardNameable(f)
 				}
 				if err != nil {
 					causes = append(causes, SetCause{Key: c.key, Err: err})
@@ -637,35 +643,6 @@ func readExampleDir(disk string) (example.Example, string, error) {
 		if probeHash, err = gitread.DirTreeHash(filepath.Join(disk, "probe")); err != nil {
 			return example.Example{}, "", err
 		}
-	}
-	return ex, probeHash, nil
-}
-
-// readExample reads and parses the example.txtar of the example folder with
-// tree hash hash, and returns the tree hash of its probe/ folder.
-func readExample(root, hash string) (example.Example, string, error) {
-	if code, _, err := gitread.GitExit(root, "cat-file", "-e", hash); err != nil {
-		return example.Example{}, "", err
-	} else if code != 0 {
-		return example.Example{}, "", fault.EnvFault(fault.ObjectMissing, hash)
-	}
-	spec := hash + ":example.txtar"
-	if code, _, err := gitread.GitExit(root, "cat-file", "-e", spec); err != nil {
-		return example.Example{}, "", err
-	} else if code != 0 {
-		return example.Example{}, "", fault.Refuse(fault.NoGuard, fault.NoExampleTxtar, hash)
-	}
-	data, err := gitread.Git(root, "cat-file", "blob", spec)
-	if err != nil {
-		return example.Example{}, "", err
-	}
-	ex, err := example.Parse(data)
-	if err != nil {
-		return example.Example{}, "", err
-	}
-	probeHash, err := gitread.SubtreeHash(root, hash, "probe")
-	if err != nil {
-		return example.Example{}, "", err
 	}
 	return ex, probeHash, nil
 }

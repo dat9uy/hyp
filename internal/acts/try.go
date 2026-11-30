@@ -75,9 +75,6 @@ func Try(o TryOpts) (TryReport, error) {
 	if o.Draft != "" {
 		return tryDraft(root, o, lineKey, name)
 	}
-	if err := logstore.Find(root); err != nil {
-		return TryReport{}, err
-	}
 	if o.Worktree && o.Commit != "" {
 		return TryReport{}, fault.BadArg(fault.TryWorktreeCommit)
 	}
@@ -120,6 +117,15 @@ func Try(o TryOpts) (TryReport, error) {
 			return TryReport{}, err
 		}
 	}
+	// a written Goal has no H0 yet: its examples run where the place that
+	// opens it will measure them, the default tip
+	h0 := g.Base
+	if h0 == "" {
+		if h0, rep.RowTree, err = defaultTip(root); err != nil {
+			return TryReport{}, err
+		}
+		rep.Commit = h0
+	}
 	switch {
 	case o.Worktree:
 		if rep.Commit, err = gitread.CommitOf(root, "HEAD"); err != nil {
@@ -141,12 +147,12 @@ func Try(o TryOpts) (TryReport, error) {
 		if rep.RowTree, err = gitread.RowTree(root, rep.Commit); err != nil {
 			return TryReport{}, err
 		}
-		rep.H0 = rep.RowTree == g.BaseTree
+		rep.H0 = g.Base != "" && rep.RowTree == g.BaseTree
 	}
 
 	run := rep.Commit
 	if o.Worktree {
-		run = g.Base
+		run = h0
 	}
 	out, err := probe.Run(probe.Opts{
 		Repo: root, Commit: run, ExampleDir: disk, Worktree: o.Worktree, Timeout: o.ProbeTimeout,
@@ -194,7 +200,14 @@ func tryDraft(root string, o TryOpts, lineKey, name string) (TryReport, error) {
 		return TryReport{}, err
 	}
 	defer done()
-	base, baseTree, err := resolveBase(root, o.Base)
+	// the draft runs where the add will open the Goal: the default tip,
+	// unless --base names another commit
+	var base, baseTree string
+	if o.Base == "" {
+		base, baseTree, err = defaultTip(root)
+	} else {
+		base, baseTree, err = commitAndRow(root, o.Base)
+	}
 	if err != nil {
 		return TryReport{}, err
 	}

@@ -24,11 +24,6 @@ const (
 	// selectable candidate; select, unselect and land read it, and so does
 	// every read that prints a Goal.
 	calculatedView
-	// placeView is eventsView with the H0 of each Goal that rests on a
-	// premise moved onto the commit this clone shows the premise selected
-	// or landed on (tables.UseRestBases): the owner's place reads it, so a
-	// place on such a Goal measures its examples where the Goal stands.
-	placeView
 )
 
 // snapshot is what the tables of an act are calculated from: the events of
@@ -72,10 +67,6 @@ func tablesOf(s snapshot, v view) tables.Tables {
 	switch v {
 	case calculatedView:
 		t = tables.Calculate(t)
-	case placeView:
-		c := tables.Replay(s.evs)
-		c.UseCells(s.cells)
-		t.UseRestBases(tables.Calculate(c))
 	}
 	return t
 }
@@ -165,9 +156,10 @@ func (w writer) append(v view, build func(tables.Tables, []events.Event) (events
 	return w.appendBefore(v, build, nil)
 }
 
-// appendBefore is append with before called with the event and its id just
-// before the event is written; an error from before leaves the event unwritten.
-func (w writer) appendBefore(v view, build func(tables.Tables, []events.Event) (events.Event, error), before func(events.Event) error) (events.Event, error) {
+// appendBefore is append with before called with the event, its id set,
+// and its line just before the event is written; an error from before
+// leaves the event unwritten.
+func (w writer) appendBefore(v view, build func(tables.Tables, []events.Event) (events.Event, error), before func(events.Event, []byte) error) (events.Event, error) {
 	return logstore.AppendBefore(w.root, w.actor, func(evs []events.Event) (events.Event, error) {
 		s, err := readSnapshot(w.root, evs)
 		if err != nil {

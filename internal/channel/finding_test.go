@@ -28,7 +28,7 @@ func addFinding(t *testing.T, extra ...string) string {
 // newGoal adds a written Goal as the owner and returns its id.
 func newGoal(t *testing.T) string {
 	t.Helper()
-	code, out, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "Find it.", "--line", "gap:it fails")
+	code, out, errs := run(t, "add", "goal", "--words", "Find it.", "--line", "gap:it fails")
 	fields := strings.Fields(out)
 	if code != 0 || len(fields) < 2 {
 		t.Fatalf("add goal: code %d, stdout %q, stderr %q", code, out, errs)
@@ -40,7 +40,7 @@ func newGoal(t *testing.T) string {
 // id.
 func namingGoal(t *testing.T, findings ...string) string {
 	t.Helper()
-	args := []string{"add", "goal", "--base", "HEAD", "--words", "Find it.", "--line", "gap:it fails"}
+	args := []string{"add", "goal", "--words", "Find it.", "--line", "gap:it fails"}
 	for _, f := range findings {
 		args = append(args, "--finding", f)
 	}
@@ -91,11 +91,11 @@ func TestFindingAddNameRefute(t *testing.T) {
 	if !strings.Contains(status, "findings:\n") || !strings.Contains(status, "    fact: the select reaches an old build\n      only by cherry-pick\n") {
 		t.Fatalf("status G lacks the facts:\n%s", status)
 	}
-	if code, out, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "Again.", "--line", "gap:x", "--finding", f1); code != 1 || out != "" ||
-		!strings.Contains(errs, "refused: One in work: "+f1+" is named by "+goal+", a Goal in work") {
+	// a second Goal in work may name f1 too: no rule reads a second Goal
+	if code, out, errs := run(t, "add", "goal", "--words", "Again.", "--line", "gap:x", "--finding", f1); code != 0 {
 		t.Fatalf("a second Goal in work names f1: code %d, stdout %q, stderr %q", code, out, errs)
 	}
-	if code, _, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "None.", "--line", "gap:x", "--finding", "F-NONE00"); code != 1 ||
+	if code, _, errs := run(t, "add", "goal", "--words", "None.", "--line", "gap:x", "--finding", "F-NONE00"); code != 1 ||
 		!strings.Contains(errs, "refused: no finding F-NONE00") {
 		t.Fatalf("a Goal names a finding the trace lacks: code %d, stderr %q", code, errs)
 	}
@@ -108,7 +108,7 @@ func TestFindingAddNameRefute(t *testing.T) {
 		t.Fatalf("refute again: code %d, stderr %q", code, errs)
 	}
 	t.Setenv("HYP_ACTOR", "owner-1")
-	if code, _, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "Refuted.", "--line", "gap:x", "--finding", f3); code != 1 ||
+	if code, _, errs := run(t, "add", "goal", "--words", "Refuted.", "--line", "gap:x", "--finding", f3); code != 1 ||
 		!strings.Contains(errs, "refused: Not refuted: "+f3+" is refuted") {
 		t.Fatalf("a Goal names a refuted finding: code %d, stderr %q", code, errs)
 	}
@@ -132,24 +132,6 @@ func TestFindingActsKeepGitState(t *testing.T) {
 	}
 	if testutil.Snapshot(t, r.Dir) != before {
 		t.Fatal("an act on a finding changed the repository's git state")
-	}
-}
-
-// A Goal's names are in git: a clone whose trace lacks the finding prints its
-// id, and says the trace does not hold it.
-func TestFindingNamedOnAnotherClone(t *testing.T) {
-	r := inRepo(t)
-	newGoal(t)
-	f := addFinding(t)
-	goal := namingGoal(t, f)
-	testutil.Git(t, r.Dir, "add", "-A")
-	testutil.Git(t, r.Dir, "commit", "-q", "-m", "goal")
-	clone := filepath.Join(t.TempDir(), "clone")
-	testutil.Git(t, r.Dir, "clone", "-q", r.Dir, clone)
-	t.Chdir(clone)
-	_, status, _ := run(t, "status", goal)
-	if !strings.Contains(status, "findings:\n  "+f+"  not in this clone's trace\n") || strings.Contains(status, "cherry-pick") {
-		t.Fatalf("status G on another clone:\n%s", status)
 	}
 }
 
@@ -208,7 +190,7 @@ func TestFindingDecline(t *testing.T) {
 	if code, out, errs := run(t, "finding", "decline", f1, "--why", "not wanted"); code != 0 || out != "recorded "+f1+"  declined\n" {
 		t.Fatalf("decline: code %d, stdout %q, stderr %q", code, out, errs)
 	}
-	for _, args := range [][]string{{"add", "goal", "--base", "HEAD", "--words", "D.", "--line", "gap:x", "--finding", f1},
+	for _, args := range [][]string{{"add", "goal", "--words", "D.", "--line", "gap:x", "--finding", f1},
 		{"finding", "refute", f1}, {"finding", "decline", f1, "--why", "still not wanted"}} {
 		code, _, errs := run(t, args...)
 		if code != 1 || !strings.Contains(errs, "refused: Not declined: "+f1+" is declined") {
@@ -243,7 +225,7 @@ func TestFindingDecline(t *testing.T) {
 func TestFindingDraft(t *testing.T) {
 	inRepo(t)
 	newGoal(t)
-	draft := "hyp add goal --base HEAD --words 'Cherry-pick old builds.' --line 'gap:select reaches an old build.'"
+	draft := "hyp add goal --words 'Cherry-pick old builds.' --line 'gap:select reaches an old build.'"
 	f := addFinding(t, "--draft", draft)
 	_, list, _ := run(t, "finding", "list")
 	if !strings.Contains(list, f+"  not folded  ") || !strings.Contains(list, "  draft by the agent, which the owner may edit and run:\n    "+draft+"\n") {
@@ -261,7 +243,11 @@ func TestFindingDraft(t *testing.T) {
 func TestFindingOldForm(t *testing.T) {
 	r := inRepo(t)
 	goal := newGoal(t)
-	files, err := filepath.Glob(filepath.Join(r.Dir, ".tree", "events", "owner-1", "*.json"))
+	tr, err := logstore.TraceOf(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(tr.Dir, "events", "owner-1", "*.json"))
 	if err != nil || len(files) != 1 {
 		t.Fatalf("events files = %v, %v; want the goal.add alone", files, err)
 	}

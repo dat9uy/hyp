@@ -16,15 +16,10 @@ EXTENDS Naturals, FiniteSets, Sequences
 
 \* GrillPlaces: as today, add goal carries no example and the grill's place
 \* writes it to git; the Goal is written until then.
-\* AddGoalAcceptsDisagreeing: add goal records an example whose verdict on H0
-\* does not agree with its line.
 \* AddExampleSkipsH0: the owner's act adds an example without its H0 check.
 \* AddExampleSkipsAddsOnly: the owner's act adds a new version that changes
 \* more than a floor or a ceiling.
 \* RunWritesGit: run records its Result in git, not only in the trace.
-\* SelectIgnoresMissing: the selected view counts a missing Result as met.
-\* LandTrustsMissing: land carries "met" for a Result the clone lacks, and
-\* runs nothing.
 \* UnselectNamesNothing: unselect writes an event that names no commit.
 \* SelectIgnoresUnselect: the selected view does not read unselect events.
 \* IgnoreOldSelect: the selected view reads no select event of the old form.
@@ -46,9 +41,9 @@ EXTENDS Naturals, FiniteSets, Sequences
 \* the Goal selected with no select event.
 \* PlaceAtSelectEvent: place does not read the select event either, so the
 \* owner places on a Goal a select event holds.
-CONSTANTS GrillPlaces, AddGoalAcceptsDisagreeing, AddExampleSkipsH0,
-          AddExampleSkipsAddsOnly, RunWritesGit, SelectIgnoresMissing,
-          LandTrustsMissing, UnselectNamesNothing, SelectIgnoresUnselect,
+CONSTANTS GrillPlaces, AddExampleSkipsH0,
+          AddExampleSkipsAddsOnly, RunWritesGit,
+          UnselectNamesNothing, SelectIgnoresUnselect,
           IgnoreOldSelect, StatusReadsHistory, RowsFromBranches,
           KeepsNoSteps, SharedStepLog, ShowOmitsSteps, StepsForReads,
           StepsWhenUnset, RunAtSelect, PlaceRefusedAtShown, PlaceAtSelectEvent
@@ -137,9 +132,7 @@ OldSel == IF form = "old" /\ ~IgnoreOldSelect /\ ~anyUnselect
 
 Unsel == IF SelectIgnoresUnselect THEN {} ELSE unselected
 
-Met(k, c, e) == IF SelectIgnoresMissing
-                THEN results[k][c][e] # "failed"
-                ELSE results[k][c][e] = "met"
+Met(k, c, e) == results[k][c][e] = "met"
 
 \* The commits clone k's Results show met on every line.
 Candidates(k) ==
@@ -185,7 +178,7 @@ Init ==
 AddGoal ==
     \E S \in {{"e1"}, {"e1", "bad"}}, set \in BOOLEAN :
         /\ ~added
-        /\ IF ~GrillPlaces /\ ~AddGoalAcceptsDisagreeing
+        /\ IF ~GrillPlaces
                  /\ \E e \in S : ~Agrees(e)
            THEN /\ out' = "add goal exit 1: wrong-verdict-on-h0"
                 /\ Steps(set, "none")
@@ -333,12 +326,10 @@ Land ==
         /\ added /\ ~ended /\ placed # {}
         /\ LandRow(k, c)
         /\ LET v(e) == IF results[k][c][e] # "none" THEN results[k][c][e]
-                       ELSE IF LandTrustsMissing THEN "met"
                        ELSE Truth(c, e)
-           IN /\ results' = IF LandTrustsMissing THEN results
-                            ELSE [results EXCEPT ![k][c] =
-                                    [e \in Ex |-> IF e \in placed THEN v(e)
-                                                  ELSE results[k][c][e]]]
+           IN /\ results' = [results EXCEPT ![k][c] =
+                                [e \in Ex |-> IF e \in placed THEN v(e)
+                                              ELSE results[k][c][e]]]
               /\ IF \A e \in placed : v(e) = "met"
                  THEN /\ landed' = c
                       /\ landVerdict' = [e \in Ex |->
@@ -410,12 +401,6 @@ Spec == Init /\ [][Next]_vars
 \* store. The check config sets no bound.
 ChartNewForm == form = "new"
 
-\* source: G-T5QHQF:line-1
-OpenAtOnce == added => (ended \/ placed # {})
-
-\* source: G-T5QHQF:line-1
-AddGoalAgrees == \A e \in atAdd : Agrees(e)
-
 \* source: G-T5QHQF:line-2
 NewExampleAgrees == \A e \in later : Agrees(e)
 
@@ -424,19 +409,6 @@ NewVersionAddsOnly == \A e \in later : AddsOnly(e)
 
 \* source: G-T5QHQF:line-3
 OnlyOwnerWritesGit == gitWriters \subseteq {"owner"}
-
-\* source: G-T5QHQF:line-4
-SelectedMeansAllMet ==
-    \A k \in Clones :
-        LET c == SelectedIn(k) IN
-            (c # "none" /\ c # OldSel) =>
-                \A e \in placed : results[k][c][e] = "met"
-
-\* source: G-T5QHQF:line-5
-LandCarriesTrueVerdicts ==
-    landed # "none" =>
-        \A e \in placed : /\ landVerdict[e] = "met"
-                          /\ Truth(landed, e) = "met"
 
 \* source: G-T5QHQF:line-6
 UnselectedNeverShown ==
