@@ -1,0 +1,22 @@
+The change of this Goal to the kept model, goals/model/.
+
+The selected commit makes this change. Each new rule has a variant config
+under specs/variants/.
+
+1. rules.tla, rules.cfg, rules-view.mjs: added, from the draft the grill
+   left (497-step5b-g2), with each source tag naming G-GK1TE2. The
+   part holds the rules of one Goal's model in the clone's store: the add
+   and the place keep the draft's specs/ (StoreKeepsDraft) with the Goal's
+   id in each source tag (TagNamesGoal); hyp status G prints each rule
+   (StatusPrintsRules); the guard Spec reads the store (SpecReadsStore) and
+   holds a commit back only for a kept rule no variant config names
+   (HeldOnlyForKept); the land writes the record's specs/ (RecordHoldsModel);
+   the add and the place check H0's loop part (LoopInModel) and take a loop
+   copy plus the Goal's change (LoopCopyTaken); a selected Goal still lists
+   the kept change (KeptChangeListed).
+2. loop.tla, loop.cfg, loop-view.mjs: unchanged. The draft's loop copy is
+   the loop part as H0 holds it.
+
+This Goal was added before an add carried a model, so the clone's store
+keeps none of it: its select reads this folder, as a Goal whose add carried
+no model is checked.

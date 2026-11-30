@@ -1,0 +1,25 @@
+---
+title: "The rules of one Goal: from the draft to the store, the select and the record"
+---
+stateDiagram-v2
+  s0: no Goal
+  s1: open: a model in the store
+  s2: open: no model
+  s3: written: no model
+  s4: no Goal: add refused
+  s5: selected: a model in the store
+  s6: selected: no model
+  s7: ended: a model in the store
+  s8: ended: no model
+  [*] --> s0
+  s0 --> s1: the owner adds the Goal
+  s0 --> s2: the owner adds the Goal
+  s0 --> s3: the owner adds the Goal
+  s0 --> s4: the owner adds the Goal
+  s1 --> s5: the runner runs a commit met on every line
+  s2 --> s1: the owner places the set
+  s2 --> s6: the runner runs a commit met on every line
+  s3 --> s1: the owner places the set
+  s3 --> s2: the owner places the set
+  s5 --> s7: the owner lands the selected commit
+  s6 --> s8: the owner lands the selected commit
