@@ -1,0 +1,25 @@
+The change of this Goal to the kept model, goals/model/.
+
+The selected commit makes these changes. A removed rule needs no variant
+config; each new or changed rule has one under specs/variants/.
+
+1. loop.tla, loop.cfg, loop-view.mjs: replaced by the copies in this folder.
+2. own.tla, own.cfg, own-view.mjs: replaced by the copies in this folder.
+   Own path compares the commit's tree with H0's by hash. It reads no
+   writer and no history (line 3). A run refuses a change to a file under
+   goals/ that H0 holds. A new folder under goals/ passes the run, because
+   newer default code can bring it (L27); the land refuses it.
+3. move.tla, move.cfg, move-chart.cfg, move-view.mjs: removed. The move and
+   Same base are gone (line 3).
+4. rest.tla, rest.cfg, rest-view.mjs: removed. A premise and Landed first
+   are gone (line 3).
+5. goal.tla and goal.cfg: the rules OpenAtOnce, AddGoalAgrees,
+   SelectedMeansAllMet and LandCarriesTrueVerdicts are removed. The loop
+   part states these beliefs as OpenMeansAgreed, SelectedMetEverywhere and
+   LandIsSnapshot. The variants AddGoalAcceptsDisagreeing,
+   SelectIgnoresMissing and LandTrustsMissing break only these rules
+   (goals/G-TYAMKX/specs/variants/), so they are removed too. GrillPlaces
+   also breaks OnlyOwnerWritesGit, so it stays.
+
+After these changes, only loop.tla calculates H0. own.tla and goal.tla
+each fix H0 as one value and read no other H0.
