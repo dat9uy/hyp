@@ -23,6 +23,10 @@ func (e *runEnv) metLeaf(t *testing.T, value string, withSpec bool) (commit, tre
 	files := map[string]string{"counter": value + "\n"}
 	if withSpec {
 		files["goals/"+e.goal+"/specs/spec.md"] = "spec\n"
+	} else {
+		// a leaf held back by Spec: it adds a rule to the kept model, and
+		// the Goal, which has no model, names it in no variant config
+		files[heldRuleCfg] = "INVARIANTS\n    HeldRule\n"
 	}
 	commit = e.child(t, e.base, files)
 	if _, err := e.run(commit); err != nil {
@@ -33,6 +37,19 @@ func (e *runEnv) metLeaf(t *testing.T, value string, withSpec bool) (commit, tre
 		t.Fatal(err)
 	}
 	return commit, tree
+}
+
+// heldRuleCfg is a check config of the kept model that a held-back leaf
+// adds, with the rule HeldRule.
+const heldRuleCfg = "goals/model/held.cfg"
+
+// namingSpec is a spec folder of Goal g that names HeldRule in a variant
+// config and holds a chart: a commit that adds it passes Spec.
+func namingSpec(g string) map[string]string {
+	return map[string]string{
+		"goals/" + g + "/specs/variants/V.cfg": "INVARIANTS\n    HeldRule\n",
+		"goals/" + g + "/specs/chart.mmd":      "stateDiagram-v2\n",
+	}
 }
 
 // twoCandidates runs line-1 on two met leaves from H0 and returns the row
@@ -166,7 +183,7 @@ func TestOwnerOfOtherGoalRefused(t *testing.T) {
 
 // A lone candidate with no spec is not selected: hyp status holds it back
 // with the Spec refusal.
-func TestNoSpecHoldsTheSelectBack(t *testing.T) {
+func TestUnnamedKeptRuleHoldsTheSelectBack(t *testing.T) {
 	e := newRunEnv(t)
 	e.metLeaf(t, "ok", false)
 	g := e.shown(t)

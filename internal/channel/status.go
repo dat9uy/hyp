@@ -179,6 +179,7 @@ func goalBlock(b *strings.Builder, t tables.Tables, g *tables.Goal, repo string,
 	}
 	if o.Goal != "" {
 		findings(b, t, g)
+		goalModel(b, t, g, repo)
 		walks(b, g, view, repo)
 	}
 	if o.Ask && g.State == tables.StateOpen && (o.Role == "" || o.Role == "owner") {
@@ -225,6 +226,35 @@ func keptChange(b *strings.Builder, t tables.Tables, view *acts.GoalView, repo s
 			continue
 		}
 		fmt.Fprintf(b, "  rule %s: %s\n", it.Name, sourceText(t, it.Source))
+	}
+}
+
+// goalModel prints the Goal's model, which the clone's store keeps from the
+// add or the place that carried it: each rule its check configs check, with
+// the words of the Goal line its source names, a rule of the loop part
+// marked so, and the ready line of the read that writes its files. It
+// prints no TLA+ text and no chart. A written Goal has no model yet.
+func goalModel(b *strings.Builder, t tables.Tables, g *tables.Goal, repo string) {
+	m := g.Model
+	switch {
+	case g.State == tables.StateWritten:
+		b.WriteString("model: none: a written Goal has no model yet\n")
+		return
+	case m == nil:
+		b.WriteString("model: none: the Goal's add and places carried no model\n")
+		return
+	}
+	fmt.Fprintf(b, "model: the Goal's model, kept in the clone's store; each rule its check configs check, with the Goal line it names:\n")
+	for _, r := range m.Rules {
+		part := ""
+		if r.Part == "loop" {
+			part = " (loop part)"
+		}
+		fmt.Fprintf(b, "  rule %s%s: %s\n", r.Name, part, sourceText(t, r.Source))
+	}
+	if acts.StoredModel(repo, g) != "" {
+		b.WriteString("  read its files with:\n")
+		fmt.Fprintf(b, "  hyp model %s --out %s-model\n", g.ID, g.ID)
 	}
 }
 

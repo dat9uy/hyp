@@ -99,7 +99,8 @@ type scan struct {
 // and names every cause. The guards its entry in hyp spec names, in
 // order: Not landed, not Selected and Grill places for the Goal; then, for
 // the set, Whole set, Committed, Adds only and Meetable, which need no
-// Probe; then Kind, which runs each changed example on H0. A set that changes no example is
+// Probe; then Loop part, on the model in the draft's specs/; then Kind,
+// which runs each changed example on H0. A set that changes no example is
 // refused by Adds only. The Probes run with the lock released, and every guard
 // is checked again under the lock before the event is appended.
 func Place(o PlaceOpts) (PlaceReport, error) {
@@ -140,6 +141,21 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 		}
 	}
 
+	// Loop part: the model a draft carries checks each rule of H0's loop
+	// part; a draft with no specs/ keeps the Goal's model, and a Goal with
+	// none needs one
+	var model *events.GoalModel
+	if o.snap != "" {
+		if model, err = draftModel(o.snap); err != nil {
+			return PlaceReport{}, err
+		}
+		if model != nil || first.goal.Model == nil {
+			if err := guardLoopPart(root, base, model); err != nil {
+				return PlaceReport{}, err
+			}
+		}
+	}
+
 	runs, err := measureOnH0(root, base, first.changes, o.ProbeTimeout)
 	if err != nil {
 		return PlaceReport{}, err
@@ -149,7 +165,7 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 	}
 
 	var rep PlaceReport
-	ev, err := w.append(eventsView, func(t tables.Tables, _ []events.Event) (events.Event, error) {
+	ev, err := w.appendBefore(eventsView, func(t tables.Tables, _ []events.Event) (events.Event, error) {
 		ev := events.Event{Type: events.TypeExamplesPlace, Why: o.Why, Actor: o.Actor}
 		again, err := scanSet(root, o, t)
 		if err != nil {
@@ -168,7 +184,7 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 			return ev, setRefusal(again.goal.ID, causes)
 		}
 		placed, outs, cells := placedExamples(base, baseTree, again.changes, runs)
-		p := events.ExamplesPlace{Role: o.Role, Examples: placed}
+		p := events.ExamplesPlace{Role: o.Role, Examples: placed, Model: model}
 		if opens {
 			p.Base, p.BaseTree = base, baseTree
 		}
@@ -204,6 +220,12 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 			rep.Placed = append(rep.Placed, PlacedRow{Key: c.key, Hash: c.hash, Verdict: string(runs[i].verdict), Exit: runs[i].out.Exit})
 		}
 		return ev, nil
+	}, func(ev events.Event, _ []byte) error {
+		// the model the place carries replaces the one the store keeps
+		if model == nil {
+			return nil
+		}
+		return keepModel(root, ev.ID, first.goal.ID, draftSpecs(o.snap))
 	})
 	if err != nil {
 		return PlaceReport{}, err

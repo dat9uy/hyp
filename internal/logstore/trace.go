@@ -66,6 +66,11 @@ func (t Trace) DraftDir(name string) string { return filepath.Join(t.Dir, "draft
 // Goal in work keeps its examples there, not in git. It creates nothing.
 func (t Trace) ExampleDir(hash string) string { return filepath.Join(t.Dir, "examples", hash) }
 
+// ModelDir is the folder of the trace that holds the Goal's model that the
+// add goal or the place with event id carried: models/<id>. It creates
+// nothing.
+func (t Trace) ModelDir(id string) string { return filepath.Join(t.Dir, "models", id) }
+
 // Outputs is the folder that holds the trace's outputs.
 func (t Trace) Outputs() string { return outputsIn(t.Dir) }
 

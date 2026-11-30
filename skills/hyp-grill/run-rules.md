@@ -23,16 +23,19 @@ Goal are told the same.
    status names in a new commit, then run its lines.
 2. **Check before you run.** `hyp try G LINE/EXAMPLE --worktree` shows an
    example's verdict on your uncommitted files. It records nothing and uses no
-   run of the budget. hyp shows a Goal selected only on a commit that holds
-   a spec, so copy the model the grill left in the draft's `specs/` folder into
-   `goals/<G>/specs/`, or write the Goal's model when there is none, before the
-   first commit you run. When the repository keeps a model in `goals/model/`, change it in your
-   commit, and carry into it the draft the grill left;
-   keep no `.tla` file in the Goal's folder then. Follow the hyp-statechart
-   skill: try each variant the tool predicts to meet every example as a patch
-   this way, and report each potential Hypothesis that meets every example
-   with the outputs `hyp try` printed, never from the model alone. Its patch
-   goes in the PR body as a diff (rule 9).
+   run of the budget. The Goal's model is the Goal's from its add: the
+   clone's store keeps it, `hyp status G` prints its rules, and the select
+   and the land read it there. A commit needs no `goals/<G>/specs/`, and you
+   copy no model. `hyp status G` prints the ready line `hyp model G --out DIR`,
+   which writes the model's files into `DIR`. When the repository keeps a
+   model in `goals/model/` and your build moves the machine, change it in
+   your commit and carry into it the change the Goal's model holds: each
+   kept rule your commit adds or changes needs a variant config of the
+   Goal's model that names it. Follow the hyp-statechart skill: try each
+   variant the tool predicts to meet every example as a patch this way, and
+   report each potential Hypothesis that meets every example with the
+   outputs `hyp try` printed, never from the model alone. Its patch goes in
+   the PR body as a diff (rule 9).
 3. **A refusal names its guard.** Read the guard's name and fix its cause. Never
    run again to get a different verdict.
 4. **Keep every commit you ran.** The budget counts Hypotheses: each distinct

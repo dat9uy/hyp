@@ -132,9 +132,12 @@ func (e *runEnv) child(t *testing.T, from string, files map[string]string) strin
 }
 
 // leaf commits a counter value on top of from.
+// leaf is a child of from that sets the counter to value. It adds a rule
+// to the kept model that the Goal names in no variant config, so a met
+// leaf is held back by Spec and the runner may run on.
 func (e *runEnv) leaf(t *testing.T, from, value string) string {
 	t.Helper()
-	return e.child(t, from, map[string]string{"counter": value + "\n"})
+	return e.child(t, from, map[string]string{"counter": value + "\n", heldRuleCfg: "INVARIANTS\n    HeldRule\n"})
 }
 
 func (e *runEnv) opts(commit string) RunOpts {

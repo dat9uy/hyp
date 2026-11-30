@@ -5,9 +5,9 @@ description: "Write the model of a hyp Goal: a TLA+ spec of the states the chang
 
 # hyp statechart
 
-The grill uses this skill to write a Goal's model. When the grill left no
-spec and the runner writes the model, the runner uses this skill the
-same way, variant tries included. The model is a tool that finds potential
+The grill uses this skill to write a Goal's model, in the draft's `specs/`
+folder. The add, or the owner's place, carries it into the clone's store with
+the examples, and the runner copies no model. The model is a tool that finds potential
 Hypotheses: each variant in it is a different build a runner could make in a
 few lines. The statechart tool, not the writer of the model, says which rules
 each variant breaks and which examples each variant would meet. A tried
@@ -15,10 +15,10 @@ variant that meets every example shows two builds the examples do not
 separate. Which output is wanted is the owner's choice. The chart shows the
 owner, in the owner's words, how the system moves between states.
 
-hyp reads the model's files and runs no model checker. At select, when the
-spec folder holds a model, hyp refuses the commit in two cases. One case is a
-rule the check config checks that no variant config names. The other case is a
-folder that holds no chart.
+hyp reads the model's files and runs no model checker. At select, hyp reads
+the Goal's model in the clone's store and refuses the commit in two cases. One
+case is a rule the check config checks that no variant config names. The other
+case is a model that holds no chart. A commit needs no `goals/<G>/specs/`.
 A model result never counts at select: only the examples on the commit count.
 
 ## When to use
@@ -26,15 +26,22 @@ A model result never counts at select: only the examples on the commit count.
 - The grill drafts the model of a Goal in its draft, off git, after the owner
   consented to the Goal's words and lines and before the examples are final.
 - A Goal needs its potential Hypotheses found before a runner builds it.
-- Not for: a Goal whose change moves through no states worth a chart. Its spec
-  folder can hold a plain text spec instead; hyp then checks no model.
+- Not for: a Goal whose change moves through no states worth a chart. In a
+  repository with no kept model, its draft holds no `specs/` folder, and hyp
+  checks no model. In a repository that keeps a loop part, its model is the
+  loop part as on H0 alone.
 
 ## Where the files go
 
-The model lives in the Goal's spec folder. The grill drafts it in the
-draft's `specs/` folder, which `hyp draft path NAME` prints, off git; the
-runner copies it into `goals/<G>/specs/`, so that every commit it runs holds
-it:
+The grill drafts the model in the draft's `specs/` folder, which
+`hyp draft path NAME` prints, off git. `hyp add goal --draft NAME`, or
+`hyp place G --draft NAME`, reads it once with the examples and keeps it in
+the clone's store, with each source tag `G-XXXXXX` naming the Goal's id. A
+place whose draft holds no `specs/` folder keeps the model the store holds.
+`hyp status G` prints each rule with the words of the Goal line it names, and
+the ready line `hyp model G --out DIR`, which writes the model's files into
+`DIR`. The land writes the model into the record, `goals/<G>/specs/`. The
+folder holds:
 
 - `<name>.tla`: the TLA+ module. A `.tla` file is what makes the folder a model.
 - `<name>.cfg`: the check config, with every variant FALSE and every rule
@@ -50,14 +57,21 @@ it:
 
 ## The kept model
 
-A repository keeps one model of its machine in `goals/model/`: a TLA+ module
-and its check config. It is no Goal's folder, so a runner's own commit may
-change it. A Goal whose change moves the machine changes the kept model
-instead of writing the whole machine again. The commit edits `goals/model/`,
-and the Goal's spec folder holds the variant configs and the chart. Run the
-tool on the kept model with `--out` in the Goal's spec folder, such as
-`--out goals/<G>/specs/out`. It then writes the variant configs under
-`goals/<G>/specs/variants/` and none under `goals/model/`.
+A repository keeps one model of its machine in `goals/model/`: TLA+ modules
+and their check configs. Its loop part, `goals/model/loop.tla` and
+`loop.cfg`, holds the rules of the loop every Goal's model checks: in such a
+repository the add and the place refuse a draft model whose check configs do
+not check each rule of H0's loop part, and name each missing rule. The other
+parts of the kept model are not needed. So the draft's `specs/` holds a copy
+of the loop part and the Goal's own change. A Goal whose build moves no state
+of the machine holds the loop part as on H0 alone.
+
+`goals/model/` is no Goal's folder, so a runner's own commit may change it. A
+Goal whose change moves the machine changes the kept model in its selected
+commit: the runner reads the draft's model with `hyp model G --out DIR` and
+carries the change into `goals/model/`. Run the tool in the draft's `specs/`
+folder, so that it writes the variant configs under `specs/variants/` there
+and none under `goals/model/`.
 
 Name the source of a kept rule with its Goal: `\* source: G-XXXXXX:line-2`
 for a line of a Goal (a list `G-XXXXXX:line-2, G-XXXXXX:line-3` names several), or
@@ -69,10 +83,9 @@ rule with the words of the line its source names, or `no line`.
 
 At select, hyp compares the kept model of the commit with H0's, whatever
 commit the clone has checked out. Each rule that is new, or whose definition
-text differs, needs a variant config under `goals/<G>/specs/variants/` that
-names it. A rule the commit leaves as it was needs none. A change to the kept model also needs a chart in the Goal's spec
-folder. A Goal whose spec folder holds its own whole model is checked as the
-start of this skill says.
+text differs, needs a variant config of the Goal's model in the store that
+names it, so the draft's `specs/variants/` names each kept rule the build will
+add or change. A rule the commit leaves as it was needs none.
 
 ## Steps, prints and outside reads
 
@@ -132,8 +145,8 @@ may change.
    as hyp does. The prints of the steps the Probe takes before the run section
    are not matched, as hyp matches only the run section's output.
 7. **Run the tool** on the check config, into a new `--out` folder outside the
-   repository, or, for the kept model, a new folder in the Goal's spec folder
-   that you delete before you commit:
+   repository, or a new folder in the draft's `specs/` folder that you delete
+   before the add:
 
    ```sh
    <skill dir>/scripts/statechart SPEC.tla --config SPEC.cfg --view VIEW.mjs --out DIR
@@ -141,15 +154,15 @@ may change.
 
    The tool needs Node 22.18 or later (or Bun 1.1.5, or Deno 2.0). Its first
    run installs TLC and Java with mise and needs the network. When the spec is
-   in `goals/<G>/specs/`, the tool runs the model once for each variant and
+   in a spec folder, a folder named `specs/` such as the draft's, the tool
+   runs the model once for each variant and
    writes `goal.md` beside `report.md`:
    - one variant config per variant under `specs/variants/`, which lists
      exactly the rules that variant breaks;
    - each rule no variant breaks, printed as not shown to fail. hyp refuses
      this check config at select, so the tool names each such rule, says that
      hyp select refuses the check config, and exits 3 where it would exit 0.
-     Before you commit the model, fix the model or add the variant that
-     breaks the rule.
+     Before the add, fix the model or add the variant that breaks the rule.
      If no variant can break a rule of a line or of an owner decision, take
      the rule out of the check config and name it in the hand-off;
    - for each example, its walk: the actions of the commands its Probe and
@@ -196,11 +209,11 @@ may change.
 
    [references/tool.md](references/tool.md) says how to label the chart with a
    view module and how to read the report.
-8. **Commit the chart in the spec folder.** Copy the `chart.mmd` the tool wrote
-   to `goals/<G>/specs/chart.mmd`, beside the model and its configs: the check
-   config's chart, or the chart config's when the check config is over the
-   budget. The select report prints every chart of the spec folder, so the
-   owner reads it in the PR.
+8. **Keep the chart in the draft's `specs/` folder.** Copy the `chart.mmd` the
+   tool wrote to `specs/chart.mmd`, beside the model and its configs: the
+   check config's chart, or the chart config's when the check config is over
+   the budget. The select report prints every chart of the Goal's model, so
+   the owner reads it in the PR.
 
 ## Try what the tool predicts
 
@@ -209,8 +222,7 @@ is not running a rival: a rival is a second commit run with `hyp run`, which
 uses runs of the budget and can stop the Goal at `Two candidates`.
 
 1. Write the variant's build as a patch on the code, in a scratch worktree of
-   H0 with the model in `goals/<G>/specs/`. The patch is a potential
-   Hypothesis: hyp keeps no event of it.
+   H0. The patch is a potential Hypothesis: hyp keeps no event of it.
 2. Try the placed examples on the variant's patch, one at a time, with
    `hyp try G LINE/EXAMPLE --worktree`. It records nothing and uses no run.
    Try first the example the tool predicts the variant to fail. With no
@@ -261,8 +273,8 @@ Add to the grill's hand-off:
 
 ## Done when
 
-- `goals/<G>/specs/` holds the model, its check config, the variant configs the
-  tool wrote, and `chart.mmd`.
+- The draft's `specs/` holds the model, its check config, the variant configs
+  the tool wrote, and `chart.mmd`.
 - Each variant was tried as a patch with `hyp try --worktree` up to its first
   failed example, or on every placed example when each try was met.
 - Each tried verdict that differs from its prediction was traced to its cause

@@ -150,6 +150,31 @@ type GoalAdd struct {
 	// examples is open at once. A goal.add written before add goal carried
 	// examples names none.
 	Examples []PlacedExample `json:"examples,omitempty"`
+
+	// Model is the Goal's model the add carries from the draft's specs/
+	// folder, which the clone's store keeps beside the examples. An add
+	// with no draft, or whose draft holds no specs/, carries none.
+	Model *GoalModel `json:"model,omitempty"`
+}
+
+// GoalModel is a Goal's model as an add or a place carries it from the
+// draft's specs/ folder: each rule its check configs check, the rules its
+// variant configs name, and its charts. The clone's store keeps its files
+// under models/<event id>/, with each source tag G-XXXXXX naming the
+// Goal's id; a rule's Source here is the tag as the draft holds it.
+type GoalModel struct {
+	Rules  []ModelRule `json:"rules,omitempty"`
+	Named  []string    `json:"named,omitempty"`
+	Charts []Chart     `json:"charts,omitempty"`
+}
+
+// ModelRule is one rule a check config of a Goal's model checks: its name,
+// the check config's name without .cfg (loop for the loop part), and the
+// source its definition's comment names, G:line-N.
+type ModelRule struct {
+	Name   string `json:"name"`
+	Part   string `json:"part"`
+	Source string `json:"source,omitempty"`
 }
 
 // Cell is H0's verdict on an example, written by the placement that adds it.
@@ -185,6 +210,11 @@ type ExamplesPlace struct {
 	Base     string          `json:"base,omitempty"`
 	BaseTree string          `json:"base_tree,omitempty"`
 	Examples []PlacedExample `json:"examples"`
+
+	// Model is the Goal's model the place carries from the draft's specs/
+	// folder, which replaces the one the store keeps; a place whose draft
+	// holds no specs/ carries none, and the Goal keeps its model.
+	Model *GoalModel `json:"model,omitempty"`
 }
 
 // PlacedExample is one example of an examples.place event. Findings are the
