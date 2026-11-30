@@ -1,0 +1,22 @@
+-- words --
+hyp spec names no Same base, Leaf only, One in work, Landed first, move or premise. So no replay exception for a Goal that rests on another Goal's select stays (F-3V4R2V, F-EWR9V5), and the folded finding state no longer stops another Goal's add or place (F-DY4XAA).
+-- run --
+go run ./cmd/hyp spec 2>&1
+-- floor: contains --
+Own path
+-- ceiling --
+Same base
+-- ceiling --
+Leaf only
+-- ceiling --
+One in work
+-- ceiling --
+Landed first
+-- ceiling --
+the move
+-- ceiling --
+a premise
+-- findings --
+F-3V4R2V
+F-EWR9V5
+F-DY4XAA

@@ -1,0 +1,10 @@
+-- words --
+The Goal is open on H0. The Start prompt that hyp status prints names H0's hash as the commit to branch from.
+-- run --
+HYP_ACTOR=owner hyp status GOAL 2>&1
+-- floor: contains --
+H0COMMIT
+-- ceiling --
+from the default branch
+-- findings --
+F-1NG9VB

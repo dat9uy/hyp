@@ -58,13 +58,13 @@ Next == (\E c \in Commits : Run(c)) \/ Land
 
 Spec == Init /\ [][Next]_vars
 
-\* source: G-XXXXXX:line-3
+\* source: G-JC4WV1:line-3
 ForeignWriteRefused ==
     result = "recorded" => ("we" \notin run /\ "ws" \notin run)
 
 \* A run on newer default code is recorded and spends a Hypothesis, also
 \* when it brings another Goal's land: no run reads the history.
-\* source: G-XXXXXX:line-3
+\* source: G-JC4WV1:line-3
 NewerRunRecorded ==
     (run # {} /\ ~Foreign(run)) => result = "recorded"
 

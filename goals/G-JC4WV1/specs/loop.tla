@@ -302,52 +302,52 @@ Next ==
 
 Spec == Init /\ [][Next]_vars
 
-\* source: G-XXXXXX:line-9
+\* source: G-JC4WV1:line-9
 OpenMeansAgreed == LoopState \in {"open", "selected"} =>
                        h0 \in agreesOn /\ \A e \in placed : Agrees(e)
 
-\* source: G-XXXXXX:line-9
+\* source: G-JC4WV1:line-9
 SelectedMetEverywhere == Selected \in {"none", "met"}
 
-\* source: G-XXXXXX:line-9
+\* source: G-JC4WV1:line-9
 BudgetThree == RunsRun <= 3 \/ LoopState \notin {"open", "selected"}
 
 \* Evidence is about the one H0 the open read, the tip at that open: no run
 \* and no new commit on the default branch moves it.
-\* source: G-XXXXXX:line-2, G-XXXXXX:line-3
+\* source: G-JC4WV1:line-2, G-JC4WV1:line-3
 EvidenceOnOneH0 == h0 = openedOn /\ rowsOn \subseteq {h0}
 
 \* A run on newer code spends a Hypothesis: no rule reads how commits stand.
-\* source: G-XXXXXX:line-3
+\* source: G-JC4WV1:line-3
 NewerRunCounts == Counted = RunsRun
 
-\* source: G-XXXXXX:line-4
+\* source: G-JC4WV1:line-4
 LandIsSnapshot == landed # "none" => landed = "met" /\ met = "h0"
 
-\* source: G-XXXXXX:line-4
+\* source: G-JC4WV1:line-4
 LandShowsPriorOnTip == landed # "none" => landTip \in agreesOn /\ landClean
 
 \* The refused-land entry holds both checks, so the open again needs none.
-\* source: G-XXXXXX:line-5
+\* source: G-JC4WV1:line-5
 RefusalHoldsBoth == refused # NoRefusal => refused.verdict # "none"
 
-\* source: G-XXXXXX:line-1, G-XXXXXX:line-6
+\* source: G-JC4WV1:line-1, G-JC4WV1:line-6
 NoGitBeforeLand == files \in {"none", "onLanded"}
 
-\* source: G-XXXXXX:line-8
+\* source: G-JC4WV1:line-8
 NoHypCommit == ~hypCommit
 
-\* source: G-XXXXXX:line-7
+\* source: G-JC4WV1:line-7
 PruneKeepsWork == gone => LoopState \in {"written", "ended"}
 
-\* source: G-XXXXXX:line-7
+\* source: G-JC4WV1:line-7
 PruneLosesOnlyNamed ==
     gone /\ (LoopState = "written" \/ (landed # "none" /\ ~pushed)) => named
 
-\* source: G-XXXXXX:line-9
+\* source: G-JC4WV1:line-9
 HeadNamesKnown == spec.head \subseteq States
 
-\* source: G-XXXXXX:line-9
+\* source: G-JC4WV1:line-9
 StatesFirst == spec.first \in {"none", "states"}
 
 =============================================================================

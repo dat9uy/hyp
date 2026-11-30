@@ -1,0 +1,12 @@
+-- words --
+The Goal is selected on C1 and the worktree's HEAD is C1. The owner lands C1: the files hyp writes under goals/GOAL/ name the Goal's H0, so a clone with no trace can read the base of the ended Goal (F-YWRZZR).
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp land GOAL C1 >/dev/null 2>&1; echo "land exit $?"; grep -r -l H0COMMIT goals/GOAL/ >/dev/null 2>&1 && echo 'goals/GOAL/ names H0' || echo 'goals/GOAL/ names no H0'
+-- floor: contains --
+land exit 0
+-- floor: contains --
+goals/GOAL/ names H0
+-- ceiling --
+goals/GOAL/ names no H0
+-- findings --
+F-YWRZZR

@@ -1,0 +1,16 @@
+-- words --
+The Goal is selected on C1. New work on origin, T1, removes a file that the Probe of line-1/a needs, so that Probe exits non-zero on T1. The owner lands C1: the land is refused with exit 1 and names line-1/a (F-9GPYAV).
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp land GOAL C1 2>&1; echo "land exit $?"
+-- floor: contains --
+land exit 1
+-- floor: contains --
+line-1/a
+-- ceiling --
+land exit 0
+-- ceiling --
+land exit 3
+-- findings --
+F-9GPYAV
+-- ceiling --
+landed GOAL

@@ -1,0 +1,12 @@
+-- words --
+A clone at path P1 holds the open Goal GOAL, and the owner removed P1. hyp prune --remove refuses to remove that trace and names GOAL.
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp prune --remove 2>&1; echo "prune exit $?"
+-- floor: contains --
+prune exit 1
+-- floor: contains --
+GOAL
+-- ceiling --
+prune exit 0
+-- ceiling --
+removed 1 trace
