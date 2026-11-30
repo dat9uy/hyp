@@ -14,6 +14,11 @@ run it. Then:
   a Probe nested inside the setup too. The one exception is a setup act that
   the Goal's own gap makes possible, which H0 refuses by design: name it, and
   tell the writer to tolerate its refusal, print it to stderr and go on.
+- When the Goal has a model, tell the writer to call the program by its name
+  in each act, never through a shell function. Write
+  `HYP_ACTOR=owner hyp add goal ...`, not `owner add goal ...`. The
+  statechart tool's walk takes a step only for a command that starts with a
+  step's words, so it does not walk a wrapped act.
 - When the `run` uses tokens for ids, tell the writer to replace each token
   only as a whole word, and the Goal id last, so no token rewrites a random
   id; to use a sed form that BSD and GNU sed both accept, such as `sed -E`;

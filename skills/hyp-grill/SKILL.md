@@ -149,7 +149,8 @@ then go on with step 10 and the examples.
    examples".
 6. **Propose missing names.** When the Goal needs a name the owner did not give
    (an example name, a folder, a file), propose one and let the owner veto it;
-   do not turn it into a question.
+   do not turn it into a question. Show each proposed name that an example's
+   run uses before the owner's add: after it, a new name is a new example key.
 7. **A form question names every case.** When you ask about the form of what
    hyp prints (the state block, a report, an error), name every state a Goal
    can be in (`written`, `open`, `selected`, `ended`) and every command that
@@ -157,6 +158,8 @@ then go on with step 10 and the examples.
 8. **Draft the words and lines.** One sentence of words. Each line is `gap`
    (false on H0, the build must make it true) or `guard` (true on H0, the build
    must keep it true). A Goal needs at least one gap line. The owner records it.
+   Read the guards of `add goal` in `hyp spec` before you show the lines, such
+   as Whole lines. The add you draft runs on today's binary.
    When a line makes something wait for new evidence, or counts acts, check
    whether repeating an earlier act on the same bytes (the same example version
    on the same row) would meet its words. If it would, write the line in terms
