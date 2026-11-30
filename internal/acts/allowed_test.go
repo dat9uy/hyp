@@ -163,7 +163,7 @@ func TestAllowedCandidateWithoutSpecAtBudgetMayRunSpecCommit(t *testing.T) {
 		t.Fatalf("runner may %+v, want [%+v]", got, want)
 	}
 
-	spec := e.child(t, commit, map[string]string{"goals/" + e.goal + "/specs/spec.md": "spec\n"})
+	spec := e.child(t, commit, namingSpec(e.goal))
 	if _, err := e.run(spec); err != nil {
 		t.Fatalf("run on the spec commit: %v", err)
 	}

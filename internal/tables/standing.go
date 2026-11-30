@@ -218,24 +218,22 @@ func readGuards(g *Goal, c Row) error {
 	return GuardSpec(g, commit, ReadOf(g, commit))
 }
 
-// GuardSpec is the Spec guard on what a run read of the commit: the commit
-// holds a spec under goals/<G>/specs/. When the spec is a model (a .tla
-// file), every rule its check configs check is named by a variant config
-// under specs/variants/ (or the older specs/switches/). When the commit
-// changes the kept model (goals/model/), every rule of it that is new, or
-// whose text differs, against H0, whatever commit the clone has checked
-// out, is named by such a variant config too; the other rules of the kept
-// model need none. A model or a kept change needs a chart (.mmd) in the
-// folder. hyp reads the files and runs no model checker. A nil read is a
-// Result recorded before runs carried what they read: a run of a line on
-// the commit records one.
+// GuardSpec is the Spec guard: it reads the Goal's model, which the
+// clone's store keeps from its add or place, and what a run read of the
+// commit. A model has a chart (.mmd), and a variant config of it names each
+// rule its check configs check. When the commit changes the kept model
+// (goals/model/), every rule of it that is new, or whose text differs,
+// against H0, whatever commit the clone has checked out, is named by such a
+// variant config too; the other rules of the kept model need none. A Goal
+// with no model needs nothing more when its commit leaves the kept model as
+// H0 holds it. A Goal whose add and places carried no model, recorded
+// before they carried one, reads the commit's spec folder, goals/G/specs/,
+// in its place, as such a Goal was checked. hyp reads the files and runs no
+// model checker. A nil read is a Result recorded before runs carried what
+// they read: a run of a line on the commit records one.
 func GuardSpec(g *Goal, commit string, read *events.CommitRead) error {
-	dir := SpecDir(g.ID)
 	if read == nil {
 		return fault.Refuse(fault.GuardSpec, fault.NoRead, commit, g.ID)
-	}
-	if read.SpecFiles == 0 {
-		return fault.Refuse(fault.GuardSpec, fault.NoSpec, commit, dir)
 	}
 	var kept []string
 	for _, it := range read.Kept {
@@ -243,6 +241,27 @@ func GuardSpec(g *Goal, commit string, read *events.CommitRead) error {
 			kept = append(kept, it.Name)
 		}
 	}
+	if m := g.Model; m != nil {
+		var missing []string
+		for _, r := range m.Rules {
+			if !slices.Contains(m.Named, r.Name) {
+				missing = append(missing, r.Name)
+			}
+		}
+		for _, r := range kept {
+			if !slices.Contains(m.Named, r) && !slices.Contains(missing, r) {
+				missing = append(missing, r)
+			}
+		}
+		if len(missing) > 0 {
+			return fault.Refuse(fault.GuardSpec, fault.ModelNoVariant, commit, missing)
+		}
+		if len(m.Charts) == 0 {
+			return fault.Refuse(fault.GuardSpec, fault.ModelNoChart, commit)
+		}
+		return nil
+	}
+	dir := SpecDir(g.ID)
 	if !read.Model && len(kept) == 0 {
 		return nil
 	}

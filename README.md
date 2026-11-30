@@ -185,10 +185,10 @@ From [`create-formal-verification-skill`](https://github.com/cursor/plugins/blob
 
 | In these skills | The rule in hyp |
 |---|---|
-| The model checker gives the verdict on the model. | **Only the examples count at the select.** hyp runs no model checker. The kept model is in `goals/model/`: a `.tla` module and its check config. A Goal that changes it holds one variant config per potential Hypothesis and `chart.mmd` in `goals/<G>/specs/`. A repository with no kept model keeps a Goal's own whole model there. |
+| The model checker gives the verdict on the model. | **Only the examples count at the select.** hyp runs no model checker. The kept model is in `goals/model/`: a `.tla` module and its check config. The grill drafts a Goal's model in the draft's `specs/` folder, and the add carries it into the clone's store: one variant config per potential Hypothesis and `chart.mmd`, and, when the repository keeps a model, a copy of its loop part. A repository with no kept model keeps a Goal's own whole model there. |
 | Each property fails on a broken variant of the code. | **Each variant is tried as a patch.** The grill writes each variant's build as a patch and runs the examples on it with `hyp try --worktree`. A patch that meets every example goes to the owner with its outputs, and the owner chooses which output is wanted. |
 | The verify skill leaves the check for the next agent. | **The select checks the model.** hyp refuses a select while a rule of a Goal's own model, or a kept rule that the commit adds or changes, has no variant config that names it, or while the folder holds no chart. |
-| The chart goes to the reader. | **The PR body prints the chart.** The report of the select holds each chart of the spec folder in a `mermaid` block. |
+| The chart goes to the reader. | **The PR body prints the chart.** The report of the select holds each chart of the Goal's model in a `mermaid` block. |
 
 ### A grill that leaves a Goal for another session
 
@@ -226,7 +226,7 @@ flowchart TD
   O -- "owner: hyp close" --> E
 ```
 
-A Goal is `written`, `open`, `selected` or `ended`, and hyp calculates the state from the events. A select is only of a candidate: a leaf Hypothesis that meets every line. With one candidate, hyp shows the Goal selected from the Results of the clone's trace, and writes no event. With two or more, only the owner selects. hyp shows no Goal selected on a commit with no spec under `goals/<G>/specs/`. A land on a commit carries its evidence, so every clone ends the Goal the same from git alone. The owner may close a Goal that is not ended at any time. A later Goal starts from an ended one with `add goal --from G`.
+A Goal is `written`, `open`, `selected` or `ended`, and hyp calculates the state from the events. A select is only of a candidate: a leaf Hypothesis that meets every line. With one candidate, hyp shows the Goal selected from the Results of the clone's trace, and writes no event. With two or more, only the owner selects. The select reads the Goal's model in the clone's store, so a commit needs no `goals/<G>/specs/`; the land writes the model into the record. A land on a commit carries its evidence, so every clone ends the Goal the same from git alone. The owner may close a Goal that is not ended at any time. A later Goal starts from an ended one with `add goal --from G`.
 
 Four roles act. The actor and the role are declared by the agent, and a guard that reads them catches an honest mistake, not a lie.
 

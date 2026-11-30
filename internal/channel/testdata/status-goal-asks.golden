@@ -4,6 +4,7 @@ waits: none
 H0: <hash>
 runner may:
   hyp run <commit> G-XXXXXX/line-1
+model: none: the Goal's add and places carried no model
 
 The Goal asks:
 
