@@ -249,7 +249,7 @@ the runner looks for no rivals until the owner unselects.
 - Every variant of the model is separated by an example, or the owner said
   either output is fine and it is listed under "Not covered".
 - Each decision of the owner is the words, a line or an example, or is listed
-  under "Not covered".
+  under "Not covered" with its reason.
 - Each surface of each line is held by an example, or is listed under
   "Not covered" with its reason.
 - The issue you grill, or the hand-off when there is no issue, holds
