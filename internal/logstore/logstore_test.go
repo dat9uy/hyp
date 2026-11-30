@@ -29,13 +29,27 @@ func newStore(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Create(root); err != nil {
+	if err := os.MkdirAll(eventsDir(t, root), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return root
 }
 
-func TestCreateAtTopLevel(t *testing.T) {
+// eventsDir is the events folder of the clone's trace at root, where every
+// event is stored.
+func eventsDir(t *testing.T, root string) string {
+	t.Helper()
+	tr, err := TraceOf(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(tr.Dir, "events")
+}
+
+// Events reads every event of the store at root.
+func Events(root string) ([]events.Event, []LineError, error) { return Load(root) }
+
+func TestTopLevelOfASubfolder(t *testing.T) {
 	r := testutil.NewRepo(t)
 	sub := filepath.Join(r.Dir, "a", "b")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
@@ -48,28 +62,12 @@ func TestCreateAtTopLevel(t *testing.T) {
 	if root != r.Dir {
 		t.Fatalf("TopLevel = %s, want %s", root, r.Dir)
 	}
-	if err := Find(root); fault.KindOf(err) != fault.Refusal || fault.CodeOf(err) != fault.NoStore {
-		t.Fatalf("Find before Create = %v, want the no-store refusal", err)
-	}
-	if err := Create(root); err != nil {
+	if _, err := Append(root, "a", unselect(`{"role":"owner"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if fi, err := os.Stat(filepath.Join(r.Dir, ".tree/events")); err != nil || !fi.IsDir() {
-		t.Fatalf(".tree/events missing under the top level: %v", err)
-	}
-	// hyp writes no output under .tree/: the outputs are in the trace
-	if _, err := os.Stat(filepath.Join(r.Dir, ".tree/outputs")); !os.IsNotExist(err) {
-		t.Fatalf(".tree/outputs: %v, want none", err)
-	}
-	attrs, err := os.ReadFile(filepath.Join(r.Dir, ".tree", ".gitattributes"))
-	if err != nil || string(attrs) != "events/*.jsonl merge=union\n" {
-		t.Fatalf(".gitattributes = %q, %v", attrs, err)
-	}
-	if _, err := os.Stat(filepath.Join(sub, ".tree")); err == nil {
-		t.Fatal(".tree created in the subdirectory")
-	}
-	if err := Find(root); err != nil {
-		t.Fatal(err)
+	// a Goal in work is off git: hyp writes no file of the checkout
+	if _, err := os.Stat(filepath.Join(r.Dir, ".tree")); !os.IsNotExist(err) {
+		t.Fatalf(".tree: %v, want none", err)
 	}
 }
 
@@ -94,7 +92,7 @@ func TestUnionMergedFileReplaysSame(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
 	for _, actor := range []string{"a", "b"} {
 		oldForm(t, root, actor)
-		p := filepath.Join(root, ".tree", "events", actor+".jsonl")
+		p := filepath.Join(eventsDir(t, root), actor+".jsonl")
 		data, err := os.ReadFile(p)
 		if err != nil {
 			t.Fatal(err)
@@ -169,7 +167,7 @@ func TestRefusedBuildWritesNothing(t *testing.T) {
 	if fault.KindOf(err) != fault.Refusal {
 		t.Fatalf("err = %v, want a refusal", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".tree", "events", "a.jsonl")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(eventsDir(t, root), "a.jsonl")); !os.IsNotExist(err) {
 		t.Fatalf("a.jsonl exists after a refused build: %v", err)
 	}
 }
@@ -202,15 +200,8 @@ func TestAppendRefusesBadActorAndLongWhy(t *testing.T) {
 	if fault.KindOf(err) != fault.BadArguments {
 		t.Fatalf("long why: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".tree", "events", "a.jsonl")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(eventsDir(t, root), "a.jsonl")); !os.IsNotExist(err) {
 		t.Fatal("a refused why left a file")
-	}
-}
-
-func TestAppendWithoutStoreIsRefusal(t *testing.T) {
-	r := testutil.NewRepo(t)
-	if _, err := Append(r.Dir, "a", unselect(`{}`)); fault.KindOf(err) != fault.Refusal {
-		t.Fatalf("err = %v, want the no-store refusal", err)
 	}
 }
 
@@ -246,9 +237,6 @@ func TestStoreWritesNoGitState(t *testing.T) {
 	before := testutil.Snapshot(t, r.Dir)
 	root, err := TopLevel(r.Dir)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := Create(root); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Append(root, "a", unselect(`{"role":"owner"}`)); err != nil {
@@ -292,7 +280,7 @@ func TestEventWithWrongActorIsALineError(t *testing.T) {
 // <actor>.jsonl, the one file per actor an earlier hyp appended to.
 func oldForm(t *testing.T, root, actor string) {
 	t.Helper()
-	dir := filepath.Join(root, ".tree", "events", actor)
+	dir := filepath.Join(eventsDir(t, root), actor)
 	paths, err := filepath.Glob(filepath.Join(dir, "*.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -313,7 +301,7 @@ func oldForm(t *testing.T, root, actor string) {
 func storeFiles(t *testing.T, root string) map[string]string {
 	t.Helper()
 	files := map[string]string{}
-	base := filepath.Join(root, ".tree", "events")
+	base := filepath.Join(eventsDir(t, root))
 	err := filepath.WalkDir(base, func(p string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -383,8 +371,8 @@ func TestEventFileOfAnotherActorIsReported(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	from := filepath.Join(root, ".tree", "events", "a", ev.ID+".json")
-	to := filepath.Join(root, ".tree", "events", "b")
+	from := filepath.Join(eventsDir(t, root), "a", ev.ID+".json")
+	to := filepath.Join(eventsDir(t, root), "b")
 	if err := os.MkdirAll(to, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -404,7 +392,7 @@ func TestEventFileOfAnotherActorIsReported(t *testing.T) {
 // merge would leave it.
 func appendRaw(t *testing.T, root, actor, s string) {
 	t.Helper()
-	f, err := os.OpenFile(filepath.Join(root, ".tree", "events", actor+".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(filepath.Join(eventsDir(t, root), actor+".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -515,23 +503,19 @@ func TestWithLockHoldsAppendBack(t *testing.T) {
 	}
 }
 
-func TestWithLockNeedsAStore(t *testing.T) {
-	r := testutil.NewRepo(t)
-	err := WithLock(r.Dir, func([]events.Event) error { return nil })
-	if err == nil || fault.KindOf(err) != fault.Refusal {
-		t.Fatalf("WithLock with no store = %v, want the no-store refusal", err)
-	}
-}
-
 func TestPutOutputInACloneWithoutOutputsDir(t *testing.T) {
-	// git keeps no empty folder, so a clone of a store has no .tree/outputs.
+	// a trace whose outputs folder is gone gets it again
 	root := newStore(t)
-	if err := os.RemoveAll(filepath.Join(root, ".tree", "outputs")); err != nil {
+	tr, err := TraceOf(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(tr.Outputs()); err != nil {
 		t.Fatal(err)
 	}
 	name, err := PutOutput(root, []byte("hello"))
 	if err != nil {
-		t.Fatalf("PutOutput without .tree/outputs: %v", err)
+		t.Fatalf("PutOutput without the outputs folder: %v", err)
 	}
 	if _, err := os.Stat(OutputPath(root, name)); err != nil {
 		t.Fatalf("output file: %v", err)

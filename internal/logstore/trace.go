@@ -11,12 +11,14 @@ import (
 	"github.com/dat9uy/hyp/internal/gitread"
 )
 
-// Trace is where hyp keeps what it printed to each actor of one clone: a
-// folder of events, outside every worktree and outside the git directory, so
-// no git command sees it and no commit can carry it. Every worktree of one
+// Trace is the clone's store: the Goals in work, their examples, the
+// Results, and what hyp printed to each actor of one clone. It is a folder
+// of events outside every worktree and outside the git directory, so no git
+// command sees it and no commit can carry it; only a land writes a Goal's
+// record into a worktree, for the owner to commit. Every worktree of one
 // clone shares one git common directory, and so one trace folder.
 type Trace struct {
-	Dir   string // the folder of events: events/<actor>.jsonl, outputs/<sha256>, cells/
+	Dir   string // the folder of events: events/<actor>.jsonl, events/<actor>/<id>.json, outputs/<sha256>, examples/<hash>, cells/
 	Clone string // the clone's git common directory, which names the folder
 }
 
@@ -59,12 +61,17 @@ func ValidDraft(name string) bool { return actorRe.MatchString(name) }
 // holds an example set as FOLDER/<line>/<example>. It creates nothing.
 func (t Trace) DraftDir(name string) string { return filepath.Join(t.Dir, "drafts", name) }
 
+// ExampleDir is the folder of the trace that holds the example folder with
+// tree hash hash, as an add goal or a place copied it: examples/<hash>. A
+// Goal in work keeps its examples there, not in git. It creates nothing.
+func (t Trace) ExampleDir(hash string) string { return filepath.Join(t.Dir, "examples", hash) }
+
 // Outputs is the folder that holds the trace's outputs.
 func (t Trace) Outputs() string { return outputsIn(t.Dir) }
 
 // Events returns the trace's events in merge order, and the lines that could
 // not be used. A trace folder not yet written holds no event.
-func (t Trace) Events() ([]events.Event, []LineError, error) { return eventsOf("", t.Dir) }
+func (t Trace) Events() ([]events.Event, []LineError, error) { return eventsOf(nil, t.Dir) }
 
 // create makes the trace folder, and names the clone it belongs to in a file
 // clone beside events/ and outputs/, for a person who finds the folder.

@@ -37,14 +37,14 @@ A real event, such as a refusal or a run you flag, starts the work. A fact an ag
 
   ```bash
   export HYP_ACTOR=<your actor> HYP_ROLE=owner
-  hyp add goal --base <H0 commit> --words "<one sentence>" \
+  hyp add goal --words "<one sentence>" \
     --line "gap:<what the build must make true>" \
     --line "guard:<what the build must keep true>"
   ```
 
 - The grill writes the examples and runs each one on H0. Each example must agree with its line there: a gap example fails on H0, and a guard example is met on H0. When the change moves through states, the grill also writes a model and its chart with the [hyp-statechart](../skills/hyp-statechart/SKILL.md) skill. When two builds meet every example and print different things in one case, the grill shows you the case and what each build prints. You choose the output you want.
-- The grill writes the examples in a named draft in the clone's trace (`hyp draft path NAME` prints its folder), outside every commit, and tries each one there. You add the Goal with `--draft NAME`: hyp reads the draft once, runs each example on H0, copies the bytes it read to `goals/<G>/`, and the Goal is open. The grill's hand-off lists your decisions and a part "Not covered": each want that no example checks. No runner gets a "Not covered" item as a task.
-- You merge the record PR, which holds the Goal, its examples and the model. The examples then reach the runner's commits.
+- The grill writes the examples in a named draft in the clone's trace (`hyp draft path NAME` prints its folder), outside every commit, and tries each one there. You add the Goal with `--draft NAME`: hyp reads the default tip `origin/HEAD` as H0, reads the draft once, runs each example on H0, keeps the bytes it read in the clone's store, and the Goal is open. hyp writes no file of the checkout and no git state: a Goal in work lives in the clone's store. The grill's hand-off lists your decisions and a part "Not covered": each want that no example checks. No runner gets a "Not covered" item as a task.
+- Nothing reaches git until the land. The runner's worktrees of this clone read the Goal and its examples from the clone's store.
 
 ### 2. The run
 
@@ -62,13 +62,13 @@ hyp stops the run and waits for you at a stop:
 
 ### 3. You land, close or re-grill
 
-- **Land.** `hyp land G COMMIT` ends a selected Goal on that commit. The land carries the evidence: the commit, its tree, its row and each example's verdict there. When your clone holds no Result of an example on that commit, the land runs it first, and it lands only when every example is met. `hyp land G` with no commit ends the Goal at Two candidates or Budget used. The landed Goal is a snapshot of your decision, and a later Goal can cite it with `--from G`.
+- **Land.** `hyp land G COMMIT` ends a selected Goal on that commit. Run it in the worktree whose HEAD is that commit, after `git fetch origin`. The land carries the evidence: the commit, H0, its tree, its row and each example's verdict there. When your clone holds no Result of an example on that commit, the land runs it first, and it lands only when every example is met. It is the one act that reads the default branch's history: it refuses a commit that lacks H0 or holds default-branch code newer than H0, and when the default tip is newer than H0, it runs every example there and merges the build into it in a temporary object folder. An example that does not give its line's verdict on the tip, or a conflict, stops the Goal at land refused: `hyp open G` opens it again on that tip with a new budget, when every example gives its line's verdict there. A land that passes writes the Goal's record, `goals/<G>/`, into the worktree and commits nothing. You commit it, and one land PR holds the build and the record. `hyp land G` with no commit ends the Goal at Two candidates or Budget used. The landed Goal is a snapshot of your decision, and a later Goal can cite it with `--from G`.
 - **Close.** `hyp close G` ends a Goal that you will not go on with, at any stop or none. The closed Goal keeps its rows and verdicts, and a later Goal can cite it with `--from G`, as it cites a landed one.
 - **Re-grill.** When your review finds a gap in a selected Goal, run `hyp unselect G COMMIT`. The unselect names the commit you reject: no clone shows the Goal selected on its row again. The Goal is open again, each Hypothesis and verdict stays, and the budget starts again. Start a hyp-grill session on the Goal. The grill writes an example on an existing line, you place it, and the runner runs again. At Budget used, the grill can also re-grill an example: a new version only adds a floor or a ceiling, and it gives the runner three new Hypotheses.
 
 A gap that needs a new line is a new Goal. Land or close this Goal, then add a new Goal with `--from G`. An ended Goal takes no write.
 
-You can also add the next Goal while G is in work: `hyp add goal --from G` with its examples. The new Goal rests on G's select. It stays written until G is selected, then opens on G's selected commit with no act of yours, when each of its examples gives there the verdict its line needs; `hyp status` lists each example that does not. When you unselect or close G, the new Goal goes back to written, and its runs on the cut commit use none of its budget. You land it only after G, on a commit that holds the commit G landed on.
+`--from G` cites only an ended Goal. No rule of a Goal reads a second Goal in work: a Goal that needs another Goal's change is added after that Goal lands, on the default tip that holds it.
 
 ## What you read
 

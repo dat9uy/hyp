@@ -44,13 +44,19 @@ func GitExit(dir string, args ...string) (int, []byte, error) {
 }
 
 func run(dir string, stdin []byte, args []string) (code int, stdout []byte, stderr string, err error) {
+	return runEnv(dir, stdin, nil, args)
+}
+
+// runEnv is run with env added to the environment: MergeConflicts points
+// git at a temporary object folder with it.
+func runEnv(dir string, stdin []byte, env, args []string) (code int, stdout []byte, stderr string, err error) {
 	if err := allowed(args); err != nil {
 		return 0, nil, "", err
 	}
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	// A read must not take an optional lock, which would touch the index, nor
 	// fetch a missing object in a partial clone, which would write a pack.
-	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1")
+	cmd.Env = append(append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1"), env...)
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}
@@ -107,6 +113,11 @@ func permits(cmd string, rest []string) bool {
 		// one fixed form: the commits and their parents of the revisions
 		// stdin names, one per line
 		return slices.Equal(rest, revListForm)
+	case "merge-tree":
+		// one fixed form, two commits: MergeConflicts runs it with a
+		// temporary object folder, so no object reaches the repository
+		return len(rest) == len(mergeTreeForm)+2 && slices.Equal(rest[:len(mergeTreeForm)], mergeTreeForm) &&
+			noDash(rest[len(mergeTreeForm):])
 	case "ls-files":
 		// one fixed form: the files of the checkout a commit of every
 		// change would hold
@@ -152,6 +163,10 @@ func contains(ss []string, s string) bool {
 // refsForm is the one for-each-ref form hyp reads with, the commit going
 // after --contains.
 var refsForm = []string{"--count=1", "--format=%(refname)", "--contains", "refs/heads", "refs/remotes", "refs/tags"}
+
+// mergeTreeForm is the one merge-tree form hyp runs, before its two
+// commits: the merged tree and the conflicting paths, with no messages.
+var mergeTreeForm = []string{"--write-tree", "--name-only", "--no-messages"}
 
 // revListForm is the one rev-list form hyp reads with: the revisions are on
 // stdin, so no argument of the list comes from a caller.

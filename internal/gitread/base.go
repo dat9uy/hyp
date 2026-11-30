@@ -1,193 +1,125 @@
 package gitread
 
 import (
-	"bytes"
-	"slices"
+	"os"
+	"path/filepath"
 	"strings"
+
+	"github.com/dat9uy/hyp/internal/fault"
 )
 
 // Parents returns the parents of commit, in order.
 func Parents(dir, commit string) ([]string, error) { return parentsOf(dir, commit) }
 
-// Bases returns the base of commit for Goal id whose H0 is h0: the commits
-// newer than h0 that commit's own change stands on. It is empty when commit
-// stands on no code newer than h0 beside its own change.
-//
-// The own change is commit itself and each commit newer than h0 it stands
-// on that is the runner's: a commit that is not a merge and whose change writes a
-// path under goals/<id>/ and none under .tree/, where the owner's acts are;
-// a merge one of whose parents is the runner's; and each commit of the
-// Goal's rows, which rowBases maps to the base its Result recorded, "" for
-// h0. The base is each commit newer than h0 that the walk from commit
-// through the own change, and through the bases the rows recorded, reaches
-// first, less each one another of them descends from. A commit that changes
-// no code, such as an owner's add goal, is no base: the walk goes through it.
-func Bases(dir, commit, h0, id string, rowBases map[string]string) ([]string, error) {
-	parents, err := revList(dir, commit, "^"+h0)
+// DefaultTip is the commit origin/HEAD names in the clone at dir: the
+// default tip the clone last fetched. A clone with no origin/HEAD is an
+// environment problem.
+func DefaultTip(dir string) (string, error) {
+	code, out, err := GitExit(dir, "rev-parse", "--verify", "origin/HEAD^{commit}")
+	if err != nil {
+		return "", err
+	}
+	if code != 0 {
+		return "", fault.EnvFault(fault.NoDefaultTip, dir)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// Head is the commit the checkout at dir has as HEAD, or "" when HEAD names
+// no commit.
+func Head(dir string) (string, error) {
+	code, out, err := GitExit(dir, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil || code != 0 {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// NewerDefault is the first commit that both commit and tip stand on and h0
+// does not: default-branch code newer than h0 that commit holds. It is ""
+// when commit holds none.
+func NewerDefault(dir, commit, tip, h0 string) (string, error) {
+	mine, err := revList(dir, commit, "^"+h0)
+	if err != nil {
+		return "", err
+	}
+	theirs, err := revList(dir, tip, "^"+h0)
+	if err != nil {
+		return "", err
+	}
+	for _, c := range theirs.order {
+		if _, ok := mine.parents[c]; ok {
+			return c, nil
+		}
+	}
+	return "", nil
+}
+
+// MergeConflicts merges commit into tip as git merge-tree does and returns
+// the paths that conflict, none for a clean merge. The objects the merge
+// writes go to a temporary object folder that it removes, so the
+// repository's object store, refs, index and config stay as they were.
+func MergeConflicts(dir, commit, tip string) ([]string, error) {
+	out, err := Git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return nil, err
 	}
-	if _, newer := parents[commit]; !newer {
+	objects := filepath.Join(strings.TrimSpace(string(out)), "objects")
+	tmp, err := os.MkdirTemp("", "hyp-merge-")
+	if err != nil {
+		return nil, fault.EnvFault(fault.MergeTree, err)
+	}
+	defer os.RemoveAll(tmp)
+	alternates := objects
+	if old := os.Getenv("GIT_ALTERNATE_OBJECT_DIRECTORIES"); old != "" {
+		alternates += string(os.PathListSeparator) + old
+	}
+	env := []string{"GIT_OBJECT_DIRECTORY=" + tmp, "GIT_ALTERNATE_OBJECT_DIRECTORIES=" + alternates}
+	code, stdout, stderr, err := runEnv(dir, nil, env, append([]string{"merge-tree"}, append(mergeTreeForm, commit, tip)...))
+	if err != nil {
+		return nil, err
+	}
+	switch code {
+	case 0:
 		return nil, nil
+	case 1:
+		lines := strings.Split(strings.TrimRight(string(stdout), "\n"), "\n")
+		var paths []string
+		for _, l := range lines[1:] {
+			if l != "" {
+				paths = append(paths, l)
+			}
+		}
+		if len(paths) == 0 {
+			paths = []string{"(unnamed)"}
+		}
+		return paths, nil
 	}
-	own := map[string]bool{}
-	var isOwn func(c string) (bool, error)
-	isOwn = func(c string) (bool, error) {
-		if v, ok := own[c]; ok {
-			return v, nil
-		}
-		ps, newer := parents[c]
-		own[c] = false // a walk that comes back to c reads it as not the runner's
-		if !newer {
-			return false, nil
-		}
-		if _, row := rowBases[c]; row {
-			own[c] = true
-			return true, nil
-		}
-		if len(ps) > 1 {
-			for _, p := range ps {
-				ok, err := isOwn(p)
-				if err != nil {
-					return false, err
-				}
-				if ok {
-					own[c] = true
-					return true, nil
-				}
-			}
-			return false, nil
-		}
-		ok, err := writesGoal(dir, c, id)
-		own[c] = ok
-		return ok, err
-	}
-	var found []string
-	seen := map[string]bool{}
-	var walk func(c string, first bool) error
-	walk = func(c string, first bool) error {
-		if seen[c] {
-			return nil
-		}
-		seen[c] = true
-		ps, newer := parents[c]
-		if !newer {
-			return nil // h0, or a commit h0 holds
-		}
-		if b, row := rowBases[c]; row && !first {
-			if b != "" {
-				found = append(found, b)
-			}
-			return nil
-		}
-		ok, err := isOwn(c)
-		if err != nil {
-			return err
-		}
-		if !ok && !first {
-			same, err := sameSubject(dir, c, ps)
-			if err != nil {
-				return err
-			}
-			if !same {
-				found = append(found, c)
-				return nil
-			}
-			// a commit that changes no code, such as an owner's act, is no
-			// base: the walk goes on below it
-		}
-		for _, p := range ps {
-			if err := walk(p, false); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	if err := walk(commit, true); err != nil {
-		return nil, err
-	}
-	var top []string
-	for _, b := range found {
-		if slices.Contains(top, b) {
-			continue
-		}
-		below := false
-		for _, other := range found {
-			if other == b {
-				continue
-			}
-			ok, err := IsAncestor(dir, b, other)
-			if err != nil {
-				return nil, err
-			}
-			if ok {
-				below = true
-				break
-			}
-		}
-		if !below {
-			top = append(top, b)
-		}
-	}
-	return top, nil
+	return nil, fault.EnvFault(fault.MergeTree, strings.TrimSpace(stderr))
 }
 
-// sameSubject reports whether commit holds the subject of each of its
-// parents: it changes no code, only goals/ and .tree/.
-func sameSubject(dir, commit string, parents []string) (bool, error) {
-	own, err := RowTree(dir, commit)
-	if err != nil {
-		return false, err
-	}
-	for _, p := range parents {
-		t, err := RowTree(dir, p)
-		if err != nil {
-			return false, err
-		}
-		if t != own {
-			return false, nil
-		}
-	}
-	return true, nil
-}
-
-// writesGoal reports whether the change of commit, not a merge, against its
-// parent writes a path under goals/<id>/ and none under .tree/.
-func writesGoal(dir, commit, id string) (bool, error) {
-	raw, err := Git(dir, "diff-tree", "-r", "--name-only", "-z", commit)
-	if err != nil {
-		return false, err
-	}
-	goal := false
-	for i, f := range bytes.Split(raw, []byte{0}) {
-		p := string(f)
-		if p == "" || (i == 0 && p == commit) {
-			continue
-		}
-		if strings.HasPrefix(p, ".tree/") {
-			return false, nil
-		}
-		if strings.HasPrefix(p, "goals/"+id+"/") {
-			goal = true
-		}
-	}
-	return goal, nil
+// commits are the commits of a rev-list, each with its parents, and their
+// order as git printed them.
+type commits struct {
+	parents map[string][]string
+	order   []string
 }
 
 // revList is the commits the revisions revs name, each with its parents,
 // as git rev-list --parents prints them.
-func revList(dir string, revs ...string) (map[string][]string, error) {
+func revList(dir string, revs ...string) (commits, error) {
 	out, err := GitStdin(dir, []byte(strings.Join(revs, "\n")+"\n"), append([]string{"rev-list"}, revListForm...)...)
 	if err != nil {
-		return nil, err
+		return commits{}, err
 	}
-	m := map[string][]string{}
+	m := commits{parents: map[string][]string{}}
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		f := strings.Fields(line)
 		if len(f) == 0 {
 			continue
 		}
-		m[f[0]] = f[1:]
+		m.parents[f[0]] = f[1:]
+		m.order = append(m.order, f[0])
 	}
 	return m, nil
 }

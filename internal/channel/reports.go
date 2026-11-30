@@ -24,7 +24,11 @@ func addGoalText(rep acts.Report) string {
 	}
 	fmt.Fprintf(&b, "%s %s\n", verb, rep.Goal)
 	fmt.Fprintf(&b, "words: %s\n", rep.Words)
-	fmt.Fprintf(&b, "H0: %s\n", rep.Base)
+	if rep.Base != "" {
+		fmt.Fprintf(&b, "H0: %s\n", rep.Base)
+	} else {
+		b.WriteString("H0: none yet: the place that opens the Goal reads the default tip\n")
+	}
 	for _, l := range rep.Lines {
 		fmt.Fprintf(&b, "%s %s: %s\n", l.Key, l.Kind, l.Text)
 	}
@@ -114,6 +118,9 @@ func or(v, placeholder string) string {
 func landText(rep acts.LandReport) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "landed %s\nstop: %s\n", rep.Goal, stopText(rep.Stop, rep.Cause))
+	if rep.Record != "" {
+		fmt.Fprintf(&b, "record: %s/, written into this worktree and not committed: commit it on %s, and one PR lands the Goal\n", rep.Record, shortCommit(rep.Commit))
+	}
 	if rep.Commit != "" {
 		fmt.Fprintf(&b, "commit: %s  tree: %s  row: %s\n", rep.Commit, rep.Tree, rep.RowTree)
 		for _, v := range rep.Verdicts {
@@ -184,7 +191,7 @@ func stopText(stop string, c tables.Cause) string {
 func readyText(r acts.Ready) string {
 	switch r.Act {
 	case acts.ActAddGoal:
-		return "hyp add goal " + r.Goal + " --base <commit> --words <words> --line <kind>:<text>"
+		return "hyp add goal " + r.Goal + " --words <words> --line <kind>:<text>"
 	case acts.ActPlace:
 		return "hyp place " + r.Goal
 	case acts.ActRun:
@@ -281,35 +288,16 @@ func prBodyOf(root string, g *tables.Goal, view *acts.GoalView) string {
 	return b.String()
 }
 
-// prBase names the base the select was measured against, as the Result of
-// the selected commit in this clone's trace recorded it: H0, or the commit
-// newer than H0 that the selected commit's own change stands on, with each
-// placed example's verdict there and on the selected commit. A clone with
-// no Result on the selected commit, and an ended Goal, print nothing.
+// prBase names H0, the commit the select was measured against, with each
+// placed example's verdict there and on the selected commit. An ended Goal
+// prints nothing: it reads the same in every clone.
 func prBase(b *strings.Builder, g *tables.Goal) {
-	if g.State == tables.StateEnded {
-		return // an ended Goal reads the same in every clone
-	}
-	base, ok := g.BaseOf(g.Select.Commit)
-	if !ok {
+	if g.State == tables.StateEnded || g.Base == "" {
 		return
 	}
-	verdict := func(hash, key string) string {
-		if base == nil {
-			return g.H0Verdict(key)
-		}
-		if tc, ok := g.TraceCell(hash, base.RowTree); ok {
-			return tc.Verdict
-		}
-		return "not in this clone's trace"
-	}
-	if base == nil {
-		fmt.Fprintf(b, "base: %s, H0\n", g.Base)
-	} else {
-		fmt.Fprintf(b, "base: %s, newer than H0 %s; each example on it measures as on H0\n", base.Commit, g.Base)
-	}
+	fmt.Fprintf(b, "base: %s, H0\n", g.Base)
 	for _, p := range g.Placed() {
-		fmt.Fprintf(b, "  %s: %s on the base, %s on the selected commit\n", p.Key, verdict(p.Hash, p.Key), g.Verdict(p.Key, g.Select.RowTree))
+		fmt.Fprintf(b, "  %s: %s on H0, %s on the selected commit\n", p.Key, g.H0Verdict(p.Key), g.Verdict(p.Key, g.Select.RowTree))
 	}
 }
 
@@ -342,7 +330,7 @@ func prCharts(b *strings.Builder, root string, g *tables.Goal, view *acts.GoalVi
 // pruneText is the report of hyp prune: the traces folder, then one line per
 // trace folder of a clone that no longer exists, its key and the clone its
 // file clone names. With removed, the folders listed are those hyp removed.
-func pruneText(base string, gone []logstore.Gone, removed bool) string {
+func pruneText(base string, gone []logstore.Gone, goals []acts.GoneGoal, removed bool) string {
 	var b strings.Builder
 	switch {
 	case len(gone) == 0 && removed:
@@ -360,6 +348,11 @@ func pruneText(base string, gone []logstore.Gone, removed bool) string {
 	}
 	for _, g := range gone {
 		fmt.Fprintf(&b, "  %s  %s\n", g.Key, g.Clone)
+		for _, x := range goals {
+			if x.Clone == g.Clone {
+				fmt.Fprintf(&b, "    holds %s, %s\n", x.Goal, x.State)
+			}
+		}
 	}
 	if len(gone) > 0 && !removed {
 		b.WriteString("hyp prune --remove removes them; it removes nothing else\n")

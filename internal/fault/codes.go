@@ -17,10 +17,10 @@ const (
 	EncodeEvent Code = "encode-event" // event type, cause
 
 	// add goal
-	EmptyWords    Code = "empty-words"     // no values
-	LineNoText    Code = "line-no-text"    // line number
-	BaseNotCommit Code = "base-not-commit" // base
-	BaseNotHere   Code = "base-not-here"   // base
+	EmptyWords   Code = "empty-words"    // no values
+	LineNoText   Code = "line-no-text"   // line number
+	NoDefaultTip Code = "no-default-tip" // cause
+	FromNotEnded Code = "from-not-ended" // Goal, state
 
 	// try
 	TryWorktreeCommit Code = "try-worktree-commit" // no values
@@ -59,8 +59,6 @@ const (
 	ExamplesChanged  Code = "examples-changed"   // no values
 	ExampleChanged   Code = "example-changed"    // key, from hash, to hash
 	VerdictsDiffered Code = "verdicts-differed"  // acts.StableFacts
-	BaseDiffers      Code = "base-differs"       // acts.BaseFacts
-	TwoBases         Code = "two-bases"          // commit, Goal, bases
 	SelectNotInLog   Code = "select-not-in-log"  // Goal
 	NoResultOnRow    Code = "no-result-on-row"   // row tree
 	NoSpec           Code = "no-spec"            // commit, folder
@@ -112,7 +110,6 @@ const (
 	NotInRepo    Code = "not-in-repo"    // folder, cause
 	ObjectFormat Code = "object-format"  // format
 	CreateStore  Code = "create-store"   // cause
-	NoStore      Code = "no-store"       // no values
 	IDNotULID    Code = "id-not-ulid"    // id
 	ActorNotFile Code = "actor-not-file" // actor, the file's actor
 	ReadEvents   Code = "read-events"    // cause
@@ -132,6 +129,7 @@ const (
 	CreateTrace   Code = "create-trace"    // cause
 	ReadTraces    Code = "read-traces"     // path, cause
 	RemoveTrace   Code = "remove-trace"    // path, cause
+	MergeTree     Code = "merge-tree"      // cause
 
 	// Probes
 	ProbeTemp       Code = "probe-temp"         // example hash, cause
@@ -148,10 +146,8 @@ const (
 	NothingPlaced      Code = "nothing-placed"       // Goal, line key
 	NotOpen            Code = "not-open"             // Goal, state
 	CommitNotHere      Code = "commit-not-here"      // commit
-	LeafNeedsCommit    Code = "leaf-needs-commit"    // Goal, commit, cause
-	AncestorOfRow      Code = "ancestor-of-row"      // commit, descendant commit, Goal
-	OtherGoalPath      Code = "other-goal-path"      // commit, path, Goal
-	NoGoalFolder       Code = "no-goal-folder"       // commit, path
+	OtherGoalPath      Code = "other-goal-path"      // path, Goal
+	AddedGoalPath      Code = "added-goal-path"      // path, Goal
 	BudgetUsed         Code = "budget-used"          // Goal, trees used, trees allowed
 	OtherVerdict       Code = "other-verdict"        // Goal, example keys
 	NoGoalToRun        Code = "no-goal-to-run"       // Goal
@@ -162,7 +158,6 @@ const (
 	TreeTwice          Code = "tree-twice"           // tree, count, Goal
 	NoRow              Code = "no-row"               // Goal, tree
 	OwnerSelectsAmong  Code = "owner-selects-among"  // Goal, candidates
-	RowNotLeaf         Code = "row-not-leaf"         // row tree
 	RowNotMet          Code = "row-not-met"          // row tree
 	NotGoalsActor      Code = "not-goals-actor"      // Goal, its actor, the act's actor
 	NoGoalToReplace    Code = "no-goal-to-replace"   // Goal
@@ -190,8 +185,6 @@ const (
 	NoStop             Code = "no-stop"              // Goal
 	NoGoalToLand       Code = "no-goal-to-land"      // Goal
 	StopNotHeld        Code = "stop-not-held"        // stop, Goal
-	PremiseNotLanded   Code = "premise-not-landed"   // Goal, premise, premise state
-	LandWithoutPremise Code = "land-without-premise" // commit, premise, premise land commit
 	NotOwnerUnselect   Code = "not-owner-unselect"   // role
 	NoSelect           Code = "no-select"            // Goal, state
 	NoGoalToUnselect   Code = "no-goal-to-unselect"  // Goal
@@ -203,6 +196,16 @@ const (
 	NotMetOnCommit     Code = "not-met-on-commit"    // example key, commit, verdict
 	NotSelectedOn      Code = "not-selected-on"      // Goal, commit, selected commit or empty
 	AlreadyUnselected  Code = "already-unselected"   // Goal, commit
+	LandLacksH0        Code = "land-lacks-h0"        // commit, H0
+	LandHoldsNewer     Code = "land-holds-newer"     // commit, default-branch commit, H0
+	LandRefused        Code = "land-refused"         // acts.TipFacts
+	HeadNotCommit      Code = "head-not-commit"      // commit, HEAD
+	NoLandRefusal      Code = "no-land-refusal"      // Goal, stop
+	ReopenWrongVerdict Code = "reopen-wrong-verdict" // Goal, example key, verdict, verdict needed, tip
+	NotOwnerOpen       Code = "not-owner-open"       // role
+	NoGoalToOpen       Code = "no-goal-to-open"      // Goal
+	PruneInWork        Code = "prune-in-work"        // clone, Goal, state
+	PruneNotNamed      Code = "prune-not-named"      // clone, Goal, what
 
 	// findings
 	NoGoalForFinding     Code = "no-goal-for-finding"     // Goal
@@ -219,7 +222,6 @@ const (
 	DeclineFolded        Code = "decline-folded"          // finding, Goal
 	DeclineFoldedIssue   Code = "decline-folded-issue"    // finding, issue
 	FoldNoFinding        Code = "fold-no-finding"         // no values
-	NamedInWork          Code = "named-in-work"           // finding, Goal
 	NotCovered           Code = "not-covered"             // Goal, finding
 	EmptyFact            Code = "empty-fact"              // no values
 	EmptyEvidence        Code = "empty-evidence"          // no values

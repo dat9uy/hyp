@@ -14,8 +14,12 @@ import (
 	"github.com/dat9uy/hyp/internal/testutil"
 )
 
+// opts is the input of an add of a Goal with lines, with the default tip
+// moved to base first: the H0 an add with a draft, or the place that opens
+// the Goal, reads.
 func opts(dir, base string, lines ...LineInput) AddGoalOpts {
-	return AddGoalOpts{Dir: dir, Actor: "owner-1", Role: "owner", Words: "Find the gap.", Base: base, Lines: lines}
+	setTip(dir, base)
+	return AddGoalOpts{Dir: dir, Actor: "owner-1", Role: "owner", Words: "Find the gap.", Lines: lines}
 }
 
 var gapLine = LineInput{Kind: events.KindGap, Text: "it fails"}
@@ -34,18 +38,22 @@ func TestAddGoalRecords(t *testing.T) {
 	if !strings.HasPrefix(rep.Goal, "G-") || len(rep.Lines) != 2 || rep.Lines[1].Key != "line-2" {
 		t.Fatalf("report = %+v", rep)
 	}
-	if rep.Base != c {
-		t.Fatalf("base = %s, want the full sha %s", rep.Base, c)
+	// a written Goal has no H0 yet: the place that opens it reads the tip
+	if rep.Base != "" {
+		t.Fatalf("base = %s, want none before the open (the tip is %s)", rep.Base, c)
 	}
-	files, err := filepath.Glob(filepath.Join(r.Dir, ".tree", "events", "owner-1", "*.json"))
+	tr, err := logstore.TraceOf(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(tr.Dir, "events", "owner-1", "*.json"))
 	if err != nil || len(files) != 1 {
-		t.Fatalf("events files = %v, %v; want one file of the actor at the top level", files, err)
+		t.Fatalf("events files = %v, %v; want one file of the actor in the clone's trace", files, err)
 	}
-	data, err := os.ReadFile(files[0])
-	if err != nil || strings.Count(string(data), "\n") != 1 {
-		t.Fatalf("events file = %q, %v; want one line", data, err)
+	if _, err := os.Stat(filepath.Join(r.Dir, ".tree")); !os.IsNotExist(err) {
+		t.Fatalf("the add wrote .tree in the checkout: %v", err)
 	}
-	evs, errs, err := logstore.Events(r.Dir)
+	evs, errs, err := logstore.Load(r.Dir)
 	if err != nil || len(errs) != 0 || len(evs) != 1 {
 		t.Fatalf("Events = %d, %v, %v", len(evs), errs, err)
 	}
@@ -53,7 +61,7 @@ func TestAddGoalRecords(t *testing.T) {
 	if err := events.Decode(evs[0], &p); err != nil {
 		t.Fatal(err)
 	}
-	if evs[0].Node != evs[0].ID || p.Budget != 3 || p.Role != "owner" || p.Base != c || len(p.BaseTree) != 40 {
+	if evs[0].Node != evs[0].ID || p.Budget != 3 || p.Role != "owner" || p.Base != "" {
 		t.Fatalf("event = %+v payload = %+v", evs[0], p)
 	}
 	tb := tables.Replay(evs)
@@ -74,14 +82,20 @@ func TestAddGoalRefusesNoGapLine(t *testing.T) {
 	}
 }
 
-func TestAddGoalBadBaseIsBadArgs(t *testing.T) {
+// An add with a draft reads H0 from the default tip, origin/HEAD: a clone
+// with no default tip cannot add the Goal open, which is an environment
+// problem.
+func TestAddGoalWithADraftNeedsTheDefaultTip(t *testing.T) {
 	r := testutil.NewRepo(t)
-	r.Commit(t, map[string]string{"a": "a"})
-	for _, base := range []string{"nope", strings.Repeat("0", 40), "", "--output=x"} {
-		_, err := AddGoal(opts(r.Dir, base, gapLine))
-		if err == nil || fault.KindOf(err) != fault.BadArguments {
-			t.Errorf("base %q: err = %v, want bad arguments", base, err)
-		}
+	r.Commit(t, map[string]string{"main.go": "package main\n"})
+	draft(t, r, map[string]string{"line-1/a": failingOnH0})
+	o := AddGoalOpts{Dir: r.Dir, Actor: "owner-1", Role: "owner", Words: "w", Lines: []LineInput{gapLine}, Draft: "x"}
+	if _, err := AddGoal(o); fault.KindOf(err) != fault.Environment {
+		t.Fatalf("err = %v, want an environment problem: no default tip", err)
+	}
+	evs, _, _ := logstore.Load(r.Dir)
+	if len(evs) != 0 {
+		t.Fatalf("%d events after a refused add", len(evs))
 	}
 }
 
@@ -126,7 +140,7 @@ func TestAddGoalReplacesWrittenGoal(t *testing.T) {
 	if rep.Goal != first.Goal || !rep.Replaced {
 		t.Fatalf("report = %+v, want the replaced Goal %s", rep, first.Goal)
 	}
-	evs, _, _ := logstore.Events(r.Dir)
+	evs, _, _ := logstore.Load(r.Dir)
 	tb := tables.Replay(evs)
 	g := tb.ByID(first.Goal)
 	if len(tb.Goals) != 1 || len(tb.RefusedAtReplay) != 0 || g == nil || g.Words != "Better words." || len(g.Lines) != 2 {
@@ -154,8 +168,9 @@ func TestAddGoalFromAnUnknownGoalIsBadArgs(t *testing.T) {
 func TestAddGoalWritesNoGitState(t *testing.T) {
 	r := testutil.NewRepo(t)
 	r.Commit(t, map[string]string{"a": "a"})
+	o := opts(r.Dir, "HEAD", gapLine)
 	before := testutil.Snapshot(t, r.Dir)
-	rep, err := AddGoal(opts(r.Dir, "HEAD", gapLine))
+	rep, err := AddGoal(o)
 	if err != nil || !strings.HasPrefix(rep.Goal, "G-") {
 		t.Fatalf("the act did not run: %+v, %v", rep, err)
 	}
@@ -190,8 +205,9 @@ func draft(t *testing.T, r *testutil.Repo, examples map[string]string) string {
 	return strings.TrimSpace(testutil.Git(t, r.Dir, "rev-parse", "HEAD"))
 }
 
-// An add with a draft carries every example with its H0 verdict,
-// so the Goal is open from git alone, and copies the draft to the Goal's folder.
+// An add with a draft carries every example with its H0 verdict, so the
+// Goal is open at once, and keeps each example in the clone's trace, never
+// in the checkout.
 func TestAddGoalWithExamplesIsOpen(t *testing.T) {
 	r := testutil.NewRepo(t)
 	r.Commit(t, map[string]string{"main.go": "package main\n"})
@@ -202,7 +218,7 @@ func TestAddGoalWithExamplesIsOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.State != tables.StateOpen || len(rep.Placed) != 2 || rep.Folder != "goals/"+rep.Goal {
+	if rep.State != tables.StateOpen || len(rep.Placed) != 2 || rep.Base != base {
 		t.Fatalf("report = %+v", rep)
 	}
 	evs, _, err := logstore.Load(r.Dir)
@@ -218,26 +234,37 @@ func TestAddGoalWithExamplesIsOpen(t *testing.T) {
 			t.Fatal("the add wrote a place event")
 		}
 	}
-	for _, f := range []string{"line-1/a/example.txtar", "line-2/a/probe/run"} {
-		if _, err := os.Stat(filepath.Join(r.Dir, "goals", rep.Goal, f)); err != nil {
-			t.Fatalf("not copied: %s: %v", f, err)
+	tr, err := logstore.TraceOf(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range rep.Placed {
+		if got, err := gitread.DirTreeHash(tr.ExampleDir(p.Hash)); err != nil || got != p.Hash {
+			t.Fatalf("kept %s hashes to %s (%v), want %s", p.Key, got, err, p.Hash)
 		}
+	}
+	if _, err := os.Stat(filepath.Join(r.Dir, "goals")); !os.IsNotExist(err) {
+		t.Fatalf("the add wrote goals/ in the checkout: %v", err)
 	}
 }
 
-// An add that cannot write the Goal's folder records no Goal.
-func TestAddGoalRecordsNoGoalWhenItsFolderCannotBeWritten(t *testing.T) {
+// An add that cannot keep its examples in the trace records no Goal.
+func TestAddGoalRecordsNoGoalWhenItsExamplesCannotBeKept(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root writes a read-only folder")
 	}
 	r := testutil.NewRepo(t)
 	r.Commit(t, map[string]string{"main.go": "package main\n"})
 	base := draft(t, r, map[string]string{"line-1/a": failingOnH0})
-	goals := filepath.Join(r.Dir, "goals")
-	if err := os.Mkdir(goals, 0o555); err != nil {
+	tr, err := logstore.TraceOf(r.Dir)
+	if err != nil {
 		t.Fatal(err)
 	}
-	defer os.Chmod(goals, 0o755)
+	kept := filepath.Join(tr.Dir, "examples")
+	if err := os.Mkdir(kept, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(kept, 0o755)
 	o := opts(r.Dir, base, gapLine)
 	o.Draft = "x"
 	if _, err := AddGoal(o); fault.KindOf(err) != fault.Environment {
@@ -249,7 +276,7 @@ func TestAddGoalRecordsNoGoalWhenItsFolderCannotBeWritten(t *testing.T) {
 	}
 	for _, ev := range evs {
 		if ev.Type == events.TypeGoalAdd {
-			t.Fatal("the add recorded a Goal whose folder is missing")
+			t.Fatal("the add recorded a Goal whose examples are not kept")
 		}
 	}
 }
@@ -266,11 +293,9 @@ func TestAddGoalWithExamplesRefusesWrongVerdict(t *testing.T) {
 	if fault.KindOf(err) != fault.Refusal {
 		t.Fatalf("err = %v, want a refusal", err)
 	}
-	if logstore.Find(r.Dir) == nil {
-		evs, _, _ := logstore.Load(r.Dir)
-		if len(evs) != 0 {
-			t.Fatalf("%d events after a refused add", len(evs))
-		}
+	evs, _, _ := logstore.Load(r.Dir)
+	if len(evs) != 0 {
+		t.Fatalf("%d events after a refused add", len(evs))
 	}
 	o.Draft = "../outside"
 	if _, err := AddGoal(o); fault.KindOf(err) != fault.BadArguments {
@@ -279,7 +304,7 @@ func TestAddGoalWithExamplesRefusesWrongVerdict(t *testing.T) {
 }
 
 // The draft is read once: a Probe that changes the draft while the add runs
-// H0 does not change what the Goal's folder holds.
+// H0 does not change what the kept example holds.
 func TestAddGoalFolderHoldsTheBytesItHashed(t *testing.T) {
 	r := testutil.NewRepo(t)
 	r.Commit(t, map[string]string{"main.go": "package main\n"})
@@ -303,12 +328,13 @@ func TestAddGoalFolderHoldsTheBytesItHashed(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(folder, "late")); err != nil {
 		t.Fatalf("test setup: the Probe did not change the draft: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(r.Dir, "goals", rep.Goal, "line-1", "a", "late")); err == nil {
-		t.Fatal("the Goal's folder holds a file the draft got after the add read it")
+	kept := tr.ExampleDir(rep.Placed[0].Hash)
+	if _, err := os.Stat(filepath.Join(kept, "late")); err == nil {
+		t.Fatal("the kept example holds a file the draft got after the add read it")
 	}
-	got, err := gitread.DirTreeHash(filepath.Join(r.Dir, "goals", rep.Goal, "line-1", "a"))
+	got, err := gitread.DirTreeHash(kept)
 	if err != nil || got != rep.Placed[0].Hash {
-		t.Fatalf("the folder hashes to %s (%v), the add carries %s", got, err, rep.Placed[0].Hash)
+		t.Fatalf("the kept example hashes to %s (%v), the add carries %s", got, err, rep.Placed[0].Hash)
 	}
 }
 

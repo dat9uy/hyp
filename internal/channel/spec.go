@@ -2,7 +2,6 @@ package channel
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/dat9uy/hyp/internal/events"
@@ -40,7 +39,6 @@ func specText() string {
 		fmt.Fprintf(&b, "  %s  changes a Goal's state: %s  stored in %s  Goal: %s  frozen by an end: %s  written by: %s  step: %s\n",
 			k.Type, yesNo(k.Changes), k.Home(), k.Goal, yesNo(k.Frozen), k.Writer, stepName(k.Step))
 	}
-
 
 	b.WriteString("\nfinding states: each state of a finding, when it holds, the acts it allows,\n")
 	b.WriteString("and each act it does not allow with the guard that stops that act; a finding's\n")
@@ -80,26 +78,13 @@ func specText() string {
 			strings.Join(guards, ", "), c.Writes)
 	}
 
-	b.WriteString("\nguards: each guard of one Goal, its rule, whether replay checks it, and the\n")
+	b.WriteString("\nguards: each guard, its rule, whether replay checks it, and the\n")
 	fmt.Fprintf(&b, "codes of the refusals it gives, each with exit %d\n", spec.ExitCode(fault.Refusal))
 	for _, g := range spec.Guards {
-		if !spec.IsTwoGoals(g.Name) {
-			b.WriteString(guardLine(g))
-		}
+		b.WriteString(guardLine(g))
 	}
 	fmt.Fprintf(&b, "  a place that places none of its set gives %s, with the guard of its first cause  exit %d\n",
 		fault.SetNotPlaced, spec.ExitCode(fault.Refusal))
-
-	fmt.Fprintf(&b, "\n%s: each rule that two Goals need, an exception to the rule of\n", spec.TwoGoalsHeading)
-	b.WriteString("one Goal that it bends; a guard among them prints as under guards\n")
-	for _, e := range spec.TwoGoals {
-		if e.Guard {
-			i := slices.IndexFunc(spec.Guards, func(g spec.Guard) bool { return string(g.Name) == e.Name })
-			fmt.Fprintf(&b, "%s  exception to: %s\n", strings.TrimSuffix(guardLine(spec.Guards[i]), "\n"), e.Of)
-			continue
-		}
-		fmt.Fprintf(&b, "  %s  rule: %s  exception to: %s\n", e.Name, e.Rule, e.Of)
-	}
 
 	b.WriteString("\nexit codes:\n")
 	for _, e := range spec.Exits {

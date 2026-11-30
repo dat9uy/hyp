@@ -17,14 +17,21 @@ import (
 )
 
 // tryStateOf is what a command could change in the repository: git's
-// directory, the files git sees as changed or new, and every file under
-// .tree.
+// directory, the files git sees as changed or new, and every file of the
+// clone's trace.
 func tryStateOf(t *testing.T, root string) string {
 	t.Helper()
 	h := sha256.New()
 	fmt.Fprintln(h, testutil.Snapshot(t, root))
 	fmt.Fprintln(h, testutil.Git(t, root, "status", "--porcelain", "--untracked-files=all"))
-	err := filepath.WalkDir(filepath.Join(root, ".tree"), func(p string, d fs.DirEntry, err error) error {
+	tr, err := logstore.TraceOf(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = filepath.WalkDir(tr.Dir, func(p string, d fs.DirEntry, err error) error {
+		if os.IsNotExist(err) {
+			return nil
+		}
 		if err != nil || d.IsDir() {
 			return err
 		}

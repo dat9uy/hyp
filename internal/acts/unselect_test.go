@@ -110,9 +110,7 @@ func TestUnselectRefusals(t *testing.T) {
 	// a landed Goal takes no unselect
 	e2 := newRunEnv(t)
 	e2.selected(t)
-	if _, err := Land(e2.landOpts("owner-1", "owner")); err != nil {
-		t.Fatal(err)
-	}
+	e2.landHere(t)
 	_, err = Unselect(e2.unselectOpts("owner-1", "owner"))
 	refusedBy(t, err, "Not ended")
 	if e.count(t, events.TypeUnselect) != 1 || e2.count(t, events.TypeUnselect) != 0 {

@@ -4,7 +4,7 @@ This file is for any agent or person who changes hyp. It says how the repository
 
 ## What this repository holds
 
-- **hyp**, the binary: `cmd/hyp` and `internal/`. It stores each Goal as append-only events under `.tree/events/`, one file per actor, and calculates every state from them.
+- **hyp**, the binary: `cmd/hyp` and `internal/`. It stores each Goal in work as append-only events in the clone's store, off git, and calculates every state from them; the land writes the Goal's record, `goals/<G>/`, into the worktree of the landed commit.
 - **Four skills**: `skills/hyp-grill`, which grills and re-grills a Goal and ships the runner's run rules as its part `run-rules.md`; `skills/hyp-statechart`, with which the grill writes a Goal's model, its switches and its chart, and which ships the statechart tool (MIT) with its license and source; `skills/hyp-rethinking`, which rethinks one concept on a page drawn from checked item data, the source of a Goal's lines; and `skills/hyp-bayes-thinking`, the Bayes lens that a rethink uses to find breaks and requirements.
 - **The spec** is `hyp spec`: it prints every event kind, state, act, guard and exit code, from the entries in `internal/spec` and `internal/events` that the binary acts on.
 - **Docs** in `docs/`: the words in [glossary.md](docs/glossary.md), what the owner of a Goal sees and answers in [owner-guide.md](docs/owner-guide.md), the principles and the owner's role in [principles.md](docs/principles.md), why the select is the gate in [ADR 0015](docs/adr/0015-the-select-is-the-gate.md), why a skill change is a build Goal in [ADR 0021](docs/adr/0021-a-skill-change-is-a-build-goal.md).
@@ -52,7 +52,7 @@ hyp is changed the way it asks its users to decide things: with a Goal whose gap
    - A change only under `goals/`, the kept model alone included, is no Goal and no PR of its own. Its commit has the subject of H0, so no example can fail on H0 and be met on it. It goes in the selected commit of a Goal whose build changes the subject.
 
    [principles.md](docs/principles.md) §9 explains why the loop is guarded while it runs instead of proven in advance.
-6. **The PR body is what `hyp status G` prints under `PR body:`** once the Goal is selected: each line's examples, and the selected commit and row. The owner's `hyp land G COMMIT` then carries the evidence into git: the commit, its tree, its row and each example's verdict.
+6. **The PR body is what `hyp status G` prints under `PR body:`** once the Goal is selected: each line's examples, and the selected commit and row. The owner's `hyp land G COMMIT`, in the worktree of that commit, then writes the evidence into the Goal's record, `goals/<G>/`: the commit, H0, its tree, its row and each example's verdict. The owner commits the record, and one land PR holds the build and the record.
 
 ## Run controls
 

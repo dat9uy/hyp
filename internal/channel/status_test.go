@@ -86,13 +86,15 @@ func keepStoreOut(t *testing.T, dir string) {
 // the environment as the runner.
 func newFx(t *testing.T, examples map[string]string) *fx {
 	t.Helper()
+	homeOfItsOwn(t)
 	r := testutil.NewRepo(t)
 	keepStoreOut(t, r.Dir)
 	base := r.Commit(t, map[string]string{"counter": "bad\n"})
+	setTip(t, r.Dir)
 	t.Chdir(r.Dir)
 	t.Setenv("HYP_ACTOR", "owner-1")
 	t.Setenv("HYP_ROLE", "owner")
-	code, out, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "w", "--line", "gap:it fails")
+	code, out, errs := run(t, "add", "goal", "--words", "w", "--line", "gap:it fails")
 	fields := strings.Fields(out)
 	if code != 0 || len(fields) < 2 {
 		t.Fatalf("add goal: code %d, stdout %q, stderr %q", code, out, errs)
@@ -308,7 +310,7 @@ func TestSplitLineMarked(t *testing.T) {
 
 func TestEveryWriteEndsWithStateBlock(t *testing.T) {
 	f := newFx(t, map[string]string{"line-1/a": counterEx})
-	block := regexp.MustCompile(`(?m)^G-[A-Z0-9]{6}  \w+  runs: \d of 3 used\n(last run: .*\n)?stop: .*\nwaits: .*\n(warning: .*\n)?owner may:\n`)
+	block := regexp.MustCompile(`(?m)^G-[A-Z0-9]{6}  \w+  runs: \d of 3 used\n(last run: .*\n)?stop: .*\nwaits: .*\n(H0: [0-9a-f]{40}\n)?(warning: .*\n)?owner may:\n`)
 	c := f.leaf(t, map[string]string{"counter": "ok\n", f.spec(): "spec\n"})
 	_, out, _ := run(t, "run", c, f.goal+"/line-1")
 	at := block.FindStringIndex(out)
@@ -321,7 +323,7 @@ func TestEveryWriteEndsWithStateBlock(t *testing.T) {
 	}
 	t.Setenv("HYP_ACTOR", "owner-1")
 	t.Setenv("HYP_ROLE", "owner")
-	if _, out, _ := run(t, "add", "goal", "--base", "HEAD", "--words", "second", "--line", "gap:g"); !block.MatchString(out) || !strings.HasPrefix(out, "recorded ") {
+	if _, out, _ := run(t, "add", "goal", "--words", "second", "--line", "gap:g"); !block.MatchString(out) || !strings.HasPrefix(out, "recorded ") {
 		t.Fatalf("add goal does not end with the block:\n%s", out)
 	}
 	t.Setenv("HYP_ACTOR", "owner-1")
@@ -413,10 +415,12 @@ func worktreeFiles(t *testing.T, dir string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-func TestStatusWithoutStoreExit1(t *testing.T) {
+// A clone whose trace holds no Goal has nothing to refuse: status says no
+// Goal is in work.
+func TestStatusWithoutGoalExit0(t *testing.T) {
 	inRepo(t)
-	if code, _, errs := run(t, "status"); code != 1 || !strings.Contains(errs, "no store; run hyp add goal") {
-		t.Fatalf("code %d, stderr %q", code, errs)
+	if code, out, errs := run(t, "status"); code != 0 || !strings.HasPrefix(out, "no Goal is in work.\n") {
+		t.Fatalf("code %d, stdout %q, stderr %q", code, out, errs)
 	}
 }
 
@@ -428,6 +432,8 @@ func TestLandedGoalPrintsItsRecordOnlyWhenNamed(t *testing.T) {
 	}
 	_, out, _ := run(t, "status")
 	args := landLine(t, out)
+	// the owner lands from a worktree whose HEAD is the commit
+	testutil.Git(t, f.r.Dir, "checkout", "-q", "--detach", c)
 	code, out, errs := run(t, append(args[1:], "--actor", "owner-1", "--role", "owner")...)
 	if code != 0 || !strings.HasPrefix(out, "landed "+f.goal+"\nstop: selected, by run ") || !strings.Contains(out, "commit: "+c) || !strings.Contains(out, "selected row: ") {
 		t.Fatalf("land: code %d, stdout %q, stderr %q", code, out, errs)
@@ -462,12 +468,13 @@ func TestEndedGoalReadsTheSameInEveryClone(t *testing.T) {
 	}
 	_, out, _ := run(t, "status")
 	landLine(t, out)
+	testutil.Git(t, f.r.Dir, "checkout", "-q", "--detach", c)
 	if code, out, errs := run(t, "land", f.goal, "--actor", "owner-1", "--role", "owner"); code != 0 {
 		t.Fatalf("land: code %d, stdout %q, stderr %q", code, out, errs)
 	}
-	// the fixture keeps .tree/ out of git; this test commits the store
-	testutil.Git(t, f.r.Dir, "add", "-f", ".tree")
-	testutil.Git(t, f.r.Dir, "commit", "-q", "-m", "events")
+	// the land wrote the Goal's record; the land PR commits it
+	testutil.Git(t, f.r.Dir, "add", "goals")
+	testutil.Git(t, f.r.Dir, "commit", "-q", "-m", "record")
 	_, here, _ := run(t, "status", f.goal)
 	for _, bad := range []string{"runs:", "verdict:", "output, ", "hyp try", "not in this clone's trace"} {
 		if strings.Contains(here, bad) {
@@ -517,11 +524,11 @@ func TestStatusListPrintsNoQuotedGoalLine(t *testing.T) {
 // later write still succeeds and the line stays reported.
 func TestStatusReportsTornLine(t *testing.T) {
 	f := newFx(t, map[string]string{"line-1/a": counterEx})
-	file := filepath.Join(f.r.Dir, ".tree", "events", "owner-1.jsonl")
+	file := filepath.Join(trace(t, f.r.Dir).Dir, "events", "old-1.jsonl")
 	if err := os.WriteFile(file, []byte("\n"+`{"v":1,"id":"`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	want := fmt.Sprintf("not read at replay:\n  .tree/events/owner-1.jsonl line %d: ", 2)
+	want := fmt.Sprintf("not read at replay:\n  trace/events/old-1.jsonl line %d: ", 2)
 	for _, args := range [][]string{{"status"}, {"status", f.goal}} {
 		code, out, errs := run(t, args...)
 		if code != 0 || !strings.Contains(out, want) || !strings.Contains(out, f.goal) {
