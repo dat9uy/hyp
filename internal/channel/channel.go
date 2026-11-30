@@ -205,6 +205,8 @@ func dispatch(c *call, args []string, stdout, stderr io.Writer) error {
 		return unselectCmd(c, args[1:], stdout, stderr)
 	case "close":
 		return closeCmd(c, args[1:], stdout, stderr)
+	case "open":
+		return openCmd(c, args[1:], stdout, stderr)
 	case "status":
 		return statusCmd(c, args[1:], stdout)
 	case "try":
@@ -312,7 +314,6 @@ func addGoal(c *call, args []string, stdout, stderr io.Writer) error {
 	fs.Var(&names, "finding", "")
 	fs.StringVar(&o.From, "from", "", "")
 	fs.StringVar(&o.Words, "words", "", "")
-	fs.StringVar(&o.Base, "base", "", "")
 	fs.StringVar(&o.Draft, "draft", "", "")
 	fs.Var(&lines, "line", "")
 	positional, err := parseInterleaved(fs, args)
@@ -325,9 +326,6 @@ func addGoal(c *call, args []string, stdout, stderr io.Writer) error {
 	}
 	if len(positional) == 1 {
 		o.Goal = positional[0]
-	}
-	if o.Base == "" {
-		return fault.BadArg(codeNeedsBase)
 	}
 	if o.Words == "" {
 		return fault.BadArg(codeNeedsWords)
@@ -516,7 +514,32 @@ func statusCmd(c *call, args []string, stdout io.Writer) error {
 		return err
 	}
 	fmt.Fprint(stdout, block)
+	if o.Goal == "" {
+		fmt.Fprint(stdout, goneWarnings(c.dir))
+	}
 	return nil
+}
+
+// goneWarnings warns of each Goal that the trace of a clone that no longer
+// exists holds and that hyp prune keeps: its clone's path and the Goal.
+func goneWarnings(dir string) string {
+	root, err := logstore.TopLevel(dir)
+	if err != nil {
+		return ""
+	}
+	base, gone, err := logstore.GoneTraces()
+	if err != nil || len(gone) == 0 {
+		return ""
+	}
+	goals, err := acts.GoneGoals(root, base, gone)
+	if err != nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, g := range goals {
+		fmt.Fprintf(&b, "warning: the clone %s no longer exists, and its trace holds %s, %s; hyp prune --remove %s removes the trace\n", g.Clone, g.Goal, g.State, g.Goal)
+	}
+	return b.String()
 }
 
 // tryCmd runs one example as place and run would, and records nothing. It
@@ -621,22 +644,30 @@ func pruneCmd(c *call, args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if len(positional) != 0 {
+	if len(positional) != 0 && !remove {
 		return fault.BadArg(codePruneArgs, len(positional))
 	}
-	if _, _, err := readStore(c.dir); err != nil {
+	_, root, err := readStore(c.dir)
+	if err != nil {
 		return err
 	}
 	base, gone, err := logstore.GoneTraces()
 	if err != nil {
 		return err
 	}
+	goals, err := acts.GoneGoals(root, base, gone)
+	if err != nil {
+		return err
+	}
 	if !remove {
-		fmt.Fprint(stdout, pruneText(base, gone, false))
+		fmt.Fprint(stdout, pruneText(base, gone, goals, false))
 		return nil
 	}
+	if err := acts.GuardKeepsWork(goals, positional); err != nil {
+		return err
+	}
 	removed, err := logstore.RemoveGone(base, gone)
-	fmt.Fprint(stdout, pruneText(base, removed, true))
+	fmt.Fprint(stdout, pruneText(base, removed, goals, true))
 	return err
 }
 
@@ -647,8 +678,7 @@ type printed struct{ err error }
 func (p *printed) Error() string { return p.err.Error() }
 func (p *printed) Unwrap() error { return p.err }
 
-// readStore reads the store under dir and calculates its tables. No store is
-// a refusal.
+// readStore reads the store under dir and calculates its tables.
 func readStore(dir string) (tables.Tables, string, error) {
 	t, _, root, err := readStoreLines(dir)
 	return t, root, err
@@ -661,9 +691,6 @@ func readStoreLines(dir string) (tables.Tables, []logstore.LineError, string, er
 	if err != nil {
 		return tables.Tables{}, nil, "", err
 	}
-	if err := logstore.Find(root); err != nil {
-		return tables.Tables{}, nil, "", err
-	}
 	t, unread, err := acts.ReadTables(root)
 	if err != nil {
 		return tables.Tables{}, nil, "", err
@@ -672,7 +699,7 @@ func readStoreLines(dir string) (tables.Tables, []logstore.LineError, string, er
 }
 
 // blockFor reads the store under dir and prints its state block. A Goal named
-// in o that the store does not know is a bad argument; no store is a refusal.
+// in o that the store does not know is a bad argument.
 func blockFor(dir string, o BlockOpts) (string, error) {
 	t, unread, root, err := readStoreLines(dir)
 	if err != nil {
@@ -747,6 +774,33 @@ func closeCmd(c *call, args []string, stdout, stderr io.Writer) error {
 		return finish(stdout, stderr, c.dir, o.Goal, "", err)
 	}
 	return finish(stdout, stderr, c.dir, rep.Goal, closeText(rep), nil)
+}
+
+// openCmd records the owner's open of a Goal again at the stop land
+// refused. The state block below it shows the Goal open on its new H0.
+func openCmd(c *call, args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("open", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var o acts.OpenOpts
+	actorFlags(fs, &o.Actor, &o.Role, &o.Why)
+	positional, err := parseInterleaved(fs, args)
+	if err != nil {
+		return flagsFailed("open", err)
+	}
+	c.declare(o.Actor, o.Role)
+	if len(positional) != 1 {
+		return fault.BadArg(codeOpenArgs, len(positional))
+	}
+	o.Goal = positional[0]
+	if err := checkWhy(o.Why); err != nil {
+		return err
+	}
+	o.Dir = c.dir
+	rep, err := acts.Open(o)
+	if err != nil {
+		return finish(stdout, stderr, c.dir, o.Goal, "", err)
+	}
+	return finish(stdout, stderr, c.dir, rep.Goal, fmt.Sprintf("opened %s again on H0 %s\n", rep.Goal, rep.Base), nil)
 }
 
 // unselectCmd records the owner's unselect. Its report names the select it

@@ -24,7 +24,7 @@ type Event struct {
 	Why     string          `json:"why"`
 }
 
-// The thirteen event types. example.place is the old form of a place, one
+// The fifteen event types. example.place is the old form of a place, one
 // example per event: hyp writes examples.place, and replays both.
 const (
 	TypeGoalAdd        = "goal.add"
@@ -40,12 +40,16 @@ const (
 	TypeFindingFold    = "finding.fold"
 	TypeFindingRefute  = "finding.refute"
 	TypeFindingDecline = "finding.decline"
+	TypeLandRefuse     = "land.refuse"
+	TypeOpen           = "open"
 )
 
-// Where an event kind is stored.
+// Where an event kind is stored. Both are in the clone's trace; a land
+// copies the events of home store of its Goal into the land record
+// goals/<G>/events/, which git holds once the owner commits it.
 const (
-	HomeGit   = "git"   // the store's .tree/events/, which git tracks and merges
-	HomeTrace = "trace" // the clone's trace folder under $HOME/.hyp/traces
+	HomeStore = "store" // one file per event in the trace, copied by the land record
+	HomeTrace = "trace" // the trace's per-actor files, which no record copies
 )
 
 // Kind is the entry of one event type: whether it changes a Goal's state,
@@ -64,29 +68,30 @@ type Kind struct {
 	Step    string // the step of the kept model whose name its step line carries, or "" for none
 }
 
-// Home is where the kind is stored: git when it changes a Goal's state, else
-// the clone's trace.
+// Home is where the kind is stored: home store when it changes a Goal's
+// state, else the trace's per-actor files.
 func (k Kind) Home() string {
 	if k.Changes {
-		return HomeGit
+		return HomeStore
 	}
 	return HomeTrace
 }
 
-// Kinds are the entries of the thirteen event types, in the order hyp spec
-// prints them. Git holds only the owner's acts. A Result changes no state
-// that replay of git gives: replay calculates the state from the adds,
-// places, selects, unselects and ends alone, so every clone replays the same
-// state. A clone whose trace holds the Results that show one candidate shows
-// the Goal selected on it, with no event. hyp reads an event of a kind that
-// changes no state replay gives only from the trace, never from git.
+// Kinds are the entries of the fifteen event types, in the order hyp spec
+// prints them. Every kind is stored in the clone's trace. A kind that
+// changes a Goal's state is one of the owner's acts, and the land copies
+// the Goal's events of such kinds into its land record, which git holds. A
+// Result changes no state that replay of those events gives: a clone whose
+// trace holds the Results that show one candidate shows the Goal selected on
+// it, with no event. hyp reads an event of a kind that changes no state
+// only from the trace, never from a record in git.
 var Kinds = []Kind{
-	{TypeGoalAdd, true, "the Goal it adds, or the written Goal it replaces; its payload names the findings the Goal is about, and may carry the Goal's examples with their H0 verdicts", true, "add goal", "AddGoal"},
+	{TypeGoalAdd, true, "the Goal it adds, or the written Goal it replaces; its payload names the findings the Goal is about, and may carry the Goal's examples with their verdicts on H0, the default tip the add read", true, "add goal", "AddGoal"},
 	{TypeExamplePlace, true, "the Goal its node names; the old form of a place, replayed and no longer written", true, "none", "Place"},
-	{TypeExamplesPlace, true, "the Goal its node names; each example names the findings its findings section names", true, "place, by the owner; a place of the grill's is the older form, replayed", "Place"},
-	{TypeResultRecord, false, "the Goal its node names; it carries what the run read of git about its commit: the commits of the Goal's rows it descends from, its spec folder and its kept model", false, "run", "Run"},
+	{TypeExamplesPlace, true, "the Goal its node names; each example names the findings its findings section names; the place that opens a written Goal names H0, the default tip it read", true, "place, by the owner; a place of the grill's is the older form, replayed", "Place"},
+	{TypeResultRecord, false, "the Goal its node names; it carries what the run read of its commit's tree: its spec folder and its kept model", false, "run", "Run"},
 	{TypeSelect, true, "the Goal its node names", true, "select, by the owner among two candidates; a select of the runner's is the older form, replayed", "Select"},
-	{TypeLand, true, "the Goal its node names; it ends the Goal, and may carry the evidence of the commit it lands, with what it read of that commit's spec folder and kept model", false, "land", "Land"},
+	{TypeLand, true, "the Goal its node names; it ends the Goal, and may carry the evidence of the commit it lands, with H0 and what it read of that commit's spec folder and kept model", false, "land", "Land"},
 	{TypeClose, true, "the Goal its node names; it ends the Goal", false, "close", "Close"},
 	{TypeUnselect, true, "the Goal its node names; it names the commit it rejects", true, "unselect", "Unselect"},
 	{TypeRead, false, "none: it is what hyp printed to an actor, and changes no Goal", false, "every command that names an actor", ""},
@@ -94,6 +99,8 @@ var Kinds = []Kind{
 	{TypeFindingFold, false, "the Goal its payload names, which the fold counts as a name of the finding by that Goal; the old form names an issue", false, "none: the old form of a name, replayed and no longer written", "FindingFold"},
 	{TypeFindingRefute, false, "the finding its node names", false, "finding refute", "FindingRefute"},
 	{TypeFindingDecline, false, "the finding its node names", false, "finding decline", "FindingDecline"},
+	{TypeLandRefuse, false, "the Goal its node names; the refused land: the default tip it read, each example's verdict there, and whether the build conflicts with that tip; it holds the stop land refused until the Goal opens again, changes its examples or loses its select", false, "land", "Land"},
+	{TypeOpen, true, "the Goal its node names; the owner opens the Goal again on the default tip a refused land read, with each example's verdict there: that tip is the Goal's H0, and the budget starts again", true, "open", "Open"},
 }
 
 // KindOf returns the entry of an event type, and false for a type outside the
@@ -170,9 +177,13 @@ type ExamplePlace struct {
 
 // ExamplesPlace is the payload of examples.place: every example of the set
 // that the place changed, each with its hash and H0's verdict. One place is one event, so a
-// crash leaves the whole set placed or none of it.
+// crash leaves the whole set placed or none of it. Base and BaseTree are
+// H0, the default tip the place read, on the place that opens a written
+// Goal; a later place, and a place of the older form, names none.
 type ExamplesPlace struct {
 	Role     string          `json:"role"`
+	Base     string          `json:"base,omitempty"`
+	BaseTree string          `json:"base_tree,omitempty"`
 	Examples []PlacedExample `json:"examples"`
 }
 
@@ -310,6 +321,37 @@ type Land struct {
 	// spec folder and kept model, so every clone prints the ended Goal from
 	// the event. A land written before land carried it holds none.
 	Read *CommitRead `json:"read,omitempty"`
+
+	// Base and BaseTree are H0, the commit the evidence is about, so a
+	// clone with no trace reads the base of the ended Goal. A land written
+	// before land carried it names none.
+	Base     string `json:"base,omitempty"`
+	BaseTree string `json:"base_tree,omitempty"`
+}
+
+// LandRefuse is the payload of land.refuse: a land the owner asked for on
+// Commit, refused on the default tip Tip it read. Examples are each placed
+// example's verdict there; Conflict says whether the build merges into Tip
+// with a conflict, and Paths names the conflicting files.
+type LandRefuse struct {
+	Role     string          `json:"role"`
+	Commit   string          `json:"commit"`
+	Tip      string          `json:"tip"`
+	TipTree  string          `json:"tip_tree"`
+	Examples []PlacedExample `json:"examples"`
+	Conflict bool            `json:"conflict"`
+	Paths    []string        `json:"paths,omitempty"`
+}
+
+// Open is the payload of open: the owner opens a Goal at the stop land
+// refused again, on the default tip the refused land read. Base and
+// BaseTree are that tip, the Goal's new H0, and Examples each placed
+// example's verdict there, as the refused land measured it.
+type Open struct {
+	Role     string          `json:"role"`
+	Base     string          `json:"base"`
+	BaseTree string          `json:"base_tree"`
+	Examples []PlacedExample `json:"examples"`
 }
 
 // LandVerdict is one example's verdict on the commit a land names: the

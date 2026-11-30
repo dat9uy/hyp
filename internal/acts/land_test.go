@@ -26,6 +26,29 @@ func (e *runEnv) lands(t *testing.T) []events.Event {
 	return out
 }
 
+// checkout makes commit the HEAD of the worktree, where a land on it
+// writes the Goal's record.
+func (e *runEnv) checkout(t *testing.T, commit string) {
+	t.Helper()
+	testutil.Git(t, e.root, "checkout", "-q", "--detach", commit)
+}
+
+// landHere lands the Goal on the commit this clone shows it selected on,
+// from a worktree whose HEAD is that commit.
+func (e *runEnv) landHere(t *testing.T) LandReport {
+	t.Helper()
+	g := e.shown(t)
+	if g.Select == nil {
+		t.Fatal("test setup: the Goal has no select")
+	}
+	e.checkout(t, g.Select.Commit)
+	rep, err := Land(e.landOpts("owner-1", "owner"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rep
+}
+
 // selected runs a met leaf with a spec, which this clone then shows
 // selected; it returns the leaf's commit and row tree.
 func (e *runEnv) selected(t *testing.T) (commit, tree string) {
@@ -44,6 +67,7 @@ func TestLandOnTheSelectedCommitCarriesItsEvidence(t *testing.T) {
 	e := newRunEnv(t)
 	commit, tree := e.selected(t)
 	shown := e.shown(t)
+	e.checkout(t, commit)
 	rep, err := Land(e.landOpts("owner-1", "owner"))
 	if err != nil {
 		t.Fatal(err)
@@ -98,6 +122,7 @@ func TestLandRunsTheExamplesThisCloneLacks(t *testing.T) {
 	}
 	good := e.child(t, e.base, map[string]string{"counter": "ok\n", "goals/" + e.goal + "/specs/spec.md": "s\n"})
 	o.Commit = good
+	e.checkout(t, good)
 	rep, err := Land(o)
 	if err != nil {
 		t.Fatal(err)
@@ -170,44 +195,18 @@ func TestStopWaitsForTheOwnerAfterSelect(t *testing.T) {
 	}
 }
 
-// A Goal added with --from a Goal in work rests on it: it is written and
-// waits for the select, and it lands only after the Goal it rests on. A
-// Goal added with --from an ended Goal does not rest.
-func TestAddGoalFromAGoalInWorkRestsOnIt(t *testing.T) {
+// --from cites only an ended Goal: a Goal in work is refused by Cites
+// ended, and the add after the land cites the landed Goal.
+func TestAddGoalFromCitesOnlyAnEndedGoal(t *testing.T) {
 	e := newRunEnv(t)
-	from := func() *tables.Goal {
-		t.Helper()
-		o := opts(e.root, "HEAD", gapLine)
-		o.From = e.goal
-		rep, err := AddGoal(o)
-		if err != nil {
-			t.Fatal(err)
-		}
-		tb, _, err := ReadTables(e.root)
-		if err != nil {
-			t.Fatal(err)
-		}
-		g, err := tb.Find(rep.Goal)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return g
-	}
-	b := from()
-	if !b.Rests || b.Rest == nil || b.Rest.State != tables.RestWaits || b.State != tables.StateWritten {
-		t.Fatalf("rest = %+v, state %s; want written, waiting for the select", b.Rest, b.State)
-	}
-	if st := tables.Stand(b); st.Waits != e.goalRow(t).ID+"'s select" {
-		t.Fatalf("waits = %q", st.Waits)
-	}
+	o := opts(e.root, "HEAD", gapLine)
+	o.From = e.goal
+	_, err := AddGoal(o)
+	refusedBy(t, err, "Cites ended")
 	e.selected(t)
-	_, err := Land(LandOpts{Dir: e.root, Actor: "owner-1", Role: "owner", Goal: b.ID})
-	refusedBy(t, err, "Landed first")
-	if _, err := Land(e.landOpts("owner-1", "owner")); err != nil {
+	e.landHere(t)
+	if _, err := AddGoal(o); err != nil {
 		t.Fatal(err)
-	}
-	if c := from(); c.Rests || c.Rest != nil {
-		t.Fatalf("a Goal added --from an ended Goal rests: %+v", c.Rest)
 	}
 	evs, _ := e.log(t)
 	var p events.GoalAdd

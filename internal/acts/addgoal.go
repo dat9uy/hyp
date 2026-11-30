@@ -42,7 +42,6 @@ type AddGoalOpts struct {
 	Goal  string
 	From  string
 	Words string
-	Base  string
 	Lines []LineInput
 
 	// Findings are the findings the Goal names, each by its id (F-1A2B3C) or
@@ -118,10 +117,6 @@ func AddGoal(o AddGoalOpts) (Report, error) {
 		return Report{}, err
 	}
 	root := w.root
-	base, baseTree, err := resolveBase(root, o.Base)
-	if err != nil {
-		return Report{}, err
-	}
 	if o.Goal != "" {
 		if err := tables.GuardReplaceExamples(o.Goal, o.Draft != ""); err != nil {
 			return Report{}, err
@@ -130,8 +125,14 @@ func AddGoal(o AddGoalOpts) (Report, error) {
 	var placed []events.PlacedExample
 	var outs [][]byte
 	var cells []logstore.Cell
-	snap := ""
+	var kept []change
+	snap, base, baseTree := "", "", ""
 	if o.Draft != "" {
+		// the add that carries examples opens the Goal: its H0 is the
+		// default tip the clone last fetched
+		if base, baseTree, err = defaultTip(root); err != nil {
+			return Report{}, err
+		}
 		// One snapshot of the draft: the bytes hashed and run on H0 are the
 		// bytes the Goal's folder gets.
 		var done func()
@@ -139,7 +140,7 @@ func AddGoal(o AddGoalOpts) (Report, error) {
 			return Report{}, err
 		}
 		defer done()
-		if placed, outs, cells, err = addedExamples(root, o, snap, base, baseTree, lines); err != nil {
+		if placed, outs, cells, kept, err = addedExamples(root, o, snap, base, baseTree, lines); err != nil {
 			return Report{}, err
 		}
 	}
@@ -155,27 +156,22 @@ func AddGoal(o AddGoalOpts) (Report, error) {
 			}
 			ev.Node, goal = g.EventID, g
 		}
-		from, rests := "", false
+		from := ""
 		if o.From != "" {
 			g, err := t.Find(o.From)
 			if err != nil {
 				return ev, err
 			}
-			// a Goal in work is the premise the new Goal rests on; an
-			// ended one is the Goal it starts from
-			from, rests = g.EventID, g.State != tables.StateEnded
+			// the Goal it starts from is ended: no rule reads a Goal in work
+			from = g.EventID
 		}
-		var self *tables.Goal
-		if o.Goal != "" {
-			self = goal
-		}
-		named, ids, err := nameFindings(t, o.Findings, self)
+		named, ids, err := nameFindings(t, o.Findings)
 		if err != nil {
 			return ev, err
 		}
 		p := events.GoalAdd{
 			Role: o.Role, Words: o.Words, Base: base, BaseTree: baseTree,
-			Budget: DefaultBudget, From: from, Rests: rests, Lines: lines, Findings: named, Examples: placed,
+			Budget: DefaultBudget, From: from, Lines: lines, Findings: named, Examples: placed,
 		}
 		payload, err := json.Marshal(p)
 		if err != nil {
@@ -195,32 +191,18 @@ func AddGoal(o AddGoalOpts) (Report, error) {
 		return ev, nil
 	}
 
-	if logstore.Find(root) != nil {
-		// A refused first act must leave no store behind: run the guards
-		// against an empty log before creating one.
-		if _, err := build(tablesOf(snapshotOf(nil), eventsView), nil); err != nil {
-			return Report{}, err
+	// The examples the add carries are kept in the clone's store, before
+	// the event, so a Goal the store records always has their bytes. hyp
+	// writes no file of the checkout and no git state.
+	ev, err := w.appendBefore(eventsView, build, func(events.Event, []byte) error {
+		for _, c := range kept {
+			if err := keepExample(root, c.hash, c.dir); err != nil {
+				return err
+			}
 		}
-		if err := logstore.Create(root); err != nil {
-			return Report{}, err
-		}
-	}
-	// The Goal's own folder gets its example set, as later places read it by
-	// default. It is written before the event, so a Goal the log records
-	// always has its folder, and a folder that cannot be written records no
-	// Goal. hyp writes no git state, so the owner commits it.
-	var folder string
-	ev, err := w.appendBefore(eventsView, build, func(ev events.Event) error {
-		if len(placed) == 0 {
-			return nil
-		}
-		folder = filepath.Join(root, "goals", tables.GoalID(ev.ID))
-		return copyExamples(snap, folder, lines)
+		return nil
 	})
 	if err != nil {
-		if folder != "" {
-			os.RemoveAll(folder)
-		}
 		return Report{}, err
 	}
 	// H0's outputs and cells of the examples it carries go to the clone's
@@ -231,15 +213,8 @@ func AddGoal(o AddGoalOpts) (Report, error) {
 	if err := putCells(root, cells...); err != nil {
 		return Report{}, err
 	}
-	if len(placed) > 0 {
-		rep.Folder = path.Join("goals", tables.GoalID(ev.ID))
-	}
 	if !rep.Replaced {
 		rep.Goal = tables.GoalID(ev.ID)
-	}
-	if o.From != "" {
-		// a Goal that rests on a selected premise opens on its commit
-		_ = measureRests(root, o.ProbeTimeout)
 	}
 	rep.State = tables.StateWritten
 	if after, _, err := load(root, calculatedView); err == nil {
@@ -256,48 +231,44 @@ func AddGoal(o AddGoalOpts) (Report, error) {
 // example on H0. It returns the examples the add carries, and H0's outputs
 // and cells for the clone's trace. A set with a cause is refused whole, and
 // no Goal is recorded.
-func addedExamples(root string, o AddGoalOpts, snap, base, baseTree string, lines []events.Line) ([]events.PlacedExample, [][]byte, []logstore.Cell, error) {
-	t := tablesOf(snapshotOf(nil), eventsView)
-	if logstore.Find(root) == nil {
-		var err error
-		if t, _, err = load(root, eventsView); err != nil {
-			return nil, nil, nil, err
-		}
-	}
-	named, _, err := nameFindings(t, o.Findings, nil)
+func addedExamples(root string, o AddGoalOpts, snap, base, baseTree string, lines []events.Line) ([]events.PlacedExample, [][]byte, []logstore.Cell, []change, error) {
+	t, _, err := load(root, eventsView)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
+	}
+	named, _, err := nameFindings(t, o.Findings)
+	if err != nil {
+		return nil, nil, nil, nil, err
 	}
 	g := &tables.Goal{ID: "the new Goal", Base: base, BaseTree: baseTree, Lines: lines, Named: named}
 	s, err := scanFolder(root, path.Join("drafts", o.Draft), snap, g, t)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	if err := s.refusal(); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	runs, err := measureOnH0(root, base, s.changes, o.ProbeTimeout)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	if causes := kindCauses(s.changes, runs); len(causes) > 0 {
-		return nil, nil, nil, setRefusal(g.ID, causes)
+		return nil, nil, nil, nil, setRefusal(g.ID, causes)
 	}
 	placed, outs, cells := placedExamples(base, baseTree, s.changes, runs)
-	return placed, outs, cells, nil
+	return placed, outs, cells, s.changes, nil
 }
 
 // nameFindings resolves each finding a Goal names in this clone's trace and
-// checks the name: Not refuted, Not declined and One in work, with g the
-// Goal that names them (nil for a new one). It returns their finding.add ids
+// checks the name: Not refuted and Not declined. It returns their finding.add ids
 // and their finding ids, each once, in the order given.
-func nameFindings(t tables.Tables, names []string, g *tables.Goal) (eventIDs, ids []string, err error) {
+func nameFindings(t tables.Tables, names []string) (eventIDs, ids []string, err error) {
 	for _, name := range names {
 		f, err := t.FindFinding(name)
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := tables.GuardNameable(f, g); err != nil {
+		if err := tables.GuardNameable(f); err != nil {
 			return nil, nil, err
 		}
 		if !slices.Contains(eventIDs, f.EventID) {
@@ -308,26 +279,13 @@ func nameFindings(t tables.Tables, names []string, g *tables.Goal) (eventIDs, id
 	return eventIDs, ids, nil
 }
 
-// resolveBase returns the full sha of the commit base names and its row tree.
-// A base that is not a commit is a bad argument.
-func resolveBase(root, base string) (commit, rowTree string, err error) {
-	if base == "" || strings.HasPrefix(base, "-") {
-		return "", "", fault.BadArg(fault.BaseNotCommit, base)
-	}
-	code, _, err := gitread.GitExit(root, "cat-file", "-e", base+"^{commit}")
-	if err != nil {
+// defaultTip is the default tip origin/HEAD of the clone at root, which an
+// open reads as H0, and its row tree.
+func defaultTip(root string) (commit, rowTree string, err error) {
+	if commit, err = gitread.DefaultTip(root); err != nil {
 		return "", "", err
 	}
-	if code != 0 {
-		return "", "", fault.BadArg(fault.BaseNotHere, base)
-	}
-	out, err := gitread.Git(root, "rev-parse", "--verify", base+"^{commit}")
-	if err != nil {
-		return "", "", err
-	}
-	commit = strings.TrimSpace(string(out))
-	rowTree, err = gitread.RowTree(root, commit)
-	if err != nil {
+	if rowTree, err = gitread.RowTree(root, commit); err != nil {
 		return "", "", err
 	}
 	return commit, rowTree, nil

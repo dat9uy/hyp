@@ -1,6 +1,7 @@
-// Package logstore owns .tree/ at the git top level: creating it, the
-// events files, the one write path, merge order and the outputs named by
-// their sha256.
+// Package logstore owns the clone's store, its trace folder: the events
+// files, the one write path, merge order and the outputs named by their
+// sha256. It also reads the events git holds: the land records under
+// goals/<G>/events/ and the older store .tree/events/.
 package logstore
 
 import (
@@ -30,13 +31,6 @@ import (
 	"github.com/dat9uy/hyp/internal/gitread"
 )
 
-// GitAttributes is the content of .tree/.gitattributes: git merges an events
-// file of the older form, events/<actor>.jsonl, of two branches by keeping
-// every line of both, and replay orders the lines by id whatever their order
-// in the file. hyp writes each new event of the store to a file of its own,
-// which two branches never both change, so a merge needs no driver for them.
-const GitAttributes = "events/*.jsonl merge=union\n"
-
 // MaxWhy is the longest why, in runes.
 const MaxWhy = 600
 
@@ -49,23 +43,45 @@ var (
 // base name, the line number (0 when the file could not be read to its end)
 // and why.
 type LineError struct {
-	File  string
-	Line  int
-	Err   error
-	Trace bool // the file is in the clone's trace, not in .tree/events
+	File   string
+	Line   int
+	Err    error
+	Trace  bool   // the file is in the clone's trace
+	Folder string // the record folder that holds the file, when it is not in the trace
 }
 
 // A folder of events is a folder that holds events/<actor>.jsonl, a file of
 // lines appended per actor, and events/<actor>/<id>.json, a file of one
-// event: the store's .tree/ in the repository, or the trace folder of a
-// clone (trace.go), which also holds outputs/<sha256>. hyp writes each event
-// of the store to a new events/<actor>/<id>.json and each event of the trace
-// to its actor's events/<actor>.jsonl; it reads both forms in both folders.
-// The functions that take a root read the store.
+// event: the clone's trace folder (trace.go), which also holds
+// outputs/<sha256>; the land record goals/<G>/ of a landed Goal, which git
+// holds; or the older store .tree/ that an earlier hyp wrote into git. hyp
+// writes each event of a kind that changes a Goal's state to a new
+// events/<actor>/<id>.json of the trace, and each other event to its actor's
+// events/<actor>.jsonl there; it reads both forms in every folder.
 func treeDir(root string) string   { return filepath.Join(root, ".tree") }
-func eventsDir(root string) string { return eventsIn(treeDir(root)) }
 func eventsIn(base string) string  { return filepath.Join(base, "events") }
 func outputsIn(base string) string { return filepath.Join(base, "outputs") }
+
+// RecordDir is the land record of Goal id at the top level root:
+// goals/<id>/, whose events/ the land writes.
+func RecordDir(root, id string) string { return filepath.Join(root, "goals", id) }
+
+// recordDirs are the folders of events git holds at root: the older store
+// .tree/, then each land record goals/<G>/ that holds an events/ folder.
+func recordDirs(root string) ([]string, error) {
+	dirs := []string{treeDir(root)}
+	paths, err := filepath.Glob(filepath.Join(root, "goals", "*", "events"))
+	if err != nil {
+		return nil, fault.EnvFault(fault.ReadEvents, err)
+	}
+	slices.Sort(paths)
+	for _, p := range paths {
+		if fi, err := os.Stat(p); err == nil && fi.IsDir() {
+			dirs = append(dirs, filepath.Dir(p))
+		}
+	}
+	return dirs, nil
+}
 
 // ValidActor reports whether actor matches ^[a-z0-9][a-z0-9-]{0,39}$.
 func ValidActor(actor string) bool { return actorRe.MatchString(actor) }
@@ -86,33 +102,6 @@ func TopLevel(start string) (string, error) {
 		return "", fault.EnvFault(fault.ObjectFormat, f)
 	}
 	return root, nil
-}
-
-// Create makes .tree/events and .tree/.gitattributes under root. It changes
-// nothing that exists. hyp writes no output under .tree/: the outputs are in
-// the clone's trace.
-func Create(root string) error {
-	for _, d := range []string{eventsDir(root)} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			return fault.EnvFault(fault.CreateStore, err)
-		}
-	}
-	attrs := filepath.Join(root, ".tree", ".gitattributes")
-	if _, err := os.Stat(attrs); err == nil {
-		return nil
-	}
-	if err := os.WriteFile(attrs, []byte(GitAttributes), 0o644); err != nil {
-		return fault.EnvFault(fault.CreateStore, err)
-	}
-	return nil
-}
-
-// Find reports whether the store exists under root.
-func Find(root string) error {
-	if fi, err := os.Stat(eventsDir(root)); err != nil || !fi.IsDir() {
-		return fault.Refuse(fault.NoGuard, fault.NoStore)
-	}
-	return nil
 }
 
 // ValidID reports whether id has the form of a ULID.
@@ -228,37 +217,35 @@ func parseFile(name string, data []byte) ([]events.Event, [][]byte, []LineError)
 	return evs, lines, errs
 }
 
-// Events returns every event of the store in merge order, and the lines that
-// could not be used. A torn last line is one of them, never an error. It
-// reads .tree/events alone, and only the events of the kinds stored in git;
-// Load adds the clone's trace.
-func Events(root string) ([]events.Event, []LineError, error) {
-	return eventsOf(treeDir(root), "")
-}
-
-// Load returns every event of the store and of the clone's trace in one merge
-// order, and the lines of either that could not be used: git holds the events
-// that change a Goal's state, the trace the Results and reads of this clone.
+// Load returns every event of the clone's trace and of the records git
+// holds at root in one merge order, and the lines of either that could not
+// be used: the trace holds the Goals in work of this clone, git the land
+// records of the Goals that landed.
 func Load(root string) ([]events.Event, []LineError, error) {
 	tr, err := TraceOf(root)
 	if err != nil {
 		return nil, nil, err
 	}
-	return eventsOf(treeDir(root), tr.Dir)
+	dirs, err := recordDirs(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	return eventsOf(dirs, tr.Dir)
 }
 
-// eventsOf returns the events of the store's folder of events and of the
-// trace's in one merge order; an empty folder name reads nothing. A folder
-// with no events folder holds no event. git holds only the events that
-// change a Goal's state: from the store it reads no event of a kind the trace
-// keeps.
-func eventsOf(store, trace string) ([]events.Event, []LineError, error) {
+// eventsOf returns the events of the record folders and of the trace's in
+// one merge order; an empty trace name reads no trace. A folder with no
+// events folder holds no event. From a record folder it reads only the
+// events of a kind that changes a Goal's state: a record holds no Result.
+func eventsOf(records []string, trace string) ([]events.Event, []LineError, error) {
 	var all []line
 	var lineErrs []LineError
-	for i, base := range []string{store, trace} {
+	bases := append(slices.Clone(records), trace)
+	for i, base := range bases {
 		if base == "" {
 			continue
 		}
+		isTrace := i == len(bases)-1
 		names, err := eventFiles(eventsIn(base))
 		if err != nil {
 			return nil, nil, fault.EnvFault(fault.ReadEvents, err)
@@ -270,11 +257,14 @@ func eventsOf(store, trace string) ([]events.Event, []LineError, error) {
 			}
 			evs, lines, errs := parseFile(name, data)
 			for j := range errs {
-				errs[j].Trace = i > 0
+				errs[j].Trace = isTrace
+				if !isTrace {
+					errs[j].Folder = base
+				}
 			}
 			lineErrs = append(lineErrs, errs...)
 			for j := range evs {
-				if k, ok := events.KindOf(evs[j].Type); i == 0 && ok && k.Home() == events.HomeTrace {
+				if k, ok := events.KindOf(evs[j].Type); !isTrace && ok && k.Home() == events.HomeTrace {
 					continue
 				}
 				all = append(all, line{evs[j], lines[j]})
@@ -315,15 +305,41 @@ func mergeLines(all []line) []events.Event {
 	return out
 }
 
-// lock takes the store's directory lock and returns the function that
-// releases it. It refuses a root with no store. The lock is on the events
-// directory, not one actor file, so that every writer checks against a log
-// that already holds all other writers' events.
-func lock(root string) (unlock func(), err error) {
-	if err := Find(root); err != nil {
-		return nil, err
+// WithLock takes the trace's lock, reads every event of the trace and of
+// the records git holds, calls f with them and releases the lock. It writes
+// nothing: an act uses it to check its guards before it runs a Probe, which
+// must not hold the lock.
+func WithLock(root string, f func([]events.Event) error) error {
+	tr, unlock, err := lockTrace(root)
+	if err != nil {
+		return err
 	}
-	return lockDir(treeDir(root))
+	defer unlock()
+	dirs, err := recordDirs(root)
+	if err != nil {
+		return err
+	}
+	evs, _, err := eventsOf(dirs, tr.Dir)
+	if err != nil {
+		return err
+	}
+	return f(evs)
+}
+
+// lockTrace takes the lock of the clone's trace, which it creates.
+func lockTrace(root string) (Trace, func(), error) {
+	tr, err := TraceOf(root)
+	if err != nil {
+		return Trace{}, nil, err
+	}
+	if err := tr.create(); err != nil {
+		return Trace{}, nil, err
+	}
+	unlock, err := lockDir(tr.Dir)
+	if err != nil {
+		return Trace{}, nil, err
+	}
+	return tr, unlock, nil
 }
 
 // lockDir takes the directory lock of the events folder of base.
@@ -342,71 +358,37 @@ func lockDir(base string) (unlock func(), err error) {
 	}, nil
 }
 
-// WithLock takes the same locks as Append, reads every event of the store
-// and of the clone's trace, calls f with them and releases the locks. It
-// writes nothing: an act uses it to check its guards before it runs a Probe,
-// which must not hold the locks.
-func WithLock(root string, f func([]events.Event) error) error {
-	tr, unlock, err := lockBoth(root)
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	evs, _, err := eventsOf(treeDir(root), tr.Dir)
-	if err != nil {
-		return err
-	}
-	return f(evs)
-}
-
-// lockBoth takes the store's lock, then the lock of the clone's trace, which
-// it creates.
-func lockBoth(root string) (Trace, func(), error) {
-	tr, err := TraceOf(root)
-	if err != nil {
-		return Trace{}, nil, err
-	}
-	unlockStore, err := lock(root)
-	if err != nil {
-		return Trace{}, nil, err
-	}
-	if err := tr.create(); err != nil {
-		unlockStore()
-		return Trace{}, nil, err
-	}
-	unlockTrace, err := lockDir(tr.Dir)
-	if err != nil {
-		unlockStore()
-		return Trace{}, nil, err
-	}
-	return tr, func() { unlockTrace(); unlockStore() }, nil
-}
-
-// Append takes the store's lock and the trace's, reads every event of both,
-// calls build with them, and writes the event build returns as one fsynced
-// line where its kind's entry says (events.Kinds): a new file
-// .tree/events/<actor>/<id>.json for a kind that changes a Goal's state, the
-// trace's events/<actor>.jsonl for every other kind. V, ID, TS and Actor are filled in here, and Node too
-// when build left it empty: a new Goal's goal.add names itself. An error from
-// build is returned unchanged and nothing is written, not even the file.
+// Append takes the trace's lock, reads every event of the trace and of the
+// records git holds, calls build with them, and writes the event build
+// returns as one fsynced line where its kind's entry says (events.Kinds): a
+// new file events/<actor>/<id>.json of the trace for a kind that changes a
+// Goal's state, the trace's events/<actor>.jsonl for every other kind. V,
+// ID, TS and Actor are filled in here, and Node too when build left it
+// empty: a new Goal's goal.add names itself. An error from build is
+// returned unchanged and nothing is written, not even the file.
 func Append(root, actor string, build func([]events.Event) (events.Event, error)) (events.Event, error) {
 	return AppendBefore(root, actor, build, nil)
 }
 
 // AppendBefore is Append with a step between the event's id and its write:
-// before gets the event with its id, and an error from it leaves the event
-// unwritten. An act whose files are named by the id writes them there, so
-// the log never records an event whose files are missing.
-func AppendBefore(root, actor string, build func([]events.Event) (events.Event, error), before func(events.Event) error) (events.Event, error) {
+// before gets the event with its id and the bytes of its line, and an error
+// from it leaves the event unwritten. An act whose files are named by the
+// id writes them there, so the log never records an event whose files are
+// missing.
+func AppendBefore(root, actor string, build func([]events.Event) (events.Event, error), before func(events.Event, []byte) error) (events.Event, error) {
 	if !ValidActor(actor) {
 		return events.Event{}, fault.BadArg(fault.BadActor, actor)
 	}
-	tr, unlock, err := lockBoth(root)
+	tr, unlock, err := lockTrace(root)
 	if err != nil {
 		return events.Event{}, err
 	}
 	defer unlock()
-	evs, _, err := eventsOf(treeDir(root), tr.Dir)
+	dirs, err := recordDirs(root)
+	if err != nil {
+		return events.Event{}, err
+	}
+	evs, _, err := eventsOf(dirs, tr.Dir)
 	if err != nil {
 		return events.Event{}, err
 	}
@@ -418,11 +400,7 @@ func AppendBefore(root, actor string, build func([]events.Event) (events.Event, 
 	if !ok {
 		return ev, fault.EnvFault(fault.EventHome, ev.Type, "")
 	}
-	base := treeDir(root)
-	if k.Home() == events.HomeTrace {
-		base = tr.Dir
-	}
-	return writeEvent(base, actor, k.Home(), evs, ev, before)
+	return writeEvent(tr.Dir, actor, k.Home(), evs, ev, before)
 }
 
 // appendLocked appends the event build returns to the folder of events
@@ -430,11 +408,7 @@ func AppendBefore(root, actor string, build func([]events.Event) (events.Event, 
 // where base is: an event whose kind's entry names another home is not
 // written (events.Kinds).
 func appendLocked(base, actor, home string, build func([]events.Event) (events.Event, error)) (events.Event, error) {
-	store, trace := base, ""
-	if home == events.HomeTrace {
-		store, trace = "", base
-	}
-	evs, _, err := eventsOf(store, trace)
+	evs, _, err := eventsOf(nil, base)
 	if err != nil {
 		return events.Event{}, err
 	}
@@ -446,12 +420,13 @@ func appendLocked(base, actor, home string, build func([]events.Event) (events.E
 }
 
 // writeEvent writes ev as one fsynced line, with an id after every id of
-// evs, to the folder of events base: in the store, home git, to a new file
-// <actor>/<id>.json that no other event shares, so that an act changes no
-// file the store already holds; in the trace to the actor's <actor>.jsonl.
+// evs, to the folder of events base: for a kind that changes a Goal's state,
+// home store, to a new file <actor>/<id>.json that no other event shares, so
+// a land record can copy it as it is; for every other kind to the actor's
+// <actor>.jsonl.
 // Then, when $HYP_STEP_LOG names a file, it appends the event's step line
 // there (StepLine).
-func writeEvent(base, actor, home string, evs []events.Event, ev events.Event, before func(events.Event) error) (events.Event, error) {
+func writeEvent(base, actor, home string, evs []events.Event, ev events.Event, before func(events.Event, []byte) error) (events.Event, error) {
 	if k, ok := events.KindOf(ev.Type); !ok || k.Home() != home {
 		return ev, fault.EnvFault(fault.EventHome, ev.Type, home)
 	}
@@ -460,7 +435,7 @@ func writeEvent(base, actor, home string, evs []events.Event, ev events.Event, b
 	}
 
 	now := time.Now().UTC()
-	// The newest id the store holds is the greatest id of the id form.
+	// The newest id read is the greatest id of the id form.
 	last := ""
 	if len(evs) > 0 {
 		last = evs[len(evs)-1].ID
@@ -479,12 +454,12 @@ func writeEvent(base, actor, home string, evs []events.Event, ev events.Event, b
 		return ev, fault.EnvFault(fault.EncodeEvent, ev.Type, err)
 	}
 	if before != nil {
-		if err := before(ev); err != nil {
+		if err := before(ev, line); err != nil {
 			return ev, err
 		}
 	}
 	// Open only after build returned, so a refused act leaves no file behind.
-	if home == events.HomeGit {
+	if home == events.HomeStore {
 		if err := writeNew(filepath.Join(eventsIn(base), actor), ev.ID+".json", line); err != nil {
 			return ev, err
 		}
@@ -538,6 +513,34 @@ func writeNew(dir, name string, line []byte) error {
 		return fault.EnvFault(fault.FileSync, path, err)
 	}
 	return nil
+}
+
+// PutRecord writes the line of ev, as the trace holds it, to the land
+// record dir: events/<actor>/<id>.json, the form the trace writes. A file
+// that holds those bytes already is left as it is.
+func PutRecord(dir string, ev events.Event, line []byte) error {
+	sub := filepath.Join(eventsIn(dir), ev.Actor)
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		return fault.EnvFault(fault.CreateStore, err)
+	}
+	path := filepath.Join(sub, ev.ID+".json")
+	body := append(bytes.Clone(line), '\n')
+	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, body) {
+		return nil
+	}
+	if err := os.WriteFile(path, body, 0o644); err != nil {
+		return fault.EnvFault(fault.FileWrite, path, err)
+	}
+	return nil
+}
+
+// LineOf is the line hyp writes for ev: its JSON encoding.
+func LineOf(ev events.Event) ([]byte, error) {
+	line, err := json.Marshal(ev)
+	if err != nil {
+		return nil, fault.EnvFault(fault.EncodeEvent, ev.Type, err)
+	}
+	return line, nil
 }
 
 // OutputPath is where PutOutput stores the output named hex: the clone's

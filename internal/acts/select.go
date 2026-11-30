@@ -82,7 +82,7 @@ func Select(o SelectOpts) (SelectReport, error) {
 		if err != nil {
 			return ev, err
 		}
-		if err := tables.GuardOwnPath(g, t, &gitread.CommitTree{Dir: root, Commit: commit, H0: g.Base}, changes); err != nil {
+		if err := tables.GuardOwnPath(g, changes); err != nil {
 			return ev, err
 		}
 		p := events.Select{Role: o.Role, Commit: commit, RowTree: row.RowTree}
@@ -123,17 +123,9 @@ func guardSpec(root string, g *tables.Goal, commit string) error {
 }
 
 // ReadCommit is what a run reads of git about commit, which its Result
-// carries: the commits of g's rows it descends from, its spec folder and
-// its kept model.
+// carries: its spec folder and its kept model. It reads no history.
 func ReadCommit(root string, g *tables.Goal, commit string) (events.CommitRead, error) {
-	read, err := readSpec(root, g, commit)
-	if err != nil {
-		return read, err
-	}
-	if read.Above, err = g.Above(gitread.Ancestry{Dir: root}, commit); err != nil {
-		return read, err
-	}
-	return read, nil
+	return readSpec(root, g, commit)
 }
 
 // readSpec reads the spec folder of g and the kept model at commit.
@@ -194,12 +186,7 @@ func SelectedRead(root string, g *tables.Goal) (*events.CommitRead, error) {
 
 // ExampleFile is the example.txtar of the example folder with tree hash
 // hash, byte for byte.
-func ExampleFile(root, hash string) ([]byte, error) {
-	if _, _, err := readExample(root, hash); err != nil {
-		return nil, err
-	}
-	return gitread.Git(root, "cat-file", "blob", hash+":example.txtar")
-}
+func ExampleFile(root, hash string) ([]byte, error) { return exampleBytes(root, hash) }
 
 // ExampleWords is the words section of the example folder with tree hash
 // hash, as the example holds it.

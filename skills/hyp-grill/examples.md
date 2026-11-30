@@ -82,12 +82,12 @@ full: the owner may read only the last message, not the status before it.
    three commits"), the generic Probe cannot run it. Follow
    [probe-writers.md](probe-writers.md): write no Probe code yourself, start a
    Probe writer from the block `hyp status G --role probe-writer` prints, and
-   bring its commit onto the record branch.
+   let it write its example's `probe/` folder in the draft.
 7. **Run `hyp try` before the owner adds the Goal.** Do these in order:
    - **Try each example on H0.** A gap example must fail on H0 and a guard
      example must be met on H0. Run
-     `hyp try --draft NAME --base COMMIT LINE/EXAMPLE`, with
-     COMMIT the H0 the add will name, or `hyp try G LINE/EXAMPLE` for a new
+     `hyp try --draft NAME LINE/EXAMPLE`, which runs on the default tip
+     `origin/HEAD`, the H0 the add will read, or `hyp try G LINE/EXAMPLE` for a new
      example of an added Goal, and read its verdict, exit code, output and
      stderr. It records nothing and uses no
      run. When the verdict is not the one the line needs, fix the example and

@@ -23,6 +23,7 @@ const (
 	StopSelected      = "selected"
 	StopTwoCandidates = "two candidates"
 	StopBudgetUsed    = "budget used"
+	StopLandRefused   = "land refused"
 )
 
 // NotRun is the verdict a row shows for a cell that is not live.
@@ -83,15 +84,59 @@ type Goal struct {
 	// again. Tables.UseCells sets them.
 	cells map[string]logstore.Cell
 
-	// Rests marks a Goal added with --from a Goal in work: it rests on that
-	// Goal's select (Rest). Its goal.add marks it so.
-	Rests bool
-	// Rest is what a resting Goal in work reads of its premise; Calculate
-	// sets it.
-	Rest *Rest
-	// premise are the cells, by example key, of a Goal that stands on its
-	// premise's commit: its H0 cells there.
-	premise map[string]LiveCell
+	// Refusal is the latest refused land, which holds the stop land
+	// refused until the Goal opens again, changes its examples or loses its
+	// select; nil when none holds.
+	Refusal *LandRefusal
+	// Opens are the owner's opens of the Goal again, in merge order.
+	Opens []Open
+}
+
+// LandRefusal is a row of the land refusals: a land the owner asked for on
+// Commit, refused on the default tip Tip. Examples are each placed
+// example's verdict on Tip, and Conflict whether the build merges into Tip
+// with a conflict, on Paths.
+type LandRefusal struct {
+	ID       string
+	Time     string
+	Actor    string
+	Commit   string
+	Tip      string
+	TipTree  string
+	Examples []events.PlacedExample
+	Conflict bool
+	Paths    []string
+}
+
+// Wrong are the keys of the examples of the refusal that do not give, on
+// its tip, the verdict their line needs, each with its verdict there.
+func (r *LandRefusal) Wrong(g *Goal) []RestVerdict {
+	var out []RestVerdict
+	for _, x := range r.Examples {
+		l, ok := g.line(x.Line)
+		if !ok {
+			continue
+		}
+		if x.H0.Verdict != Needs(l.Kind) {
+			out = append(out, RestVerdict{Key: x.Line + "/" + x.Example, Verdict: x.H0.Verdict, Needs: Needs(l.Kind)})
+		}
+	}
+	return out
+}
+
+// RestVerdict is one example's verdict on a commit, and the verdict its line
+// needs.
+type RestVerdict struct {
+	Key, Verdict, Needs string
+}
+
+// Open is a row of the opens: the owner's open of a Goal again on the tip a
+// refused land read, which is its H0 from then on.
+type Open struct {
+	ID    string
+	Time  string
+	Actor string
+	Base  string
 }
 
 // Select is a row of the Selects table.
@@ -192,13 +237,11 @@ type Result struct {
 	Actor     string
 	Role      string
 	Time      string
-	Refused   string // empty, "Stable" or "Same base"
+	Refused   string // empty, "Stable", or a mark that it counts for nothing
 	Differing []string
 	Cells     []events.ExampleCell
 	Unstable  []UnstableCell     // set only on a Result refused by Stable
 	Read      *events.CommitRead // what its run read of git; nil on a Result recorded before runs carried it
-	Base      *events.BaseRead   // the base newer than H0 its run measured; nil when it stood on H0
-	Move      string             // the selected commit its run, on a merge of it, moved from
 	epoch     int                // the Goal's epoch when it was recorded
 	wasH0     bool               // its row tree was H0's when it was recorded
 }
@@ -353,10 +396,30 @@ func GuardGoalAdd(t Tables, ev events.Event, p *events.GoalAdd) error {
 	if err := guardAddedExamples(*p); err != nil {
 		return err
 	}
+	if err := GuardCitesEnded(t, p.From); err != nil {
+		return err
+	}
 	if node == "" {
 		return nil
 	}
 	return GuardReplaceExamples(GoalID(node), len(p.Examples) > 0)
+}
+
+// GuardCitesEnded is the Cites ended guard: add goal --from cites a Goal
+// that is ended, landed or closed, by its goal.add id; empty cites none. It
+// is the one rule of a Goal that reads another Goal.
+func GuardCitesEnded(t Tables, from string) error {
+	if from == "" {
+		return nil
+	}
+	g, ok := t.Goals[from]
+	if !ok {
+		return nil // a Goal this clone does not hold is the act's refusal
+	}
+	if g.State != StateEnded {
+		return fault.Refuse(fault.GuardCitesEnded, fault.FromNotEnded, g.ID, g.State)
+	}
+	return nil
 }
 
 // GuardReplaceExamples is the half of Draft that a replace carries no
@@ -454,13 +517,7 @@ type LiveCell struct {
 // placement's, or whose key's line the Goal no longer lists, is history.
 func (g *Goal) LiveCells(rowTree string) []LiveCell {
 	var out []LiveCell
-	if rowTree == g.BaseTree && g.premise != nil {
-		for _, p := range g.Placed() {
-			if c, ok := g.premise[p.Key]; ok && c.Hash == p.Hash {
-				out = append(out, c)
-			}
-		}
-	} else if rowTree == g.BaseTree {
+	if rowTree == g.BaseTree {
 		for _, p := range g.Placed() {
 			if p.H0.RowTree == g.BaseTree {
 				// the outputs are the trace's alone, whatever the place names
@@ -576,13 +633,6 @@ func GuardNotSelected(g *Goal) error {
 	return nil
 }
 
-// IsMove reports whether a run that names move, the selected commit its
-// commit merges, moves g from its select: g shows selected on move by this
-// clone's Results, with no select event.
-func IsMove(g *Goal, move string) bool {
-	return move != "" && g.State == StateSelected && g.Select != nil && g.Select.Calculated && g.Select.Commit == move
-}
-
 // GuardOwnerPlaces refuses a place by any role but the owner: a place is
 // an owner act, and git holds only the owner's acts.
 func GuardOwnerPlaces(role string) error {
@@ -672,6 +722,10 @@ func GuardPlaceSet(t Tables, ev events.Event, p *events.ExamplesPlace) error {
 	if len(p.Examples) == 0 {
 		return fault.Refuse(fault.GuardAddsOnly, fault.SetUnchanged, g.ID)
 	}
+	if p.Base != "" && g.State != StateWritten {
+		// only the place that opens a written Goal reads the default tip
+		return fault.Refuse(fault.GuardKind, fault.H0MovedWhilePlacing, g.ID, g.Base, p.Base)
+	}
 	seen := map[string]bool{}
 	for _, x := range p.Examples {
 		key := x.Line + "/" + x.Example
@@ -716,8 +770,13 @@ func (g *Goal) place(ev events.Event, p events.ExamplePlace) {
 }
 
 // placeSet applies a place of a set: every example it names, and one new
-// budget for the whole set.
+// budget for the whole set. The place that opens a written Goal names its
+// H0, the default tip it read. A changed example ends a refused land's stop.
 func (g *Goal) placeSet(ev events.Event, p events.ExamplesPlace) {
+	if p.Base != "" {
+		g.Base, g.BaseTree = p.Base, p.BaseTree
+	}
+	g.Refusal = nil
 	for _, x := range p.Examples {
 		g.addPlacement(ev, x.Line, x.Example, x.Hash, x.H0, x.Findings)
 	}
@@ -896,20 +955,13 @@ func replayResult(t *Tables, ev events.Event, payload any, refuse func(events.Ev
 	r := &Result{
 		ID: ev.ID, Line: p.Line, Commit: p.Commit, RowTree: p.RowTree, Actor: ev.Actor, Role: p.Role,
 		Time: ev.TS, Refused: p.Refused, Differing: p.Differing, Cells: p.Cells, Read: p.Read, epoch: g.epoch,
-		wasH0: p.RowTree == g.BaseTree, Base: p.Base, Move: p.Move,
+		wasH0: p.RowTree == g.BaseTree,
 	}
 	if p.Refused == RefusedStable {
 		r.Unstable = g.unstableAt(*p)
 	}
 	g.Results = append(g.Results, r)
 	t.results[ev.ID] = r
-}
-
-// restsOn reports whether the Goal the add p records rests on the Goal its
-// From cites: the add marks it so, and the cited Goal is one of the store.
-func (t *Tables) restsOn(p *events.GoalAdd) bool {
-	_, ok := t.Goals[p.From]
-	return p.Rests && p.From != "" && ok
 }
 
 func replayGoalAdd(t *Tables, ev events.Event, payload any, refuse func(events.Event, error)) {
@@ -921,7 +973,6 @@ func replayGoalAdd(t *Tables, ev events.Event, payload any, refuse func(events.E
 	if g, ok := t.Goals[ev.Node]; ok && ev.Node != ev.ID {
 		// a replace carries no example: GuardGoalAdd refused one that does
 		g.Words, g.Base, g.BaseTree, g.From, g.Lines, g.Why, g.Named = p.Words, p.Base, p.BaseTree, p.From, p.Lines, ev.Why, p.Findings
-		g.Rests = t.restsOn(p)
 		g.seen = append(g.seen, ev.ID)
 		g.refresh()
 		return
@@ -929,7 +980,7 @@ func replayGoalAdd(t *Tables, ev events.Event, payload any, refuse func(events.E
 	g := &Goal{
 		ID: GoalID(ev.ID), EventID: ev.ID, Words: p.Words, Base: p.Base, BaseTree: p.BaseTree,
 		Budget: p.Budget, Actor: ev.Actor, From: p.From, State: StateWritten, Lines: p.Lines,
-		Why: ev.Why, Named: p.Findings, seen: []string{ev.ID}, Rests: t.restsOn(p),
+		Why: ev.Why, Named: p.Findings, seen: []string{ev.ID},
 	}
 	t.Goals[ev.ID] = g
 	if len(p.Examples) > 0 {
@@ -967,7 +1018,7 @@ func GuardOwnerLands(role string) error {
 }
 
 // GuardLand is the git-free check of a land event, called by Replay at the
-// event's place in the merge order: Not landed, Owner lands, Goal's actor, and
+// event's place in the merge order: Not ended, Owner lands, Goal's actor, and
 // the table half of Stop: the stop it names is one of the three, a select
 // for Selected and none for the other two. That two candidates or the budget
 // held when the act ran reads git, and is trusted as written, as the leaf mark
@@ -985,9 +1036,6 @@ func GuardLand(t Tables, ev events.Event, p *events.Land) error {
 		return err
 	}
 	if err := GuardGoalActor(g, ev.Actor, p.Role); err != nil {
-		return err
-	}
-	if err := GuardLandedFirst(t, g, p.Commit, nil); err != nil {
 		return err
 	}
 	if p.Commit != "" {
@@ -1035,7 +1083,7 @@ func GuardEvidence(g *Goal, p events.Land) error {
 // not written, and the row of commit, rowTree, is not one an unselect
 // rejected. The land act checks it before it runs a Probe.
 func GuardEvidenceRow(g *Goal, commit, rowTree string) error {
-	if g.State == StateWritten && !g.openAtReplay() {
+	if g.State == StateWritten {
 		return fault.Refuse(fault.GuardEvidence, fault.LandNotOpen, g.ID, g.State)
 	}
 	if g.Rejected[rowTree] {
@@ -1192,6 +1240,7 @@ func replayUnselect(t *Tables, ev events.Event, payload any, refuse func(events.
 		ID: ev.ID, Select: undone, Time: ev.TS, Actor: ev.Actor, Results: len(g.Results), Versions: versions,
 	})
 	g.Select = nil
+	g.Refusal = nil
 	g.State = StateOpen
 	g.seen = append(g.seen, ev.ID)
 	g.epoch++ // the unselect starts a new budget
@@ -1238,4 +1287,113 @@ func GuardNewCell(g *Goal, role string) error {
 	}
 	u := g.Unselects[len(g.Unselects)-1]
 	return fault.Refuse(fault.GuardNewCell, fault.NoNewCell, g.ID, u.ID)
+}
+
+// GuardLandRefuse is the check of a land.refuse event: the Goal is one of
+// the tables, it is not ended, and the refusal is the owner's, by the
+// Goal's actor.
+func GuardLandRefuse(t Tables, ev events.Event, p *events.LandRefuse) error {
+	g, ok := t.Goals[ev.Node]
+	if !ok {
+		return fault.Refuse(fault.NoGuard, fault.NoGoalToLand, GoalID(ev.Node))
+	}
+	if err := GuardNotEnded(g); err != nil {
+		return err
+	}
+	if err := GuardOwnerLands(p.Role); err != nil {
+		return err
+	}
+	return GuardGoalActor(g, ev.Actor, p.Role)
+}
+
+// replayLandRefuse keeps the refused land: the Goal stops at land refused
+// while it stays selected.
+func replayLandRefuse(t *Tables, ev events.Event, payload any, refuse func(events.Event, error)) {
+	p := payload.(*events.LandRefuse)
+	if err := GuardLandRefuse(*t, ev, p); err != nil {
+		refuse(ev, err)
+		return
+	}
+	g := t.Goals[ev.Node]
+	g.Refusal = &LandRefusal{ID: ev.ID, Time: ev.TS, Actor: ev.Actor, Commit: p.Commit, Tip: p.Tip, TipTree: p.TipTree,
+		Examples: p.Examples, Conflict: p.Conflict, Paths: p.Paths}
+}
+
+// GuardOwnerOpens refuses an open by any role but the owner.
+func GuardOwnerOpens(role string) error {
+	if role != "owner" {
+		return fault.Refuse(fault.GuardOwnerOpens, fault.NotOwnerOpen, role)
+	}
+	return nil
+}
+
+// GuardOpenAgain is the check of an open event that reads only the events:
+// Not ended, Owner opens, Goal's actor, and Kind: every placed example has
+// a verdict on the new H0 that its line needs. The act also checks that the
+// Goal stops at land refused, on the tip the open names.
+func GuardOpenAgain(t Tables, ev events.Event, p *events.Open) error {
+	g, ok := t.Goals[ev.Node]
+	if !ok {
+		return fault.Refuse(fault.NoGuard, fault.NoGoalToOpen, GoalID(ev.Node))
+	}
+	if err := GuardNotEnded(g); err != nil {
+		return err
+	}
+	if err := GuardOwnerOpens(p.Role); err != nil {
+		return err
+	}
+	if err := GuardGoalActor(g, ev.Actor, p.Role); err != nil {
+		return err
+	}
+	verdicts := map[string]events.PlacedExample{}
+	for _, x := range p.Examples {
+		verdicts[x.Line+"/"+x.Example] = x
+	}
+	for _, x := range g.Placed() {
+		l, _ := g.line(x.Line)
+		v, ok := verdicts[x.Key]
+		verdict := NotRun
+		if ok && v.Hash == x.Hash {
+			verdict = v.H0.Verdict
+		}
+		if verdict != Needs(l.Kind) {
+			return fault.Refuse(fault.GuardKind, fault.ReopenWrongVerdict, g.ID, x.Key, verdict, Needs(l.Kind), p.Base)
+		}
+	}
+	return nil
+}
+
+// RefusedOldH0 marks a Result recorded before the owner opened its Goal
+// again on a new H0: it counts for nothing.
+const RefusedOldH0 = "old H0"
+
+// replayOpen applies an open the guards allow: the tip is the Goal's H0,
+// each example's verdict there is its H0 cell, every Result before counts
+// for nothing, the select and the refused land are gone, and the budget
+// starts again.
+func replayOpen(t *Tables, ev events.Event, payload any, refuse func(events.Event, error)) {
+	p := payload.(*events.Open)
+	if err := GuardOpenAgain(*t, ev, p); err != nil {
+		refuse(ev, err)
+		return
+	}
+	g := t.Goals[ev.Node]
+	g.Base, g.BaseTree = p.Base, p.BaseTree
+	for _, x := range p.Examples {
+		hist := g.Placements[x.Line+"/"+x.Example]
+		if n := len(hist); n > 0 && hist[n-1].Hash == x.Hash {
+			hist[n-1].H0 = x.H0
+		}
+	}
+	for _, r := range g.Results {
+		if r.Refused == "" {
+			r.Refused = RefusedOldH0
+		}
+	}
+	g.Opens = append(g.Opens, Open{ID: ev.ID, Time: ev.TS, Actor: ev.Actor, Base: p.Base})
+	g.Select, g.Refusal = nil, nil
+	g.State = StateWritten
+	g.seen = append(g.seen, ev.ID)
+	g.epoch++
+	g.refresh()
 }

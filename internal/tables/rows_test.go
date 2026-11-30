@@ -105,70 +105,6 @@ func fork(t *testing.T) (r *testutil.Repo, a, b, c string) {
 	return r, a, b, c
 }
 
-// aboveOf is what a run on commit reads of the rows of goal in tb.
-func aboveOf(t *testing.T, r *testutil.Repo, tb Tables, goal, commit string) []string {
-	t.Helper()
-	above, err := tb.Goals[goal].Above(gitread.Ancestry{Dir: r.Dir}, commit)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return above
-}
-
-func TestRowsLeavesFromAncestry(t *testing.T) {
-	r, a, b, c := fork(t)
-	g := realGoal(t, r, a, gap)
-	evs := []events.Event{g, placeReal(t, idP1, hashA, "failed", g)}
-	for _, x := range []struct{ commit, verdict string }{{a, "failed"}, {b, "met"}, {c, "failed"}} {
-		above := aboveOf(t, r, Replay(evs), id1, x.commit)
-		evs = append(evs, resultAbove(t, id1, "line-1", x.commit, treeOf(t, r, x.commit), above, cell(hashA, x.verdict)))
-	}
-	tb := Replay(evs)
-	if len(tb.RefusedAtReplay) != 0 {
-		t.Fatalf("refused at replay: %+v", tb.RefusedAtReplay)
-	}
-	rows := Rows(tb)
-	if len(rows) != 3 {
-		t.Fatalf("rows = %+v, want 3", rows)
-	}
-	if row := rowOf(t, rows, treeOf(t, r, b)); !row.Leaf || row.Verdicts["line-1/a"] != "met" {
-		t.Fatalf("row B = %+v, want a leaf that is met", row)
-	}
-	if row := rowOf(t, rows, treeOf(t, r, c)); !row.Leaf || row.Verdicts["line-1/a"] != "failed" {
-		t.Fatalf("row C = %+v, want a leaf that failed", row)
-	}
-	if row := rowOf(t, rows, treeOf(t, r, a)); row.Leaf {
-		t.Fatalf("row A (H0) = %+v, want it not a leaf", row)
-	}
-}
-
-func TestRowNotLeafWhenOneCommitHasDescendant(t *testing.T) {
-	r := testutil.NewRepo(t)
-	a := r.Commit(t, map[string]string{"main.go": "1"})
-	x := r.Commit(t, map[string]string{"x.go": "x"})
-	y := r.Commit(t, map[string]string{"goals/G-NXHHVA/note": "n"}) // same row tree as x
-	testutil.Git(t, r.Dir, "checkout", "-q", "-b", "z", x)
-	z := r.Commit(t, map[string]string{"z.go": "z"})
-	g := realGoal(t, r, a, gap)
-	evs := []events.Event{g, placeReal(t, idP1, hashA, "failed", g)}
-	for _, c := range []string{x, y, z} {
-		above := aboveOf(t, r, Replay(evs), id1, c)
-		evs = append(evs, resultAbove(t, id1, "line-1", c, treeOf(t, r, c), above, cell(hashA, "failed")))
-	}
-	tb := Replay(evs)
-	rows := Rows(tb)
-	if row := rowOf(t, rows, treeOf(t, r, z)); !row.Leaf {
-		t.Fatalf("row Z = %+v, want a leaf", row)
-	}
-	row := rowOf(t, rows, treeOf(t, r, x))
-	if !slices.Equal(row.Commits, []string{x, y}) {
-		t.Fatalf("row X commits = %v, want X and Y", row.Commits)
-	}
-	if row.Leaf {
-		t.Fatalf("row X = %+v: commit X has a descendant Z in another row, so it is not a leaf", row)
-	}
-}
-
 func TestCellUnderOldPlacementIsHistory(t *testing.T) {
 	r, a, b, _ := fork(t)
 	g := realGoal(t, r, a, gap)
@@ -255,8 +191,8 @@ func TestRunOnH0DoesNotOpenAGoal(t *testing.T) {
 }
 
 func TestRowsReadNoGit(t *testing.T) {
-	// The commits are in no clone: a row's leaf mark is what the Results
-	// carry, so removing history changes no row.
+	// The commits are in no clone, and no rule reads how commits stand:
+	// every row is a leaf, whatever an old Result says its run read.
 	g := goalAdd(t, id1, "", "w", gap)
 	tb := Replay([]events.Event{
 		g, placeEv(t, idP1, "line-1", "a", hashA, "failed"),
@@ -265,10 +201,7 @@ func TestRowsReadNoGit(t *testing.T) {
 		resultAbove(t, id1, "line-1", "c3", "t3", []string{"c"}, cell(hashA, "met")),
 	})
 	rows := Rows(tb)
-	if row := rowOf(t, rows, "t1"); row.Leaf {
-		t.Fatalf("row t1 = %+v, want not a leaf: c2's run read that it descends from c1", row)
-	}
-	for _, tree := range []string{"t2", "t3"} {
+	for _, tree := range []string{"t1", "t2", "t3"} {
 		if row := rowOf(t, rows, tree); !row.Leaf {
 			t.Fatalf("row %s = %+v, want a leaf", tree, row)
 		}

@@ -226,24 +226,11 @@ One build the runner offers against a Goal's examples: the subject of a commit. 
 _Avoid_: tree, first tree (say H1, or the 1st Hypothesis); attempt; candidate (a candidate is a Hypothesis met on every line)
 
 **H0**:
-The Hypothesis of the Goal's base: the commit `--base` names, and its subject hash. For a Goal that rests on a premise, it is the commit the premise is selected or landed on (`hyp spec`, rules of two Goals). A gap example fails on H0 and a guard example is met on H0. The budget never counts H0.
+The Hypothesis of the Goal's base: the default tip `origin/HEAD` that the open read, the add with `--draft` or the place that opens a written Goal, and its subject hash. An open again after a refused land moves H0 to the tip that land read. A gap example fails on H0 and a guard example is met on H0. The budget never counts H0.
 _Avoid_: baseline, main
 
-**Base** (of a run):
-The newest commit newer than H0 that a run's commit stands on, found by the walk down its own change. A commit that changes no code, such as an owner's add goal, is never a base. A commit with no such base stands on H0. hyp measures the placed examples on the base, and the Result names it (`hyp spec`, the subject).
-_Avoid_: base for the Goal's `--base` (say H0)
-
-**Move** (onto newer code):
-A run on a commit whose base is newer than H0. hyp records it only when every placed example gives on the base what it gives on H0. Otherwise the Goal stays on its old base, and `hyp status G` lists a refused move for the owner (`hyp spec`, Same base). A run on a merge of the selected commit is a move above the select (`hyp spec`, Selected).
-_Avoid_: rebase, rerun
-
-**Premise**:
-The Goal in work that a Goal added with `--from` rests on. The resting Goal's H0 is the commit its premise is selected or landed on. It lands only after its premise landed on a commit, and on a commit that holds that commit (`hyp spec`, open; `hyp spec`, Landed first). A Goal added with `--from` an ended Goal has no premise.
-_Avoid_: parent, dependency
-
-**Cut** (of a premise):
-The owner's unselect or close of a premise. A Goal that rests on it no longer stands on the cut select: its H0 is the commit its premise is next selected or landed on (`hyp spec`, rules of two Goals).
-_Avoid_: cut for a byte block's label (that cut shortens printed bytes)
+**Land refused**:
+The stop of a selected Goal whose land the default tip refused: an example does not give its line's verdict on the tip, or the build conflicts with it. The owner opens the Goal again on that tip with `hyp open G`, unselects it or closes it (`hyp spec`, Default tip).
 
 **Rival**:
 A Hypothesis the runner builds beside another, from the same parent in the Hypothesis tree, to test a different design. It costs the budget like any Hypothesis.
@@ -333,11 +320,11 @@ A `.cfg` file under `specs/variants/`. It names exactly the rules that one varia
 **Chart**:
 A `.mmd` file of a spec folder outside its variant config folders. A model with no chart is refused at select, and the PR body prints each chart in a `mermaid` block (`hyp spec`, Spec).
 
-**Record branch**:
-The branch that holds a Goal's examples and their place events. It merges before the runner's run, so the examples reach the runner's commits.
+**Land PR**:
+The one PR that lands a Goal: the selected build and the Goal's record, `goals/<G>/`, which the owner's land writes into the worktree of the landed commit, uncommitted. A Goal in work lives in the clone's store, so no PR carries it before the land.
 
 **Own change**:
-What the runner wrote in a commit, not what it took in from main: the commit and each commit newer than H0 below it that writes the Goal's folder and nothing under `.tree/`. It may write under its own Goal's folder and under `goals/model/`, the kept model. Own path does not read it from the commits: it checks each other Goal's folder in the commit against the store, so the owner's acts on other Goals that a branch took in from main are never the runner's (`hyp spec`, guard Own path).
+What the runner wrote in a commit: files under its own Goal's folder and under `goals/model/`, the kept model, and code. Own path compares the commit's `goals/` tree with H0's and reads no history: a file of another Goal that H0 holds is never the runner's to change, and a folder that H0 lacks, such as another Goal's record that newer default code brings, is no change of H0's (`hyp spec`, guard Own path).
 
 ## Budget and stops
 
@@ -436,21 +423,21 @@ _Avoid_: check, validation, rule (alone)
 | Whole set | for a place: every line holds an example folder, every example placed before still has its folder, and every folder name is an example name |
 | Committed | each example folder on disk equals its committed bytes |
 | Adds only | a new version only adds floors or ceilings, its hash is new on its key, and a place changes at least one example |
-| Leaf only | the commit is H0, or no row of the Goal descends from it |
 | Bytes | the commit exists |
-| Same base | a run on a commit whose base is newer than H0 is recorded only when every placed example gives on that base what it gives on H0 |
 | Stable | a repeat on the same bytes gives the same verdict |
 | Budget | the run adds no fourth counted Hypothesis since the boundary |
 | Candidate | the Hypothesis is a candidate; with two or more, the role is owner |
 | New cell | after an unselect, a runner's select follows a run that recorded a new cell; the owner's select does not need one |
 | Spec | the selected commit holds a file under `goals/<G>/specs/`; a model also names every check-config rule in a variant config, and holds a chart |
-| Own path | every other Goal's folder in the commit holds only what that Goal's owner acts recorded |
-| Selected | the Goal has no select, for `run` and `select`, and no select event holds it, for `place`; a run on a merge of the selected commit, with no select event, moves the Goal from its select and passes; it has one, for `unselect` |
+| Own path | the commit changes no file under `goals/` that H0 holds, outside its own Goal's folder and `goals/model/` |
+| Selected | the Goal has no select, for `run` and `select`, and no select event holds it, for `place`; it has one, for `unselect` |
 | Owner lands | the act's role is owner, for a land |
 | Owner closes | the act's role is owner, for a close |
 | Owner unselects | the act's role is owner, for an unselect |
 | Stop | the Goal is at a stop, for a land |
-| Landed first | a Goal that rests on a Goal in work lands after that Goal landed, on a commit that holds the commit it landed on |
+| Default tip | a land is on a commit that holds H0 and no newer default-branch commit, and the build gives every example its line's verdict on the default tip and merges into it with no conflict |
+| Head | the worktree of a land has the landed commit as HEAD |
+| Cites ended | `--from` cites an ended Goal |
 
 The guard **Nothing new** is removed: Stable judges every repeat.
 
@@ -495,7 +482,7 @@ The part of the grill's hand-off that lists each decision no example checks, wit
 A file, output or command where a line's words can be true or false. The grill lists every surface of a line before it writes examples.
 
 **Hand-off**:
-What the grill leaves for the owner: the record branch, the Goal's lines, the owner's decisions with their words, and "Not covered". A runner works from the Goal and the run rules; if it reads the hand-off, it is background, and no "Not covered" item is a task.
+What the grill leaves for the owner: the owner's add in the clone's store, the Goal's lines, the owner's decisions with their words, and "Not covered". A runner works from the Goal and the run rules; if it reads the hand-off, it is background, and no "Not covered" item is a task.
 
 **Run rules**:
 The rules a runner follows that hyp cannot check, in `skills/hyp-grill/run-rules.md`.

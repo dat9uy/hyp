@@ -265,6 +265,7 @@ func (a Ancestry) HasCommit(commit string) (bool, error) { return HasCommit(a.Di
 type OwnPath struct {
 	Path    string
 	Deleted bool // the commit holds no file at the path that H0 holds
+	Added   bool // H0 holds no file at the path
 }
 
 // GoalChange returns each file under goals/ whose entry in commit differs
@@ -282,18 +283,16 @@ func GoalChange(dir, commit, h0 string) ([]OwnPath, error) {
 	var out []OwnPath
 	for _, p := range diffPaths(raw, "") {
 		if strings.HasPrefix(p.path, "goals/") {
-			out = append(out, OwnPath{Path: p.path, Deleted: p.deleted})
+			out = append(out, OwnPath{Path: p.path, Deleted: p.deleted, Added: p.added})
 		}
 	}
 	return out, nil
 }
 
-// CommitTree reads a run's commit for Goal paths: its trees, and the
-// commits newer than H0 below it.
+// CommitTree reads a run's commit for Goal paths: its trees. It reads no
+// history.
 type CommitTree struct {
-	Dir, Commit, H0 string
-
-	newer map[string][]string // the commits newer than H0 below Commit, with their parents
+	Dir, Commit string
 }
 
 // TreeHash is the hash of the tree at path in the commit, or "" when the
@@ -322,81 +321,12 @@ func (c *CommitTree) object(commit, path, kind string) (string, error) {
 	return "", nil
 }
 
-// Writer is who wrote the bytes a path holds in a run's commit.
-type Writer struct {
-	Commit string   // the commit that wrote them
-	Old    bool     // a commit H0's history holds, which no run of the Goal wrote
-	Events []string // the ids of the events whose files Commit adds under .tree/events/
-}
-
-// Writer finds the commit that wrote the bytes path holds in the commit:
-// the walk from the commit goes to a parent that holds the same bytes there
-// while one does, and the writer is the commit no parent of which does, or
-// the first commit H0's history holds.
-func (c *CommitTree) Writer(path string) (Writer, error) {
-	if c.newer == nil {
-		var err error
-		if c.newer, err = revList(c.Dir, c.Commit, "^"+c.H0); err != nil {
-			return Writer{}, err
-		}
-	}
-	blob, err := c.object(c.Commit, path, "blob")
-	if err != nil {
-		return Writer{}, err
-	}
-	cur := c.Commit
-	for {
-		ps, newer := c.newer[cur]
-		if !newer {
-			return Writer{Commit: cur, Old: true}, nil
-		}
-		next := ""
-		for _, p := range ps {
-			b, err := c.object(p, path, "blob")
-			if err != nil {
-				return Writer{}, err
-			}
-			if b == blob {
-				next = p
-				break
-			}
-		}
-		if next == "" {
-			evs, err := c.addedEvents(cur, ps)
-			return Writer{Commit: cur, Events: evs}, err
-		}
-		cur = next
-	}
-}
-
-// addedEvents is the ids of the event files that commit, against its first
-// parent, adds under .tree/events/: each file is named by its event's id.
-func (c *CommitTree) addedEvents(commit string, parents []string) ([]string, error) {
-	if len(parents) == 0 {
-		return nil, nil
-	}
-	raw, err := Git(c.Dir, "diff-tree", "-r", "--name-status", "-z", parents[0], commit)
-	if err != nil {
-		return nil, err
-	}
-	fields := bytes.Split(raw, []byte{0})
-	var ids []string
-	for i := 0; i+1 < len(fields); i += 2 {
-		st, p := string(fields[i]), string(fields[i+1])
-		if st != "A" || !strings.HasPrefix(p, ".tree/events/") || !strings.HasSuffix(p, ".json") {
-			continue
-		}
-		name := p[strings.LastIndex(p, "/")+1:]
-		ids = append(ids, strings.TrimSuffix(name, ".json"))
-	}
-	return ids, nil
-}
-
 // changedPath is a path of a diff-tree --name-status output and whether the
 // diff deletes it; for a merge it is deleted when every parent's diff deletes it.
 type changedPath struct {
 	path    string
 	deleted bool
+	added   bool
 }
 
 // diffPaths splits the NUL-separated output of diff-tree --name-status -z; a
@@ -412,7 +342,7 @@ func diffPaths(raw []byte, commit string) []changedPath {
 	}
 	var paths []changedPath
 	for i := 0; i+1 < len(fields); i += 2 {
-		paths = append(paths, changedPath{path: fields[i+1], deleted: strings.Trim(fields[i], "D") == ""})
+		paths = append(paths, changedPath{path: fields[i+1], deleted: strings.Trim(fields[i], "D") == "", added: strings.Trim(fields[i], "A") == ""})
 	}
 	return paths
 }

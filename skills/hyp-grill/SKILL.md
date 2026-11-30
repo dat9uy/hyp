@@ -69,7 +69,8 @@ A quote of the owner keeps the owner's words.
 
 A chat, a local page and a memory note are read by no one else, so what the
 grill learns goes to the issue you grill, in the same session, with
-`gh issue comment`. When the Goal has no issue, the record PR's body holds it.
+`gh issue comment`. When the Goal has no issue, the hand-off holds it, and the
+land PR's body carries it.
 The issue is the owner's record, not a rule for the runner:
 
 - **Each decision of the owner goes to the issue you grill**, with the owner's
@@ -170,18 +171,18 @@ then go on with step 10 and the examples.
    concrete case of each reading and let the owner choose. Place an example for
    the chosen reading. The command you draft carries the words and lines
    exactly as you showed them to the owner.
-9. **Make a record branch in a worktree of its own.** The Goal's events and
-   examples reach the default branch only through a record PR. Another session
-   may work in the main checkout, so never switch its branch or commit there.
-   Before you show the owner the act that adds the Goal, run `git fetch origin`
-   and `git worktree add -b record/<issue> <path> origin/main` (or the default
-   branch), with `<issue>` the issue you grill, or a short name of the want when
-   it has no issue, and `<path>` a folder beside the repository. The owner runs
-   the act in that path, and every commit of the grill and pick of a Probe
-   writer's commit happens there. hyp gives the Goal its id only when it is
-   added: rename the branch `record/<G>` then.
+9. **Keep the Goal off git.** A Goal in work lives in the clone's store:
+   the owner's add reads the draft from the clone's trace, records the Goal
+   there and writes no file of the checkout, so the grill makes no branch and
+   no commit. Another session may work in the main checkout, so never switch
+   its branch or commit there. Before you show the owner the act that adds
+   the Goal, run `git fetch origin`: the add reads the default tip,
+   `origin/HEAD`, as the Goal's H0. The Goal reaches the default branch only
+   in its land PR: the owner's land writes the Goal's record, `goals/<G>/`,
+   into the worktree of the landed commit, and one PR holds the build and
+   the record.
 10. **Draft the model with `/hyp-statechart`.** When the change moves through
-    states, write the Goal's model on the record branch with the
+    states, write the Goal's model in the draft's `specs/` folder with the
     hyp-statechart skill, which ships with hyp, after the owner consents to
     the words and lines and before the examples are final. When the
     repository keeps a model in `goals/model/`, the Goal's model is a change
@@ -209,9 +210,9 @@ owner's land reaches the default branch and the issue.
 
 ## Hand-off
 
-The grill ends with a record branch that holds the Goal's
-folder with the examples the owner's add copied there from the draft, and the owner's add,
-and a hand-off for the owner: the Goal's lines, the owner's decisions
+The grill ends with the owner's add, which keeps the Goal and its examples
+in the clone's store, the Goal's model in the draft's `specs/` folder, and a
+hand-off for the owner: the Goal's lines, the owner's decisions
 numbered with their words, and "Not covered" with each decision no example
 checks.
 
@@ -234,7 +235,7 @@ the runner looks for no rivals until the owner unselects.
   either output is fine and it is listed under "Not covered".
 - Each decision of the owner is the words, a line or an example, or is listed
   under "Not covered".
-- The issue you grill, or the record PR's body when there is no issue, holds
+- The issue you grill, or the hand-off when there is no issue, holds
   each decision of the owner in the owner's words, and each "Not covered" item another open issue owns is on that issue.
 - The hand-off ends with the sentence that `hyp status G` prints the
   runner's Start prompt.

@@ -5,8 +5,8 @@ description: "Write the model of a hyp Goal: a TLA+ spec of the states the chang
 
 # hyp statechart
 
-The grill uses this skill to write a Goal's model. When the record branch
-holds no spec and the runner writes the model, the runner uses this skill the
+The grill uses this skill to write a Goal's model. When the grill left no
+spec and the runner writes the model, the runner uses this skill the
 same way, variant tries included. The model is a tool that finds potential
 Hypotheses: each variant in it is a different build a runner could make in a
 few lines. The statechart tool, not the writer of the model, says which rules
@@ -23,7 +23,7 @@ A model result never counts at select: only the examples on the commit count.
 
 ## When to use
 
-- The grill drafts the model of a Goal on its record branch, after the owner
+- The grill drafts the model of a Goal in its draft, off git, after the owner
   consented to the Goal's words and lines and before the examples are final.
 - A Goal needs its potential Hypotheses found before a runner builds it.
 - Not for: a Goal whose change moves through no states worth a chart. Its spec
@@ -31,8 +31,10 @@ A model result never counts at select: only the examples on the commit count.
 
 ## Where the files go
 
-The model lives in the Goal's spec folder, `goals/<G>/specs/`, committed on the
-record branch so that every runner commit holds it:
+The model lives in the Goal's spec folder. The grill drafts it in the
+draft's `specs/` folder, which `hyp draft path NAME` prints, off git; the
+runner copies it into `goals/<G>/specs/`, so that every commit it runs holds
+it:
 
 - `<name>.tla`: the TLA+ module. A `.tla` file is what makes the folder a model.
 - `<name>.cfg`: the check config, with every variant FALSE and every rule
@@ -207,8 +209,8 @@ is not running a rival: a rival is a second commit run with `hyp run`, which
 uses runs of the budget and can stop the Goal at `Two candidates`.
 
 1. Write the variant's build as a patch on the code, in a scratch worktree of
-   the record branch. The patch is a potential Hypothesis: hyp has no record
-   of it.
+   H0 with the model in `goals/<G>/specs/`. The patch is a potential
+   Hypothesis: hyp keeps no event of it.
 2. Try the placed examples on the variant's patch, one at a time, with
    `hyp try G LINE/EXAMPLE --worktree`. It records nothing and uses no run.
    Try first the example the tool predicts the variant to fail. With no
@@ -238,8 +240,8 @@ chooses the wanted output. It is never a verdict: the example written from
 that choice is tried on H0 with `hyp try` before it is placed and must agree
 with its line, and a model result never counts at select.
 
-Remove each patch when you are done; the record branch holds the model, its
-configs, the tried verdicts and the examples.
+Remove each patch when you are done; the draft holds the model, its configs
+and the tried verdicts, and the clone's store holds the examples.
 
 ## Hand-off
 
