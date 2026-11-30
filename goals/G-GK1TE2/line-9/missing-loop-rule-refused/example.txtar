@@ -1,0 +1,8 @@
+-- words --
+The repository keeps the loop rules LoopRule and BudgetThree. The draft's model checks LoopRule and not BudgetThree. The add refuses the draft and names BudgetThree.
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp add goal --words 'Count.' --line 'gap:the counter says ok.' --draft d 2>&1; echo "add exit $?"
+-- floor: contains --
+BudgetThree
+-- floor: contains --
+add exit 1

@@ -1,0 +1,8 @@
+-- words --
+The repository keeps the loop rules LoopRule and BudgetThree. The draft holds examples and no specs/ folder. The add refuses it and names the loop rules.
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp add goal --words 'Count.' --line 'gap:the counter says ok.' --draft d 2>&1; echo "add exit $?"
+-- floor: contains --
+LoopRule
+-- floor: contains --
+add exit 1

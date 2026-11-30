@@ -1,0 +1,12 @@
+-- words --
+After the add, the owner places the whole set and a new example b that fails on H0. The place records b with its hash and its verdict on H0, and keeps a.
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp place GOAL --draft d2 2>&1; echo "place exit $?"
+-- floor: contains --
+line-1/b @1
+-- floor: contains --
+H0: failed (exit 0)
+-- floor: contains --
+line-1/a
+-- floor: contains --
+place exit 0

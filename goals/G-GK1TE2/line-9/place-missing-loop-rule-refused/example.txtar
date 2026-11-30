@@ -1,0 +1,8 @@
+-- words --
+The repository keeps the loop rules LoopRule and BudgetThree. After the add with the full loop copy, the owner places the whole set and a new example from a draft whose model checks LoopRule and not BudgetThree. The place refuses the draft and names BudgetThree.
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp place GOAL --draft d2 2>&1; echo "place exit $?"
+-- floor: contains --
+BudgetThree
+-- floor: contains --
+place exit 1

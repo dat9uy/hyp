@@ -1,0 +1,8 @@
+-- words --
+The repository keeps no goals/model/. The draft holds no specs/ folder, and the runner's commit C1 fixes the counter and holds no goals/G/specs/. After the run of C1, hyp status G shows the Goal selected and says it has no model.
+-- run --
+HYP_ACTOR=runner-1 HYP_ROLE=runner hyp run C1 GOAL/line-1 2>&1; echo "run exit $?"; HYP_ACTOR=owner hyp status GOAL 2>&1
+-- floor: contains --
+selected
+-- floor: contains --
+no model

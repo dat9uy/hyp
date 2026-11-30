@@ -1,0 +1,8 @@
+-- words --
+The Goal with the rule OwnRule is selected on C1, and C1 also commits goals/G/specs/ with a module that defines StaleRule. The owner lands it in a worktree of C1, and the record goals/G/specs/ holds the model from the store: OwnRule, and no StaleRule.
+-- run --
+cat goals/GOAL/specs/*.tla 2>&1
+-- floor: contains --
+OwnRule
+-- ceiling --
+StaleRule

@@ -1,0 +1,10 @@
+-- words --
+The draft's rule OwnRule has the source tag G-XXXXXX:line-1. After the add, hyp status G prints OwnRule with the words of line-1, "the counter says ok.", and no G-XXXXXX.
+-- run --
+HYP_ACTOR=owner hyp status GOAL 2>&1 | grep OwnRule
+-- floor: contains --
+the counter says ok.
+-- ceiling --
+G-XXXXXX
+-- findings --
+F-N7J92M
