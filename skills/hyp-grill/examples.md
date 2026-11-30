@@ -86,8 +86,8 @@ owner decides.
    draft path NAME` prints the folder of draft NAME in this clone's trace; put
    each example at `<that folder>/<line>/<example>/`, with `<line>` the key the
    line will get (`line-1` for the first), and with an `example.txtar` and a
-   `probe/` folder. The owner's add reads the draft once and copies the set it
-   read to `goals/<G>/`. A new reading is a new example key,
+   `probe/` folder. The owner's add reads the draft once and keeps the bytes
+   it read in the clone's store. A new reading is a new example key,
    never a new version of an existing one. The `example.txtar` sections are
    `words` (the reading the owner chose), `run` (the command run on the subject),
    `input/<path>` files, and at least one `floor: contains` or `floor: equals`,
