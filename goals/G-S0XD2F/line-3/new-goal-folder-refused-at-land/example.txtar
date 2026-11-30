@@ -1,0 +1,12 @@
+-- words --
+The runner's commit C1, on H0, fixes the counter and adds goals/G-OTHER1/x.txt, a folder of no Goal. The run of C1 is recorded, and the owner's land of C1 is refused because it names that folder.
+-- run --
+HYP_ACTOR=runner-1 HYP_ROLE=runner hyp run C1 GOAL/line-1 2>&1; echo "run exit $?"; git checkout -q C1 && HYP_ACTOR=owner HYP_ROLE=owner hyp land GOAL C1 2>&1; echo "land exit $?"
+-- floor: contains --
+run exit 0
+-- floor: contains --
+land exit 1
+-- floor: contains --
+goals/G-OTHER1
+-- ceiling --
+land exit 0
