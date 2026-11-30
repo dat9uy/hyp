@@ -359,8 +359,8 @@ func checkTip(root string, lp landPlan, timeout time.Duration) (tipCheck, error)
 }
 
 // writeRecord writes the record of the landed Goal g into the worktree at
-// root, uncommitted: goals/G/ with each current example folder, from the
-// clone's store, and events/<actor>/<id>.json for each event of the Goal
+// root, uncommitted: goals/G/ with each current example folder and the
+// Goal's model as specs/, from the clone's store, and events/<actor>/<id>.json for each event of the Goal
 // that changes its state, the land included, each the line the trace holds.
 func writeRecord(root string, g *tables.Goal, land events.Event) error {
 	dir := logstore.RecordDir(root, g.ID)
@@ -379,6 +379,9 @@ func writeRecord(root string, g *tables.Goal, land events.Event) error {
 		if err := copyFolder(src, to); err != nil {
 			return fault.EnvFault(fault.CopyExamples, src, to, err)
 		}
+	}
+	if err := writeModel(root, g, dir); err != nil {
+		return err
 	}
 	tr, err := logstore.TraceOf(root)
 	if err != nil {

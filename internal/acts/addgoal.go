@@ -126,6 +126,7 @@ func AddGoal(o AddGoalOpts) (Report, error) {
 	var outs [][]byte
 	var cells []logstore.Cell
 	var kept []change
+	var model *events.GoalModel
 	snap, base, baseTree := "", "", ""
 	if o.Draft != "" {
 		// the add that carries examples opens the Goal: its H0 is the
@@ -140,7 +141,7 @@ func AddGoal(o AddGoalOpts) (Report, error) {
 			return Report{}, err
 		}
 		defer done()
-		if placed, outs, cells, kept, err = addedExamples(root, o, snap, base, baseTree, lines); err != nil {
+		if placed, outs, cells, kept, model, err = addedExamples(root, o, snap, base, baseTree, lines); err != nil {
 			return Report{}, err
 		}
 	}
@@ -171,7 +172,7 @@ func AddGoal(o AddGoalOpts) (Report, error) {
 		}
 		p := events.GoalAdd{
 			Role: o.Role, Words: o.Words, Base: base, BaseTree: baseTree,
-			Budget: DefaultBudget, From: from, Lines: lines, Findings: named, Examples: placed,
+			Budget: DefaultBudget, From: from, Lines: lines, Findings: named, Examples: placed, Model: model,
 		}
 		payload, err := json.Marshal(p)
 		if err != nil {
@@ -194,9 +195,16 @@ func AddGoal(o AddGoalOpts) (Report, error) {
 	// The examples the add carries are kept in the clone's store, before
 	// the event, so a Goal the store records always has their bytes. hyp
 	// writes no file of the checkout and no git state.
-	ev, err := w.appendBefore(eventsView, build, func(events.Event, []byte) error {
+	ev, err := w.appendBefore(eventsView, build, func(ev events.Event, _ []byte) error {
 		for _, c := range kept {
 			if err := keepExample(root, c.hash, c.dir); err != nil {
+				return err
+			}
+		}
+		// the Goal's model is kept beside its examples, with the Goal's
+		// id, which the event's id gives, in each source tag
+		if model != nil {
+			if err := keepModel(root, ev.ID, tables.GoalID(ev.ID), draftSpecs(snap)); err != nil {
 				return err
 			}
 		}
@@ -227,36 +235,44 @@ func AddGoal(o AddGoalOpts) (Report, error) {
 
 // addedExamples reads the example set of the snapshot snap of draft o.Draft for a new Goal with
 // lines, as a place reads a Goal's set: Whole set, Committed, Meetable, the
-// names of each findings section and Covered, then Kind, which runs each
-// example on H0. It returns the examples the add carries, and H0's outputs
-// and cells for the clone's trace. A set with a cause is refused whole, and
-// no Goal is recorded.
-func addedExamples(root string, o AddGoalOpts, snap, base, baseTree string, lines []events.Line) ([]events.PlacedExample, [][]byte, []logstore.Cell, []change, error) {
+// names of each findings section and Covered, then Loop part, which reads
+// the draft's model in specs/, then Kind, which runs each example on H0. It
+// returns the examples the add carries, H0's outputs and cells for the
+// clone's trace, and the draft's model, nil when the draft holds none. A
+// set with a cause is refused whole, and no Goal is recorded.
+func addedExamples(root string, o AddGoalOpts, snap, base, baseTree string, lines []events.Line) ([]events.PlacedExample, [][]byte, []logstore.Cell, []change, *events.GoalModel, error) {
 	t, _, err := load(root, eventsView)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, nil, nil, nil, err
 	}
 	named, _, err := nameFindings(t, o.Findings)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, nil, nil, nil, err
 	}
 	g := &tables.Goal{ID: "the new Goal", Base: base, BaseTree: baseTree, Lines: lines, Named: named}
 	s, err := scanFolder(root, path.Join("drafts", o.Draft), snap, g, t)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, nil, nil, nil, err
 	}
-	if err := s.refusal(); err != nil {
-		return nil, nil, nil, nil, err
+	if err := s.refusal(false); err != nil {
+		return nil, nil, nil, nil, nil, err
+	}
+	model, err := draftModel(snap)
+	if err != nil {
+		return nil, nil, nil, nil, nil, err
+	}
+	if err := guardLoopPart(root, base, model); err != nil {
+		return nil, nil, nil, nil, nil, err
 	}
 	runs, err := measureOnH0(root, base, s.changes, o.ProbeTimeout)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, nil, nil, nil, err
 	}
 	if causes := kindCauses(s.changes, runs); len(causes) > 0 {
-		return nil, nil, nil, nil, setRefusal(g.ID, causes)
+		return nil, nil, nil, nil, nil, setRefusal(g.ID, causes)
 	}
 	placed, outs, cells := placedExamples(base, baseTree, s.changes, runs)
-	return placed, outs, cells, s.changes, nil
+	return placed, outs, cells, s.changes, model, nil
 }
 
 // nameFindings resolves each finding a Goal names in this clone's trace and

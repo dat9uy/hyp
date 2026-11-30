@@ -51,7 +51,7 @@ A real event, such as a refusal or a run you flag, starts the work. A fact an ag
 `hyp status G` prints the runner's Start prompt of an open Goal, ready to copy. Start a runner session and give it that prompt, and nothing else. The prompt names no issue: the issue of the Goal closed when you added the Goal. The runner follows the run rules of the hyp-grill skill.
 
 - Each build that the runner offers is a Hypothesis. The budget is three Hypotheses after H0.
-- The runner's runs stay in its clone's trace: the runner commits no event. With one candidate, a build that meets every line and holds a spec, `hyp status G` shows the Goal selected on it and prints the PR body: the Goal's words, each line, each example's words, each chart of the model, and the selected commit and row. It holds no result of an example: every example is met on that commit.
+- The runner's runs stay in its clone's trace: the runner commits no event. With one candidate, a build that meets every line and passes the guard Spec on the Goal's model, `hyp status G` shows the Goal selected on it and prints the PR body: the Goal's words, each line, each example's words, each chart of the model, and the selected commit and row. It holds no result of an example: every example is met on that commit.
 - With two candidates, only you select.
 
 hyp stops the run and waits for you at a stop:

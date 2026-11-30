@@ -1,0 +1,6 @@
+-- words --
+The runner's commit C1 fixes the counter and adds the rule KeptNew to goals/model/, and the Goal is selected on C1. hyp status G lists KeptNew as a rule of the kept model that C1 adds.
+-- run --
+HYP_ACTOR=owner hyp status GOAL 2>&1
+-- floor: contains --
+KeptNew

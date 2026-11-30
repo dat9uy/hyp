@@ -187,7 +187,8 @@ then go on with step 10 and the examples.
     hyp-statechart skill, which ships with hyp, after the owner consents to
     the words and lines and before the examples are final. When the
     repository keeps a model in `goals/model/`, the Goal's model is a change
-    to it, drafted in the Goal's folder. Follow [model.md](model.md) for
+    to it, drafted in the draft's `specs/` folder; the add carries it into
+    the clone's store. Follow [model.md](model.md) for
     where the draft stays and what to ask the owner about each variant the
     statechart tool reports.
 
@@ -221,9 +222,9 @@ owner's land reaches the default branch and the issue.
 
 ## Hand-off
 
-The grill ends with the owner's add, which keeps the Goal and its examples
-in the clone's store, and the Goal's model in the draft's `specs/` folder.
-A re-grill that drafts an adjust ends with the owner's place. Each ends with
+The grill ends with the owner's add, which keeps the Goal, its examples
+and its model, from the draft's `specs/` folder, in the clone's store. A
+re-grill that drafts an adjust ends with the owner's place. Each ends with
 a hand-off for the owner, and "Done when" holds for both:
 
 - the Goal's lines;
@@ -232,8 +233,8 @@ a hand-off for the owner, and "Done when" holds for both:
 - "Not covered", with each decision and each surface no example checks.
 
 A runner works from the Goal: what `hyp status G --role runner` prints, which
-holds the Goal's words, lines and placed examples, and the model in the spec
-folder, with the run rules. If a runner reads the hand-off, it is
+holds the Goal's words, lines, placed examples and the rules of its model,
+with the run rules. If a runner reads the hand-off, it is
 background, and no "Not covered" item is a task.
 
 The hand-off ends with where the runner's prompt is: `hyp status G` prints

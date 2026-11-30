@@ -51,20 +51,26 @@ const (
 	FloorHoldsCeiling    Code = "floor-holds-ceiling"     // op, floor, ceiling
 
 	// run
-	NoCommit         Code = "no-commit"          // no values
-	BadGoalLine      Code = "bad-goal-line"      // the LINE argument
-	GoalVanished     Code = "goal-vanished"      // Goal
-	NotACommit       Code = "not-a-commit"       // commit
-	H0MovedWhileRun  Code = "h0-moved-while-run" // Goal, from commit, to commit
-	ExamplesChanged  Code = "examples-changed"   // no values
-	ExampleChanged   Code = "example-changed"    // key, from hash, to hash
-	VerdictsDiffered Code = "verdicts-differed"  // acts.StableFacts
-	SelectNotInLog   Code = "select-not-in-log"  // Goal
-	NoResultOnRow    Code = "no-result-on-row"   // row tree
-	NoSpec           Code = "no-spec"            // commit, folder
-	NoRead           Code = "no-read"            // commit, Goal
-	RuleNoVariant    Code = "rule-no-variant"    // commit, rules, variants folder
-	NoChart          Code = "no-chart"           // commit, folder
+	NoCommit         Code = "no-commit"             // no values
+	BadGoalLine      Code = "bad-goal-line"         // the LINE argument
+	GoalVanished     Code = "goal-vanished"         // Goal
+	NotACommit       Code = "not-a-commit"          // commit
+	H0MovedWhileRun  Code = "h0-moved-while-run"    // Goal, from commit, to commit
+	ExamplesChanged  Code = "examples-changed"      // no values
+	ExampleChanged   Code = "example-changed"       // key, from hash, to hash
+	VerdictsDiffered Code = "verdicts-differed"     // acts.StableFacts
+	SelectNotInLog   Code = "select-not-in-log"     // Goal
+	NoResultOnRow    Code = "no-result-on-row"      // row tree
+	NoRead           Code = "no-read"               // commit, Goal
+	RuleNoVariant    Code = "rule-no-variant"       // commit, rules, variants folder
+	NoChart          Code = "no-chart"              // commit, folder
+	ModelNoVariant   Code = "model-rule-no-variant" // commit, rules
+	ModelNoChart     Code = "model-no-chart"        // commit
+
+	// the Goal's model
+	LoopRuleMissing Code = "loop-rule-missing" // rules, the loop part's check config
+	NoModel         Code = "no-model"          // Goal
+	ModelNotStored  Code = "model-not-stored"  // Goal
 
 	// events and their payloads
 	EventVersion  Code = "event-version"  // version, wanted version

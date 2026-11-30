@@ -1,0 +1,10 @@
+-- words --
+The Goal with the rule OwnRule is selected on C1, a commit that holds no goals/G/specs/. The PR body that hyp status G prints keeps the chart of the Goal's model: "The PR body keeps the charts".
+-- run --
+HYP_ACTOR=owner hyp status GOAL 2>&1 | grep -E '^GOAL|^## Chart:|^stateDiagram'
+-- floor: contains --
+selected
+-- floor: contains --
+## Chart:
+-- floor: contains --
+stateDiagram-v2

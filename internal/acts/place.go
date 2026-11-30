@@ -99,8 +99,10 @@ type scan struct {
 // and names every cause. The guards its entry in hyp spec names, in
 // order: Not landed, not Selected and Grill places for the Goal; then, for
 // the set, Whole set, Committed, Adds only and Meetable, which need no
-// Probe; then Kind, which runs each changed example on H0. A set that changes no example is
-// refused by Adds only. The Probes run with the lock released, and every guard
+// Probe; then Loop part, on the model in the draft's specs/; then Kind,
+// which runs each changed example on H0. A set that changes no example, from
+// a draft whose model the Goal keeps already or that holds none, is refused
+// by Adds only. The Probes run with the lock released, and every guard
 // is checked again under the lock before the event is appended.
 func Place(o PlaceOpts) (PlaceReport, error) {
 	w, err := begin(o.Dir, o.Actor, o.Role, o.Why)
@@ -119,14 +121,28 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 		o.snap = snap
 	}
 
+	// the model the draft carries, in its specs/; nil when it holds none
+	var model *events.GoalModel
+	if o.snap != "" {
+		if model, err = draftModel(o.snap); err != nil {
+			return PlaceReport{}, err
+		}
+	}
+
 	var first scan
+	var newModel bool
 	err = w.check(eventsView, func(t tables.Tables) error {
 		var err error
 		first, err = scanSet(root, o, t)
 		if err != nil {
 			return err
 		}
-		return first.refusal()
+		if model != nil && first.goal != nil {
+			if newModel, err = modelDiffers(root, first.goal, draftSpecs(o.snap)); err != nil {
+				return err
+			}
+		}
+		return first.refusal(newModel)
 	})
 	if err != nil {
 		return PlaceReport{}, err
@@ -140,6 +156,21 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 		}
 	}
 
+	// Loop part: the model a draft carries checks each rule of H0's loop
+	// part; a draft with no specs/ keeps the Goal's model, and a Goal with
+	// none needs one
+	if !newModel {
+		// a model the Goal keeps already is no change
+		model = nil
+	}
+	if o.snap != "" {
+		if model != nil || first.goal.Model == nil {
+			if err := guardLoopPart(root, base, model); err != nil {
+				return PlaceReport{}, err
+			}
+		}
+	}
+
 	runs, err := measureOnH0(root, base, first.changes, o.ProbeTimeout)
 	if err != nil {
 		return PlaceReport{}, err
@@ -149,13 +180,13 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 	}
 
 	var rep PlaceReport
-	ev, err := w.append(eventsView, func(t tables.Tables, _ []events.Event) (events.Event, error) {
+	ev, err := w.appendBefore(eventsView, func(t tables.Tables, _ []events.Event) (events.Event, error) {
 		ev := events.Event{Type: events.TypeExamplesPlace, Why: o.Why, Actor: o.Actor}
 		again, err := scanSet(root, o, t)
 		if err != nil {
 			return ev, err
 		}
-		if err := again.refusal(); err != nil {
+		if err := again.refusal(newModel); err != nil {
 			return ev, err
 		}
 		if again.goal.Base != first.goal.Base || (again.goal.State == tables.StateWritten) != opens {
@@ -168,7 +199,7 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 			return ev, setRefusal(again.goal.ID, causes)
 		}
 		placed, outs, cells := placedExamples(base, baseTree, again.changes, runs)
-		p := events.ExamplesPlace{Role: o.Role, Examples: placed}
+		p := events.ExamplesPlace{Role: o.Role, Examples: placed, Model: model}
 		if opens {
 			p.Base, p.BaseTree = base, baseTree
 		}
@@ -204,6 +235,12 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 			rep.Placed = append(rep.Placed, PlacedRow{Key: c.key, Hash: c.hash, Verdict: string(runs[i].verdict), Exit: runs[i].out.Exit})
 		}
 		return ev, nil
+	}, func(ev events.Event, _ []byte) error {
+		// the model the place carries replaces the one the store keeps
+		if model == nil {
+			return nil
+		}
+		return keepModel(root, ev.ID, first.goal.ID, draftSpecs(o.snap))
 	})
 	if err != nil {
 		return PlaceReport{}, err
@@ -282,12 +319,13 @@ func placedExamples(base, baseTree string, changes []change, runs []measured) ([
 }
 
 // refusal is the refusal of a scan that found a cause, or that changes no
-// example; nil when the set may go on to its Probes.
-func (s scan) refusal() error {
+// example while the draft brings no new model; nil when the set may go on
+// to its Probes.
+func (s scan) refusal(newModel bool) error {
 	if len(s.causes) > 0 {
 		return setRefusal(s.goal.ID, s.causes)
 	}
-	if len(s.changes) == 0 {
+	if len(s.changes) == 0 && !newModel {
 		return fault.Refuse(fault.GuardAddsOnly, fault.SetUnchanged, s.goal.ID)
 	}
 	return nil

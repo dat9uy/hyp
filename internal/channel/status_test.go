@@ -269,7 +269,10 @@ func TestStatusListsUnstable(t *testing.T) {
 	}
 	t.Setenv("COUNTER_FILE", counter)
 	f := newFx(t, map[string]string{"line-1/a": flakyEx})
-	c := f.leaf(t, map[string]string{"x": "1"})
+	// the leaf adds a kept rule the Goal names in no variant config, so its
+	// met first run is held back by Spec and the second run is not refused
+	// by Selected
+	c := f.leaf(t, map[string]string{"x": "1", "goals/model/held.cfg": "INVARIANTS\n    HeldRule\n"})
 	if code, out, errs := run(t, "run", c, f.goal+"/line-1"); code != 0 {
 		t.Fatalf("first run: code %d, stdout %q, stderr %q", code, out, errs)
 	}

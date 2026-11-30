@@ -1,0 +1,6 @@
+-- words --
+The owner adds a Goal with --draft, and the draft's specs/ folder holds the loop copy and the Goal's own rule OwnRule. hyp status G lists OwnRule.
+-- run --
+HYP_ACTOR=owner hyp status GOAL 2>&1
+-- floor: contains --
+OwnRule

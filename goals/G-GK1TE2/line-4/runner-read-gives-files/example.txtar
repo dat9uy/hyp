@@ -1,0 +1,6 @@
+-- words --
+hyp status G --role runner prints a ready line of a read that gives the files of the Goal's model. The runner runs that line and gets rules.tla, with the definition of OwnRule.
+-- run --
+line=$(HYP_ACTOR=runner-1 hyp status GOAL --role runner 2>&1 | grep '^ *hyp .*model' | head -1); echo "line: $line"; mkdir -p rd && cd rd && eval "HYP_ACTOR=runner-1 HYP_ROLE=runner $line" 2>&1; cat $(find . -name '*.tla') 2>/dev/null
+-- floor: contains --
+OwnRule ==

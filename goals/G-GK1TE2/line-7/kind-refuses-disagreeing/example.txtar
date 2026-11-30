@@ -1,0 +1,8 @@
+-- words --
+The owner adds a Goal with --draft, whose example is met on H0 on a gap line. The guard Kind refuses the add.
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp add goal --words 'Count.' --line 'gap:the counter says ok.' --draft d 2>&1; echo "add exit $?"
+-- floor: contains --
+Kind: line-1 is a gap line, so its example must fail on H0
+-- floor: contains --
+add exit 1

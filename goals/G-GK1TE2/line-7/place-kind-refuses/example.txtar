@@ -1,0 +1,8 @@
+-- words --
+After the add, the owner places the whole set and a new example on the gap line that is met on H0. The guard Kind refuses the place.
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp place GOAL --draft d2 2>&1; echo "place exit $?"
+-- floor: contains --
+Kind
+-- floor: contains --
+place exit 1

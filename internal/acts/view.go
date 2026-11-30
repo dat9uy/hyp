@@ -106,8 +106,13 @@ func (v *GoalView) Kept() ([]events.KeptItem, error) {
 	return read.Kept, nil
 }
 
-// Charts is each chart of the selected commit's spec folder.
+// Charts is each chart of the Goal's model, which the clone's store keeps;
+// for a Goal whose add and places carried no model, each chart of the
+// selected commit's spec folder.
 func (v *GoalView) Charts() ([]events.Chart, error) {
+	if v.g.Model != nil {
+		return v.g.Model.Charts, nil
+	}
 	read, err := v.Selected()
 	if err != nil {
 		return nil, err

@@ -1,0 +1,16 @@
+-- words --
+No file under skills/, docs/, README.md or AGENTS.md tells the runner to copy the model into goals/<G>/specs/, or says that a select needs a spec in the commit.
+-- run --
+grep -rlE 'runner copies (it|the draft) into|copy the model the grill left|selected commit holds a file under|no spec under' skills docs README.md AGENTS.md | sort; echo done
+-- floor: contains --
+done
+-- ceiling --
+hyp-statechart/SKILL.md
+-- ceiling --
+hyp-grill/model.md
+-- ceiling --
+run-rules.md
+-- ceiling --
+glossary.md
+-- ceiling --
+README.md

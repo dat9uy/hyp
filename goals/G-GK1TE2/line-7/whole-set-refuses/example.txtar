@@ -1,0 +1,6 @@
+-- words --
+The owner adds a Goal with two lines from a draft that holds examples only on line-1. The guard Whole set refuses the add.
+-- run --
+HYP_ACTOR=owner HYP_ROLE=owner hyp add goal --words 'Count.' --line 'gap:the counter says ok.' --line 'gap:the counter says fine.' --draft d 2>&1; echo "add exit $?"
+-- floor: contains --
+Whole set

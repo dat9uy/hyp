@@ -2,7 +2,7 @@
 status: accepted; holds in part in v2, see the note below
 ---
 
-In v2 this part holds: the select is the gate. hyp records a select only for a candidate, and the selected commit must hold a spec (`hyp spec`, Candidate and Spec; [§8](../state-machine.md#8-acts), `select`). The ledger, `AdmitSelect` and the owner confirm are v1 only.
+In v2 this part holds: the select is the gate. hyp records a select only for a candidate, and the Goal's model must pass the guard Spec (`hyp spec`, Candidate and Spec; [§8](../state-machine.md#8-acts), `select`). The ledger, `AdmitSelect` and the owner confirm are v1 only.
 
 Superseded in part by [ADR 0021](0021-a-skill-change-is-a-build-goal.md): the frozen verifier recipes are removed.
 

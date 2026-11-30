@@ -61,6 +61,7 @@ const (
 	GuardHead        Guard = "Head"
 	GuardOwnerOpens  Guard = "Owner opens"
 	GuardKeepsWork   Guard = "Keeps work"
+	GuardLoopPart    Guard = "Loop part"
 	NoGuard          Guard = "" // a refusal that no guard names
 )
 
