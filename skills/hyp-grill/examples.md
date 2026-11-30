@@ -135,6 +135,12 @@ owner decides.
      fails on H0 by design: the Probe tolerates its refusal, prints it to
      stderr and goes on, and the hand-off names each example that fails on
      H0 for that reason.
+   - **Check what each setup writes.** Every act a Probe sets up must write
+     what the example's words say. Read the input it wrote, from the stderr of
+     `hyp try`, against the words. Do this above all when a Probe reuses a
+     helper with a new kind of argument. A setup that writes the wrong input
+     can still give a plausible output on H0 and on a build. Then no build can
+     meet the example.
    - **Add the H0 ceilings.** A gap example's H0 output shows the behaviour
      the line wants gone: text of it that a half-fixed build could still print
      becomes a ceiling, copied byte for byte. Name each such ceiling in the
