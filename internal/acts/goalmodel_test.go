@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dat9uy/hyp/internal/events"
 	"github.com/dat9uy/hyp/internal/logstore"
@@ -134,4 +135,42 @@ func TestGuardSpecReadsTheGoalModel(t *testing.T) {
 	if err := tables.GuardSpec(&tables.Goal{ID: "G-TEST02"}, "c1", &events.CommitRead{}); err != nil {
 		t.Fatalf("a Goal with no model: %v", err)
 	}
+}
+
+// A place whose example set is unchanged but whose draft brings a new model
+// keeps that model, with each source tag of a tag list naming the Goal's id;
+// a place of the same set and the same model again places nothing.
+func TestPlaceKeepsANewModelAlone(t *testing.T) {
+	r := testutil.NewRepo(t)
+	r.Commit(t, map[string]string{"main.go": "package main\n", "goals/model/loop.tla": loopTLA, "goals/model/loop.cfg": loopCfg})
+	base := draft(t, r, map[string]string{"line-1/a": failingOnH0})
+	draftSpecsOf(t, r, fullModel)
+	o := opts(r.Dir, base, gapLine)
+	o.Draft = "x"
+	rep, err := AddGoal(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draftSpecsOf(t, r, map[string]string{
+		"rules.tla":      "---- MODULE rules ----\nVARIABLE x\n\\* source: G-XXXXXX:line-1, G-XXXXXX:line-1\nNewRule == x = 0\n====\n",
+		"rules.cfg":      "INIT Init\nINVARIANTS\n    NewRule\n",
+		"variants/V.cfg": "INVARIANTS\n    LoopRule\n    NewRule\n",
+	})
+	p := PlaceOpts{Dir: r.Dir, Actor: "owner-1", Role: "owner", Goal: rep.Goal, Draft: "x", ProbeTimeout: 20 * time.Second}
+	if _, err := Place(p); err != nil {
+		t.Fatal(err)
+	}
+	tb, _, err := ReadTables(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := tb.ByID(rep.Goal)
+	if g == nil || g.Model == nil || len(g.Model.Rules) != 2 || g.Model.Rules[1].Name != "NewRule" {
+		t.Fatalf("model = %+v, want the loop rule and NewRule", g)
+	}
+	if want := rep.Goal + ":line-1, " + rep.Goal + ":line-1"; g.Model.Rules[1].Source != want {
+		t.Fatalf("source = %q, want %q", g.Model.Rules[1].Source, want)
+	}
+	_, err = Place(p)
+	refusedBy(t, err, "Adds only")
 }

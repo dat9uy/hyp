@@ -261,21 +261,37 @@ func goalModel(b *strings.Builder, t tables.Tables, g *tables.Goal, repo string)
 // sourceLine is a rule's source that names a Goal line: G-XXXXXX:line-N.
 var sourceLine = regexp.MustCompile(`^(G-[0-9A-Z]+):(line-[0-9]+)$`)
 
-// sourceText is the Goal line a kept rule's source names, as
-// "G:line-N: words", or "no line" when the source names none.
+// sourceText is each Goal line a rule's source names, as
+// "G:line-N: words", joined by "; " when the source names several, comma
+// separated, or "no line" when it names none.
 func sourceText(t tables.Tables, source string) string {
-	m := sourceLine.FindStringSubmatch(source)
-	if m == nil {
+	var out []string
+	for _, tag := range strings.Split(source, ",") {
+		if s := lineText(t, strings.TrimSpace(tag)); s != "" {
+			out = append(out, s)
+		}
+	}
+	if len(out) == 0 {
 		return "no line"
+	}
+	return strings.Join(out, "; ")
+}
+
+// lineText is the Goal line one source tag names, as "G:line-N: words", or
+// "" when the tag names no Goal line.
+func lineText(t tables.Tables, tag string) string {
+	m := sourceLine.FindStringSubmatch(tag)
+	if m == nil {
+		return ""
 	}
 	if lg, err := t.Find(m[1]); err == nil {
 		for _, l := range lg.Lines {
 			if l.Key == m[2] {
-				return source + ": " + indentText(l.Text, "    ")
+				return tag + ": " + indentText(l.Text, "    ")
 			}
 		}
 	}
-	return source + ": not a line of this store"
+	return tag + ": not a line of this store"
 }
 
 // probeWriter is the probe-writer block of a written or open Goal in

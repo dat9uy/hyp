@@ -254,7 +254,7 @@ func addedExamples(root string, o AddGoalOpts, snap, base, baseTree string, line
 	if err != nil {
 		return nil, nil, nil, nil, nil, err
 	}
-	if err := s.refusal(); err != nil {
+	if err := s.refusal(false); err != nil {
 		return nil, nil, nil, nil, nil, err
 	}
 	model, err := draftModel(snap)

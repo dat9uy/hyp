@@ -100,8 +100,9 @@ type scan struct {
 // order: Not landed, not Selected and Grill places for the Goal; then, for
 // the set, Whole set, Committed, Adds only and Meetable, which need no
 // Probe; then Loop part, on the model in the draft's specs/; then Kind,
-// which runs each changed example on H0. A set that changes no example is
-// refused by Adds only. The Probes run with the lock released, and every guard
+// which runs each changed example on H0. A set that changes no example, from
+// a draft whose model the Goal keeps already or that holds none, is refused
+// by Adds only. The Probes run with the lock released, and every guard
 // is checked again under the lock before the event is appended.
 func Place(o PlaceOpts) (PlaceReport, error) {
 	w, err := begin(o.Dir, o.Actor, o.Role, o.Why)
@@ -120,14 +121,28 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 		o.snap = snap
 	}
 
+	// the model the draft carries, in its specs/; nil when it holds none
+	var model *events.GoalModel
+	if o.snap != "" {
+		if model, err = draftModel(o.snap); err != nil {
+			return PlaceReport{}, err
+		}
+	}
+
 	var first scan
+	var newModel bool
 	err = w.check(eventsView, func(t tables.Tables) error {
 		var err error
 		first, err = scanSet(root, o, t)
 		if err != nil {
 			return err
 		}
-		return first.refusal()
+		if model != nil && first.goal != nil {
+			if newModel, err = modelDiffers(root, first.goal, draftSpecs(o.snap)); err != nil {
+				return err
+			}
+		}
+		return first.refusal(newModel)
 	})
 	if err != nil {
 		return PlaceReport{}, err
@@ -144,11 +159,11 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 	// Loop part: the model a draft carries checks each rule of H0's loop
 	// part; a draft with no specs/ keeps the Goal's model, and a Goal with
 	// none needs one
-	var model *events.GoalModel
+	if !newModel {
+		// a model the Goal keeps already is no change
+		model = nil
+	}
 	if o.snap != "" {
-		if model, err = draftModel(o.snap); err != nil {
-			return PlaceReport{}, err
-		}
 		if model != nil || first.goal.Model == nil {
 			if err := guardLoopPart(root, base, model); err != nil {
 				return PlaceReport{}, err
@@ -171,7 +186,7 @@ func Place(o PlaceOpts) (PlaceReport, error) {
 		if err != nil {
 			return ev, err
 		}
-		if err := again.refusal(); err != nil {
+		if err := again.refusal(newModel); err != nil {
 			return ev, err
 		}
 		if again.goal.Base != first.goal.Base || (again.goal.State == tables.StateWritten) != opens {
@@ -304,12 +319,13 @@ func placedExamples(base, baseTree string, changes []change, runs []measured) ([
 }
 
 // refusal is the refusal of a scan that found a cause, or that changes no
-// example; nil when the set may go on to its Probes.
-func (s scan) refusal() error {
+// example while the draft brings no new model; nil when the set may go on
+// to its Probes.
+func (s scan) refusal(newModel bool) error {
 	if len(s.causes) > 0 {
 		return setRefusal(s.goal.ID, s.causes)
 	}
-	if len(s.changes) == 0 {
+	if len(s.changes) == 0 && !newModel {
 		return fault.Refuse(fault.GuardAddsOnly, fault.SetUnchanged, s.goal.ID)
 	}
 	return nil

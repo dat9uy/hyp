@@ -114,9 +114,7 @@ func (g *Goal) keepModel(ev events.Event, m *events.GoalModel) {
 	c := *m
 	c.Rules = make([]events.ModelRule, len(m.Rules))
 	for i, r := range m.Rules {
-		if rest, ok := strings.CutPrefix(r.Source, ModelPlaceholder+":"); ok {
-			r.Source = g.ID + ":" + rest
-		}
+		r.Source = strings.ReplaceAll(r.Source, ModelPlaceholder+":", g.ID+":")
 		c.Rules[i] = r
 	}
 	g.Model, g.ModelEvent = &c, ev.ID
@@ -729,8 +727,8 @@ func GuardPlace(t Tables, ev events.Event, p *events.ExamplePlace) error {
 // GuardPlaceSet is the git-free check of an examples.place event, called by
 // the place act and by Replay at the event's place in the merge order: not
 // Selected, Grill places, and for each example of the set the table half of
-// Adds only. The set names at least one example, each key once. Not landed
-// always holds. ev.Node is the goal.add event id of the Goal.
+// Adds only. The set names at least one example, or carries a model, and
+// each key once. Not landed always holds. ev.Node is the goal.add event id of the Goal.
 // p is the payload of ev.
 func GuardPlaceSet(t Tables, ev events.Event, p *events.ExamplesPlace) error {
 	g, ok := t.Goals[ev.Node]
@@ -749,7 +747,7 @@ func GuardPlaceSet(t Tables, ev events.Event, p *events.ExamplesPlace) error {
 	if err := GuardGoalActor(g, ev.Actor, p.Role); err != nil {
 		return err
 	}
-	if len(p.Examples) == 0 {
+	if len(p.Examples) == 0 && p.Model == nil {
 		return fault.Refuse(fault.GuardAddsOnly, fault.SetUnchanged, g.ID)
 	}
 	if p.Base != "" && g.State != StateWritten {

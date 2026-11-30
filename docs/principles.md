@@ -57,7 +57,7 @@ ceilings it must not hold. No reader judges a verdict.
 
 **`select` records only a candidate: a leaf build that meets every line under
 the current examples.** With one candidate the runner may select it. With two or
-more, only the owner may select. The selected commit must hold a spec
+more, only the owner may select. The Goal's model must pass the guard Spec
 (the guards Candidate and Spec). The report of the
 select is the PR body. The owner accepts the build with the land, not with the
 merge ([ADR 0015](adr/0015-the-select-is-the-gate.md) records why the select is

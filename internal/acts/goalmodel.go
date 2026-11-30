@@ -243,3 +243,56 @@ func writeModel(root string, g *tables.Goal, dir string) error {
 	}
 	return nil
 }
+
+// modelDiffers reports whether the model folder src of a draft's snapshot,
+// with each source tag G-XXXXXX naming g's id, differs from the model the
+// clone's store keeps for g, file by file. A Goal with no model, or whose
+// model this store does not keep, differs from any draft model.
+func modelDiffers(root string, g *tables.Goal, src string) (bool, error) {
+	kept := StoredModel(root, g)
+	if kept == "" {
+		return true, nil
+	}
+	a, err := folderFiles(src, g.ID)
+	if err != nil {
+		return false, fault.EnvFault(fault.ReadFolder, src, err)
+	}
+	b, err := folderFiles(kept, "")
+	if err != nil {
+		return false, fault.EnvFault(fault.ReadFolder, kept, err)
+	}
+	if len(a) != len(b) {
+		return true, nil
+	}
+	for rel, data := range a {
+		if other, ok := b[rel]; !ok || !bytes.Equal(data, other) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// folderFiles is each file of the folder dir by its slash path, with each
+// G-XXXXXX replaced by goal when goal is not empty.
+func folderFiles(dir, goal string) (map[string][]byte, error) {
+	files := map[string][]byte{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if goal != "" {
+			data = bytes.ReplaceAll(data, []byte(tables.ModelPlaceholder), []byte(goal))
+		}
+		files[filepath.ToSlash(rel)] = data
+		return nil
+	})
+	return files, err
+}
