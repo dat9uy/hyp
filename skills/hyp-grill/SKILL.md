@@ -50,10 +50,11 @@ only to the actor that added it, so a wrong actor locks the owner out of them.
 A decision of the owner is held in one of three places: the Goal's words, a
 line, or an example. Nothing else carries it to the runner.
 
-A decision that no example checks is a gap: the grill reports it under
-"Not covered" in the hand-off, with where the decision came from, so the owner
-sees what the examples cannot catch. It is never passed to the runner as an
-extra rule.
+A decision that no example checks is a gap. It goes under "Not covered" only
+when it names no output, such as "either is fine", or when no example can
+check it cheaply. The hand-off gives it with where it came from and that
+reason, so the owner sees what the examples cannot catch. It is never passed
+to the runner as an extra rule.
 
 ## One voice for the owner
 
@@ -222,7 +223,8 @@ owner's land reaches the default branch and the issue.
 
 The grill ends with the owner's add, which keeps the Goal and its examples
 in the clone's store, and the Goal's model in the draft's `specs/` folder.
-It also ends with a hand-off for the owner:
+A re-grill that drafts an adjust ends with the owner's place. Each ends with
+a hand-off for the owner, and "Done when" holds for both:
 
 - the Goal's lines;
 - the owner's decisions, numbered, with their words;

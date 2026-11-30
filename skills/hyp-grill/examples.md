@@ -19,6 +19,10 @@ is not a question to the owner.
 
 - **Find each surface by search, not from memory.** Search the code, the help
   of each command and the docs for each thing the line names.
+- **A text example checks the claim, not the phrases you found.** Build its
+  pattern from the claim's key words in each form they take, such as "hold",
+  "holds" and "must hold". Then run a wider search on those words alone, and
+  read each hit the pattern misses.
 - **A line that moves a thing reaches its old place.** When a line moves a
   file, a folder or a store, the old place has readers and writers. Each of
   them is a surface, not only the act the line names.
@@ -86,8 +90,8 @@ owner decides.
    draft path NAME` prints the folder of draft NAME in this clone's trace; put
    each example at `<that folder>/<line>/<example>/`, with `<line>` the key the
    line will get (`line-1` for the first), and with an `example.txtar` and a
-   `probe/` folder. The owner's add reads the draft once and copies the set it
-   read to `goals/<G>/`. A new reading is a new example key,
+   `probe/` folder. The owner's add reads the draft once and keeps the bytes
+   it read in the clone's store. A new reading is a new example key,
    never a new version of an existing one. The `example.txtar` sections are
    `words` (the reading the owner chose), `run` (the command run on the subject),
    `input/<path>` files, and at least one `floor: contains` or `floor: equals`,
