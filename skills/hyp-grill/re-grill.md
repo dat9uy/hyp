@@ -56,13 +56,15 @@ consequence of the build. So show the owner what the build does beyond its
 examples, as real runs, before the owner reads the code. This covers what the
 owner put in a line and what the owner left out.
 
-1. **Find the cases in the diff.** Start from `hyp status G`: under
-   `kept model:` it lists each step and rule of the kept model that C adds or
-   changes against H0, each rule with the words of the line it names. Write
-   one case for each listed step or rule. Then read the diff between H0 and
-   C, and write one case for each other changed part. A case is a command
-   the owner would type that reaches that part. Skip a case that a placed example already
-   holds: its verdict is met by rule.
+1. **Find the cases in the diff and the surfaces.** Start from `hyp status G`:
+   under `kept model:` it lists each step and rule of the kept model that C
+   adds or changes against H0, each rule with the words of the line it names.
+   Write one case for each listed step or rule. Then read the diff between H0
+   and C, and write one case for each other changed part. Then list the
+   surfaces of each line, as [examples.md](examples.md) says, and write one
+   case for each surface. A case is a command the owner would type that
+   reaches that part. Skip a case that a placed example already holds: its
+   verdict is met by rule.
 2. **Write each case as an example folder that you do not place.** Put it
    under the line whose words are nearest to it, or under any line when none
    is near: the folder is never placed. Give it the generic Probe, or a Probe
@@ -85,11 +87,9 @@ owner put in a line and what the owner left out.
    "It fits" and "A finding". Without this check, a line with open
    words never ends. Each build stops somewhere, and the next case lies just
    past it. "Any state count" is such a line.
-   - **It fits.** Keep nothing. `hyp try` saves cells in this clone's trace
-     only, so the walk adds nothing to git. Commit no walk folder. When the
-     owner unselects for another case, the runner builds again and can lose
-     this output. Then keep the case as a new example key on a line whose
-     verdict it gives on H0, with the owner's answer as its floor.
+   - **It fits.** Keep nothing, unless the walk ends in an adjust (below).
+     `hyp try` saves cells in this clone's trace only, so the walk adds
+     nothing to git. Commit no walk folder.
    - **A finding.** The build misses the owner's answer, and the case may not
      hold the select. Record it with `hyp finding add`, with the case as its
      evidence. It is a remainder of the land, listed under "Not covered".
@@ -98,7 +98,11 @@ owner put in a line and what the owner left out.
      placed. Its floor is the owner's answer, or, after "either is fine" or
      "I don't know", the part of an output the owner names. The place moves
      the budget's boundary, so the runner runs the selected build again, as
-     run 1 of 3.
+     run 1 of 3. That build can lose what a case that fits prints. So each
+     case of the walk that fits also becomes a new example key, with the
+     owner's answer as its floor, on a line whose words cover it and whose
+     verdict it gives on H0. With no such line, list it under "Not covered"
+     with that reason.
    - **Hold it, and no line's words cover it.** This is a new Goal. The owner
      lands G, then adds a Goal `--from G`, which cites the ended G.
 6. **Code reading stays behind the walk.** When the owner finds a consequence
