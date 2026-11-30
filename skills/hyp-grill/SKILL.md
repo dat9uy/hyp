@@ -192,14 +192,19 @@ then go on with step 10 and the examples.
 
 ## How to grill the examples
 
-When the owner agreed to the Goal's words and lines, and before the owner adds
-the Goal, read [examples.md](examples.md) and follow it. You show the readings
-of each line, and the owner chooses. Draft one example first, of the line whose
-setup is the hardest. Take it through its Probe, H0 and, when the Goal has a
-model, the statechart tool, before you draft the rest. Then you draft one
-example per chosen reading in a named draft and try each on H0 with
-`hyp try --draft`. The owner adds the Goal with `hyp add goal ... --draft
-NAME`. The file also says when the Goal has enough.
+When the owner agreed to the Goal's words and lines, read
+[examples.md](examples.md) before you ask about the first reading. Its steps
+are not in this file. It holds:
+
+- the two rounds of questions on the readings of each line;
+- the folder and the sections of each example;
+- why a gap example fails on H0, and the H0 ceilings;
+- the findings an example names, and the owner's add with `--draft NAME`;
+- when the Goal has enough, and the surfaces no example covers.
+
+Draft one example first, of the line whose setup is the hardest. Take it
+through its Probe, H0 and, when the Goal has a model, the statechart tool,
+before you draft the rest.
 
 ## How to re-grill
 
