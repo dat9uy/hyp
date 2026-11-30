@@ -31,6 +31,7 @@ CHECK_DEADLOCK FALSE
 // calculated select of that commit.
 func (e *runEnv) landSpec(t *testing.T, commit string) error {
 	t.Helper()
+	e.checkout(t, commit)
 	_, err := Land(LandOpts{Dir: e.root, Actor: "owner-1", Role: "owner", Goal: e.goal, Commit: commit})
 	return err
 }

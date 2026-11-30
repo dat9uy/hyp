@@ -32,7 +32,6 @@ const (
 	GuardOwnerUnsel  Guard = "Owner unselects"
 	GuardNewCell     Guard = "New cell"
 	GuardStop        Guard = "Stop"
-	GuardLandedFirst Guard = "Landed first"
 	GuardWholeLines  Guard = "Whole lines"
 	GuardOpen        Guard = "Open"
 	GuardGoalsActor  Guard = "Goal's actor"
@@ -43,11 +42,9 @@ const (
 	GuardAddsOnly    Guard = "Adds only"
 	GuardMeetable    Guard = "Meetable"
 	GuardWholeSet    Guard = "Whole set"
-	GuardLeafOnly    Guard = "Leaf only"
 	GuardBytes       Guard = "Bytes"
 	GuardStable      Guard = "Stable"
 	GuardBudget      Guard = "Budget"
-	GuardSameBase    Guard = "Same base"
 	GuardCandidate   Guard = "Candidate"
 	GuardSpec        Guard = "Spec"
 	GuardOwnPath     Guard = "Own path"
@@ -58,8 +55,12 @@ const (
 	GuardOwnerDecl   Guard = "Owner declines"
 	GuardNotDeclined Guard = "Not declined"
 	GuardNotFolded   Guard = "Not folded"
-	GuardOneInWork   Guard = "One in work"
 	GuardCovered     Guard = "Covered"
+	GuardCitesEnded  Guard = "Cites ended"
+	GuardTip         Guard = "Default tip"
+	GuardHead        Guard = "Head"
+	GuardOwnerOpens  Guard = "Owner opens"
+	GuardKeepsWork   Guard = "Keeps work"
 	NoGuard          Guard = "" // a refusal that no guard names
 )
 

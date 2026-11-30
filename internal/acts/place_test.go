@@ -237,7 +237,7 @@ func TestPlacePlacesTheWholeSetInOneEvent(t *testing.T) {
 		t.Fatalf("replayed state = %s, want open", tb.ByID(e.goal).State)
 	}
 	// an open Goal is frozen
-	_, err = AddGoal(AddGoalOpts{Dir: e.root, Actor: "owner-1", Role: "owner", Goal: e.goal, Words: "new", Base: "HEAD", Lines: []LineInput{gapLine}})
+	_, err = AddGoal(AddGoalOpts{Dir: e.root, Actor: "owner-1", Role: "owner", Goal: e.goal, Words: "new", Lines: []LineInput{gapLine}})
 	refusedBy(t, err, "Draft")
 }
 
@@ -556,15 +556,6 @@ func TestPlaceBadArgumentsAreExit2(t *testing.T) {
 	}
 }
 
-func TestPlaceWithoutStoreIsRefusal(t *testing.T) {
-	r := testutil.NewRepo(t)
-	r.Commit(t, map[string]string{"a": "a"})
-	_, err := Place(PlaceOpts{Dir: r.Dir, Actor: "owner-1", Role: "owner", Goal: "G-AAAAAA"})
-	if fault.KindOf(err) != fault.Refusal || fault.CodeOf(err) != fault.NoStore {
-		t.Fatalf("err = %v, want the no-store refusal", err)
-	}
-}
-
 func TestPlaceProbeFailureRecordsNothing(t *testing.T) {
 	e := newPlaceEnv(t)
 	e.write(t, "line-1/a", failingOnH0, fixtureProbe)
@@ -619,19 +610,22 @@ func TestPlaceRefusesWhenH0MovesDuringTheProbe(t *testing.T) {
 	e.example(t, "line-1/a", failingOnH0)
 	o := e.opts()
 	o.afterProbe = func() {
-		// the owner replaces the written Goal with another base
-		_, err := AddGoal(AddGoalOpts{Dir: e.root, Actor: "owner-1", Role: "owner", Goal: e.goal, Words: "moved", Base: "HEAD", Lines: []LineInput{gapLine}})
-		if err != nil {
-			t.Errorf("replace between the checks: %v", err)
+		// another place opens the written Goal on a newer default tip
+		e.r.Commit(t, map[string]string{"newer.go": "package main\n"})
+		setTip(e.root, "HEAD")
+		if _, err := Place(e.opts()); err != nil {
+			t.Errorf("place between the checks: %v", err)
 		}
+		// and a new example waits to be placed, so the set still changes
+		e.example(t, "line-1/b", failingOnH0)
 	}
 	_, err := Place(o)
 	refusedBy(t, err, "Kind")
 	if fault.CodeOf(err) != fault.H0MovedWhilePlacing {
 		t.Fatalf("err = %v, want it to say H0 moved", err)
 	}
-	if n := len(e.placements(t)); n != 0 {
-		t.Fatalf("%d placements recorded on a stale H0", n)
+	if n := len(e.placements(t)); n != 1 {
+		t.Fatalf("%d placements recorded, want only the one that opened the Goal", n)
 	}
 }
 
@@ -789,15 +783,16 @@ func TestPlaceNamesFindingsAndCoversTheGoalsNames(t *testing.T) {
 		t.Fatalf("f2 names %v, state %s; want named by %s and folded", f.Names, f.State(), e.goal)
 	}
 
-	// another Goal in work may not name f2
+	// another Goal in work may name f2 too: no rule reads a second Goal
 	other := opts(e.root, g.Base, gapLine)
 	other.Findings = []string{f2.ID}
-	_, err = AddGoal(other)
-	refusedBy(t, err, string(fault.GuardOneInWork))
+	if _, err = AddGoal(other); err != nil {
+		t.Fatalf("a second Goal that names f2 was refused: %v", err)
+	}
 }
 
 // A place with --draft reads the draft from the clone's trace, which no
-// commit holds, and copies the examples it placed to the Goal's folder.
+// commit holds, and keeps the examples it placed in the clone's store.
 func TestPlaceFromDraft(t *testing.T) {
 	e := newPlaceEnv(t)
 	tr, err := logstore.TraceOf(e.root)
@@ -823,9 +818,12 @@ func TestPlaceFromDraft(t *testing.T) {
 	if len(rep.Placed) != 1 || rep.State != tables.StateOpen {
 		t.Fatalf("report = %+v", rep)
 	}
-	got, err := gitread.DirTreeHash(filepath.Join(e.root, "goals", e.goal, "line-1", "a"))
+	got, err := gitread.DirTreeHash(tr.ExampleDir(rep.Placed[0].Hash))
 	if err != nil || got != rep.Placed[0].Hash {
-		t.Fatalf("the Goal's folder hashes to %s (%v), the place carries %s", got, err, rep.Placed[0].Hash)
+		t.Fatalf("the kept example hashes to %s (%v), the place carries %s", got, err, rep.Placed[0].Hash)
+	}
+	if _, err := os.Stat(filepath.Join(e.root, "goals", e.goal, "line-1", "a")); !os.IsNotExist(err) {
+		t.Fatalf("the place wrote the Goal's folder in the checkout: %v", err)
 	}
 	// the same draft changes nothing a second time
 	if _, err := Place(o); fault.KindOf(err) != fault.Refusal {

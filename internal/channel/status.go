@@ -129,14 +129,12 @@ func goalBlock(b *strings.Builder, t tables.Tables, g *tables.Goal, repo string,
 		fmt.Fprintf(b, "closed: by %s, close %s at %s\n", g.Close.Actor, g.Close.ID, g.Close.Time)
 		endWhy(b, g.Close.Why, o)
 	}
-	waits := st.Waits
-	if r := g.Rest; r != nil && r.State == tables.RestEnded {
-		waits += "; " + r.Premise + restEnd(r)
+	fmt.Fprintf(b, "waits: %s\n", st.Waits)
+	if !ended && g.Base != "" {
+		fmt.Fprintf(b, "H0: %s\n", g.Base)
 	}
-	fmt.Fprintf(b, "waits: %s\n", waits)
-	restLines(b, g)
-	if !ended {
-		refusedMoves(b, g)
+	if st.Stop == tables.StopLandRefused {
+		landRefused(b, g)
 	}
 	if view.OnNoRef() {
 		fmt.Fprintf(b, "warning: the selected commit %s is on no branch or tag of this clone; push it or keep a branch on it, or git may lose it\n", g.Select.Commit)
@@ -184,7 +182,7 @@ func goalBlock(b *strings.Builder, t tables.Tables, g *tables.Goal, repo string,
 		walks(b, g, view, repo)
 	}
 	if o.Ask && g.State == tables.StateOpen && (o.Role == "" || o.Role == "owner") {
-		fmt.Fprintf(b, "\nThe runner's Start prompt, ready to copy:\n\n%s", fence(startPrompt(g.ID)))
+		fmt.Fprintf(b, "\nThe runner's Start prompt, ready to copy:\n\n%s", fence(startPrompt(g.ID, g.Base)))
 	}
 	if o.Ask && (g.State == tables.StateWritten || g.State == tables.StateOpen) {
 		fmt.Fprintf(b, "\nThe Goal asks:\n\n%s", askText(repo, g))
@@ -309,9 +307,13 @@ func findings(b *strings.Builder, t tables.Tables, g *tables.Goal) {
 // walks prints, for each line of g, each command of its placed examples'
 // run sections with the step of the kept model it takes, or no step: on H0,
 // or on the selected commit while g has a select. It prints nothing when
-// that commit keeps no model in goals/model/.
+// that commit keeps no model in goals/model/, or g has no H0 yet.
 func walks(b *strings.Builder, g *tables.Goal, view *acts.GoalView, repo string) {
 	commit, selected := view.WalkCommit()
+	if commit == "" {
+		// a written Goal has no H0 yet, and no placed example
+		return
+	}
 	on := "H0"
 	if selected {
 		on = "the selected commit"
@@ -394,32 +396,6 @@ func unstable(b *strings.Builder, g *tables.Goal) {
 			}
 			fmt.Fprintf(b, "  %s on %s: %s then %s\n", u.Key, u.Tree, orUnknown(u.First), u.Second)
 		}
-	}
-}
-
-// refusedMoves lists each run that Same base refused, which waits for the
-// owner: the commit, the base it stands on, and each example that measures
-// differently there than on H0, with whether the code or the environment
-// changed. The Goal stays in work on its old base.
-func refusedMoves(b *strings.Builder, g *tables.Goal) {
-	moves := g.RefusedMoves()
-	if len(moves) == 0 {
-		return
-	}
-	b.WriteString("refused moves, which wait for the owner: the Goal stays on its old base\n")
-	for _, r := range moves {
-		if r.Base == nil {
-			continue
-		}
-		var parts []string
-		for _, key := range r.Base.Differing {
-			why := "the code changed"
-			if slices.Contains(r.Base.Environment, key) {
-				why = "the environment changed"
-			}
-			parts = append(parts, key+" ("+why+")")
-		}
-		fmt.Fprintf(b, "  %s on base %s: measures differently than H0: %s\n", r.Commit, r.Base.Commit, strings.Join(parts, ", "))
 	}
 }
 
@@ -562,57 +538,32 @@ func endWhy(b *strings.Builder, why string, o BlockOpts) {
 // the Goal, and the actor runner- with the Goal id in lower case, filled in.
 // It names no issue: the owner, not the runner, closes the issues a Goal
 // settles.
-func startPrompt(id string) string {
+func startPrompt(id, h0 string) string {
 	actor := "runner-" + strings.ToLower(id)
 	return fmt.Sprintf("Run the hyp Goal %[1]s as its runner.\n"+
 		"- Your actor is %[2]s. Set HYP_ACTOR=%[2]s and HYP_ROLE=runner each\n"+
 		"  time you call hyp.\n"+
-		"- Work in your own worktree, on a new branch from the default branch.\n"+
+		"- Work in your own worktree, on a new branch from H0, the commit\n"+
+		"  %[3]s.\n"+
 		"- Follow the run rules of the hyp-grill skill (run-rules.md) and this\n"+
 		"  repository's agent files, such as AGENTS.md.\n"+
 		"- The Goal's placed examples are the whole task: start from what\n"+
 		"  `hyp status %[1]s --role runner` prints. No issue, PR or hand-off is a\n"+
 		"  source of work.\n"+
 		"- Open a PR whose body is the select's report. Do not merge the PR: the\n"+
-		"  owner merges.\n", id, actor)
+		"  owner merges.\n", id, actor, h0)
 }
 
-// restEnd is how the premise of an ended rest ended.
-func restEnd(r *tables.Rest) string {
-	if r.Closed {
-		return " was closed"
+// landRefused prints why the default tip refused the latest land: each
+// example that does not give its line's verdict there, and a conflict with
+// the tip on its paths.
+func landRefused(b *strings.Builder, g *tables.Goal) {
+	r := g.Refusal
+	fmt.Fprintf(b, "land refused: the land of %s on the default tip %s\n", r.Commit, r.Tip)
+	for _, w := range r.Wrong(g) {
+		fmt.Fprintf(b, "  %s gives %s on the tip, and its line needs %s\n", w.Key, w.Verdict, w.Needs)
 	}
-	return " landed with no commit"
-}
-
-// restLines print what a Goal that rests on a premise reads of it: the
-// premise and the commit it is selected or landed on, and each example that
-// gives the wrong verdict there, or that this clone has not measured there.
-func restLines(b *strings.Builder, g *tables.Goal) {
-	r := g.Rest
-	if r == nil {
-		return
-	}
-	on := "selected on " + r.Commit
-	if r.Landed {
-		on = "landed on " + r.Commit
-	}
-	switch r.State {
-	case tables.RestWaits:
-		fmt.Fprintf(b, "rests on: %s, in work with no select; %s opens on the commit %[1]s is selected on\n", r.Premise, g.ID)
-	case tables.RestEnded:
-		fmt.Fprintf(b, "rests on: %s, which ended with no commit; %s waits for the owner\n", r.Premise, g.ID)
-	case tables.RestOn:
-		fmt.Fprintf(b, "rests on: %s, %s, the H0 of %s\n", r.Premise, on, g.ID)
-	case tables.RestWrong:
-		fmt.Fprintf(b, "rests on: %s, %s, where an example does not give the verdict its line needs:\n", r.Premise, on)
-		for _, w := range r.Wrong {
-			fmt.Fprintf(b, "  %s: %s on %s; its line needs %s\n", w.Key, w.Verdict, r.Commit, w.Needs)
-		}
-	case tables.RestUnmeasured:
-		fmt.Fprintf(b, "rests on: %s, %s, where this clone has not measured an example:\n", r.Premise, on)
-		for _, k := range r.Missing {
-			fmt.Fprintf(b, "  hyp try %s %s --commit %s\n", g.ID, k, r.Commit)
-		}
+	if r.Conflict {
+		fmt.Fprintf(b, "  a conflict with the tip, on %s\n", strings.Join(r.Paths, ", "))
 	}
 }

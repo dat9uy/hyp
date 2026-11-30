@@ -24,9 +24,10 @@ Goal are told the same.
 2. **Check before you run.** `hyp try G LINE/EXAMPLE --worktree` shows an
    example's verdict on your uncommitted files. It records nothing and uses no
    run of the budget. hyp shows a Goal selected only on a commit that holds
-   a spec, so when the record branch holds none, write the Goal's model
-   before the first commit you run. When the repository keeps a model in `goals/model/`, change it in your
-   commit, and carry into it the draft the grill left in `goals/<G>/specs/`;
+   a spec, so copy the model the grill left in the draft's `specs/` folder into
+   `goals/<G>/specs/`, or write the Goal's model when there is none, before the
+   first commit you run. When the repository keeps a model in `goals/model/`, change it in your
+   commit, and carry into it the draft the grill left;
    keep no `.tla` file in the Goal's folder then. Follow the hyp-statechart
    skill: try each variant the tool predicts to meet every example as a patch
    this way, and report each potential Hypothesis that meets every example
@@ -40,17 +41,15 @@ Goal are told the same.
    worktree or in a commit, never in `git stash`: every worktree of a clone
    shares one stash list, so a pop can take another session's stash, and a
    lost stash is found only by hand.
-   Each commit of your own change writes a path under `goals/<G>/`, such as
-   its spec, and none under `.tree/`. hyp reads a commit below your run that
-   writes nothing there as the base, not as your change, and measures every
-   example on it. So a commit of code alone, with the spec in a later commit,
-   makes `Same base` refuse the run. Put the code and the spec in one commit,
-   or write under `goals/<G>/` in each commit.
+   Branch from H0, the commit the Start prompt names. No rule reads how you
+   arrange your commits: every commit other than H0 is a Hypothesis. Change
+   no file under `goals/` that H0 holds outside `goals/<G>/` and
+   `goals/model/`: Own path refuses it.
 5. **Leave the examples as the grill placed them.** An example that seems wrong
    goes to the owner; it is not yours to edit.
-6. **Commit no event.** Git holds only the owner's acts. hyp keeps your
-   Results and outputs in the clone's trace, so a run leaves nothing under
-   `.tree/` to commit.
+6. **Commit no event.** A Goal in work lives in the clone's store, off git.
+   hyp keeps your Results and outputs in the clone's trace, so a run leaves
+   nothing to commit; the owner's land writes the Goal's record.
 7. **Open the PR when hyp status shows the Goal selected.** When
    `hyp status G` shows the Goal `selected` on your commit, push the branch
    and open the PR. You run a rival, a second commit with `hyp run` that uses

@@ -34,7 +34,7 @@ run it. Then:
   the `probe/` folder of its own example in the draft, and writers of
   different examples run in parallel with no conflict. Tell each writer its
   example folder and to touch nothing else.
-- The Probe writer returns the output of `hyp try --draft NAME --base COMMIT
+- The Probe writer returns the output of `hyp try --draft NAME
   LINE/EXAMPLE`. Do step 7 of [examples.md](examples.md) yourself on the
   finished draft. Start no Probe writer for an example the generic Probe can
   run.

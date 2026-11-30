@@ -6,7 +6,7 @@ Amends [ADR 0022](0022-a-store-merges-and-is-found-within-its-repository.md) (a 
 
 # Each event of the store is a file of its own
 
-ADR 0022 made two branches that append to one actor's events file merge by the union driver that `.tree/.gitattributes` names. GitHub does not run that driver, so a record PR and a runner PR that both appended to `.tree/events/owner.jsonl` conflicted there, and AGENTS.md told every maintainer to merge such a PR locally first (#397). The owner chose to remove the conflict, not to explain it: Goal G-TWJ4PF holds the want.
+ADR 0022 made two branches that append to one actor's events file merge by the union driver that `.tree/.gitattributes` names. GitHub does not run that driver, so a PR of owner acts and a runner PR that both appended to `.tree/events/owner.jsonl` conflicted there, and AGENTS.md told every maintainer to merge such a PR locally first (#397). The owner chose to remove the conflict, not to explain it: Goal G-TWJ4PF holds the want.
 
 ## Decision
 

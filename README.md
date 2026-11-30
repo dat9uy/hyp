@@ -105,16 +105,16 @@ hyp calculates each state, and `hyp finding list` and `hyp status G` print them:
 | End, with no select | `ended` | The same. A later Goal may name the finding again. | `ended in G, not settled` |
 | Exit | any | You decline a finding that no Goal named: its fact is true, and you do not want it fixed. An agent refutes a finding whose fact is false. | `declined` or `refuted` |
 
-A fact that a Goal's words already cover can skip step 3: the grill names it in an example at step 4. Only one Goal in work may name a finding.
+A fact that a Goal's words already cover can skip step 3: the grill names it in an example at step 4.
 
 Each record has one home. Git holds what every clone must agree on. The trace holds what agents learned, as a cache:
 
 | What is learned | Who learns it | Where it is kept |
 |---|---|---|
-| A want | you | The Goal's words and lines, in git (`.tree/events/`) |
-| Each example and its verdict on H0 | the grill, with your merge of the record PR | The place of the example set, in git |
-| Which build meets every line | the runner, or you | The select, in git, and its report as the PR body |
-| The end of a Goal, with its why | you | The land or the close, in git |
+| A want | you | The Goal's words and lines, in the clone's store while the Goal is in work |
+| Each example and its verdict on H0 | the grill, with your add or place | The add or the place, in the clone's store |
+| Which build meets every line | the runner, or you | The select, calculated from the clone's trace, and its report as the PR body |
+| The end of a Goal, with its why | you | The land or the close; a land writes the Goal's record, `goals/<G>/`, which the land PR brings into git |
 | A Result: one line on one build | hyp, from a run | The clone's trace, in `~/.hyp/traces/` |
 | A fact | an agent | A finding, in the clone's trace |
 | The process toward a want: the event, your decisions, the split into Goals | you | An issue, in your words |
@@ -285,7 +285,7 @@ git add .claude/skills
 
 ```bash
 export HYP_ACTOR=<your-name> HYP_ROLE=owner
-hyp add goal --base HEAD --words "<one sentence>" \
+hyp add goal --words "<one sentence>" \
   --line "gap:<what the build must make true>" \
   --line "guard:<what the build must keep true>" \
   --finding <F-id>
@@ -293,7 +293,7 @@ hyp add goal --base HEAD --words "<one sentence>" \
 
 Give `--finding` one time for each finding the Goal is about, or leave it out.
 
-The first `hyp add goal` makes the store, `.tree/`, at the top level of the repository. Give it `--draft NAME`, the grill's draft in the clone's trace: hyp reads the draft once, runs each example on H0, copies what it read to `goals/<Goal>/`, and the Goal is open. Commit `.tree/` and `goals/<Goal>/` with the work.
+Give `hyp add goal` `--draft NAME`, the grill's draft in the clone's trace: hyp reads the default tip `origin/HEAD` as H0, reads the draft once, runs each example on H0, keeps what it read in the clone's store, and the Goal is open. hyp writes no file of the checkout and no git state until the land: the land writes the Goal's record, `goals/<Goal>/`, into the worktree of the landed commit, and one land PR holds the build and the record.
 
 **5. Run the Goal.** `hyp status <Goal>` prints the runner's Start prompt of an open Goal, ready to copy. Give it to a runner session, and nothing else. When hyp stops the Goal for you, `hyp status` shows why, and `hyp help` lists every command.
 

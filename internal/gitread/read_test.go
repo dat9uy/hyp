@@ -335,43 +335,71 @@ func TestGoalChangeReadsTheTrees(t *testing.T) {
 	}
 }
 
-// TestWriterFollowsTheBytes: the writer of a path is the commit that wrote
-// the bytes it holds, through a merge that took them in, with the ids of the
-// event files it adds under .tree/events/.
-func TestWriterFollowsTheBytes(t *testing.T) {
+// TestGoalChangeMarksAdded: a goals/ file that H0 lacks is marked added.
+func TestGoalChangeMarksAdded(t *testing.T) {
 	r := testutil.NewRepo(t)
-	h0 := r.Commit(t, map[string]string{"main.go": "1"})
-	act := r.Commit(t, map[string]string{".tree/events/owner/EV1.json": "{}", "goals/G-XXXXXX/specs/model.tla": "m"})
-	plain := r.Commit(t, map[string]string{"goals/G-XXXXXX/specs/x.tla": "x", ".tree/note": "n"})
-	testutil.Git(t, r.Dir, "checkout", "-q", "-b", "runner", h0)
-	r.Commit(t, map[string]string{"own.go": "1"})
-	testutil.Git(t, r.Dir, "merge", "-q", "--no-ff", "-m", "take in main", "main")
-	tip := r.Commit(t, map[string]string{"own.go": "2"})
-
-	tree := &CommitTree{Dir: r.Dir, Commit: tip, H0: h0}
-	for _, c := range []struct {
-		path, writer string
-		old          bool
-		events       string
-	}{
-		{"goals/G-XXXXXX/specs/model.tla", act, false, "EV1"},
-		{"goals/G-XXXXXX/specs/x.tla", plain, false, ""},
-		{"main.go", h0, true, ""}, // H0's history holds it
-	} {
-		w, err := tree.Writer(c.path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if w.Commit != c.writer || w.Old != c.old || strings.Join(w.Events, ",") != c.events {
-			t.Errorf("writer of %s = %+v; want %s, old %v, events %q", c.path, w, c.writer, c.old, c.events)
-		}
+	h0 := r.Commit(t, map[string]string{"main.go": "1", "goals/G-OLD000/specs/spec.md": "s"})
+	tip := r.Commit(t, map[string]string{"goals/G-NEW000/events/o/x.json": "{}", "goals/G-OLD000/specs/spec.md": "t"})
+	got, err := GoalChange(r.Dir, tip, h0)
+	if err != nil {
+		t.Fatal(err)
 	}
-	h, err := tree.TreeHash("goals/G-XXXXXX/specs")
-	if err != nil || h == "" {
+	added := map[string]bool{}
+	for _, p := range got {
+		added[p.Path] = p.Added
+	}
+	if !added["goals/G-NEW000/events/o/x.json"] || added["goals/G-OLD000/specs/spec.md"] {
+		t.Fatalf("goal change = %+v; want the new file added and the changed one not", got)
+	}
+	tree := &CommitTree{Dir: r.Dir, Commit: tip}
+	if h, err := tree.TreeHash("goals/G-NEW000"); err != nil || h == "" {
 		t.Fatalf("tree hash of a folder = %q, %v", h, err)
 	}
 	if h, err := tree.TreeHash("goals/G-NONE00"); err != nil || h != "" {
 		t.Fatalf("tree hash of no folder = %q, %v; want empty", h, err)
+	}
+}
+
+// TestNewerDefaultNamesTheTipsCommit: a commit that merges default-branch
+// work newer than H0 holds it; a commit built on H0 alone holds none.
+func TestNewerDefaultNamesTheTipsCommit(t *testing.T) {
+	r := testutil.NewRepo(t)
+	h0 := r.Commit(t, map[string]string{"main.go": "1"})
+	t1 := r.Commit(t, map[string]string{"other.go": "1"})
+	testutil.Git(t, r.Dir, "checkout", "-q", "-b", "runner", h0)
+	c1 := r.Commit(t, map[string]string{"fix.go": "1"})
+	if got, err := NewerDefault(r.Dir, c1, t1, h0); err != nil || got != "" {
+		t.Fatalf("NewerDefault of a build on H0 = %q, %v; want none", got, err)
+	}
+	testutil.Git(t, r.Dir, "merge", "-q", "--no-ff", "-m", "take in main", "main")
+	c2 := strings.TrimSpace(testutil.Git(t, r.Dir, "rev-parse", "HEAD"))
+	if got, err := NewerDefault(r.Dir, c2, t1, h0); err != nil || got != t1 {
+		t.Fatalf("NewerDefault of a merge of main = %q, %v; want %s", got, err, t1)
+	}
+}
+
+// TestMergeConflictsWritesNoGitState: a merge that conflicts names its
+// paths, a clean one none, and neither writes an object, a ref or the index.
+func TestMergeConflictsWritesNoGitState(t *testing.T) {
+	r := testutil.NewRepo(t)
+	h0 := r.Commit(t, map[string]string{"counter": "bad\n", "a": "1"})
+	t1 := r.Commit(t, map[string]string{"counter": "two\n"})
+	testutil.Git(t, r.Dir, "checkout", "-q", "-b", "runner", h0)
+	c1 := r.Commit(t, map[string]string{"counter": "ok\n"})
+	c2 := r.Commit(t, map[string]string{"b": "1"})
+	testutil.Git(t, r.Dir, "checkout", "-q", "-b", "clean", h0)
+	c3 := r.Commit(t, map[string]string{"b": "1"})
+	_ = c2
+	before := testutil.Snapshot(t, r.Dir)
+	paths, err := MergeConflicts(r.Dir, c1, t1)
+	if err != nil || len(paths) != 1 || paths[0] != "counter" {
+		t.Fatalf("MergeConflicts = %v, %v; want counter", paths, err)
+	}
+	if paths, err := MergeConflicts(r.Dir, c3, t1); err != nil || len(paths) != 0 {
+		t.Fatalf("MergeConflicts of a clean merge = %v, %v; want none", paths, err)
+	}
+	if testutil.Snapshot(t, r.Dir) != before {
+		t.Fatal("MergeConflicts changed the repository's git state")
 	}
 }
 

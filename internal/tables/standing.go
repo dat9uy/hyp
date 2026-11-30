@@ -9,7 +9,7 @@ import (
 	"github.com/dat9uy/hyp/internal/spec"
 )
 
-// StopNone is the stop of a Goal at none of the three stops.
+// StopNone is the stop of a Goal at none of the stops.
 const StopNone = "none"
 
 // VariantsDir is the folder, below a Goal's spec folder, that holds one
@@ -47,12 +47,9 @@ type Standing struct {
 // (New cell). A clone that lacks those Results shows the Goal open. A Goal
 // whose select an event of the older form holds, and an ended Goal, keep
 // what replay gave them.
-//
-// A Goal that rests on a premise is calculated after it, in the order of
-// the Goals' events: its rest reads the premise's select (Tables.rest).
+// No Goal's select reads another Goal.
 func Calculate(t Tables) Tables {
 	for _, g := range sortedGoals(t) {
-		t.rest(g)
 		calculateSelect(g)
 	}
 	return t
@@ -99,6 +96,9 @@ func Stand(g *Goal) Standing {
 		} else if len(st.Candidates) == 0 && budgetUsed(g) {
 			st.Stop, st.Cause = StopBudgetUsed, lastRun(g)
 		}
+	case g.Select != nil && g.Refusal != nil:
+		st.Stop, st.Waits = StopLandRefused, "owner"
+		st.Cause = Cause{Act: spec.ActLand, ID: g.Refusal.ID, Time: g.Refusal.Time}
 	case g.Select != nil:
 		st.Stop, st.Waits = StopSelected, "owner"
 		st.Cause = selectCause(g.Select)
@@ -106,8 +106,6 @@ func Stand(g *Goal) Standing {
 		st.Stop, st.Waits, st.Cause = StopTwoCandidates, "owner", lastRun(g)
 	case len(st.Candidates) == 0 && budgetUsed(g):
 		st.Stop, st.Waits, st.Cause = StopBudgetUsed, "owner", lastRun(g)
-	case g.Rest != nil && g.Rest.State == RestWaits:
-		st.Waits = g.Rest.Premise + "'s select"
 	case g.State == StateWritten:
 		st.Waits = "owner"
 	}

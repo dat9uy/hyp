@@ -17,6 +17,7 @@ const (
 	ActLand     = spec.ActLand
 	ActUnselect = spec.ActUnselect
 	ActClose    = spec.ActClose
+	ActOpen     = spec.ActOpen
 )
 
 // Ready is one allowed act a role may run, with every key hyp knows. A key
@@ -59,6 +60,11 @@ func allowedFor(g *tables.Goal) []Ready {
 		// with no select event, also allows the owner's place
 		c := g.Select.Commit
 		out := []Ready{{Goal: g.ID, Role: "owner", Act: ActLand, Commit: c}, {Goal: g.ID, Role: "owner", Act: ActUnselect, Commit: c}}
+		if g.Refusal != nil {
+			// the default tip refused the land: the owner opens the Goal
+			// again on that tip
+			out = append([]Ready{{Goal: g.ID, Role: "owner", Act: ActOpen}}, out...)
+		}
 		if g.Select.Calculated {
 			out = append(out, Ready{Goal: g.ID, Role: "owner", Act: ActPlace})
 		}
@@ -110,8 +116,8 @@ func orderRoles(ls []Ready) []Ready {
 	return ls
 }
 
-// runLines are the runner's run lines. On a Goal that is written only a run on
-// H0 is open, and only where an example's H0 cell is not run. On an open Goal
+// runLines are the runner's run lines. A written Goal has no H0, so no run
+// is open on it. On an open Goal
 // a run on any leaf is open, so the commit is left empty; once three trees
 // are counted, only the lines the counted leaf rows lack a cell for. With
 // fix, the lone candidate cannot be selected on its commit: a run of any line
@@ -121,17 +127,6 @@ func runLines(g *tables.Goal, st tables.Standing, fix bool) []Ready {
 	var out []Ready
 	add := func(commit, line string) {
 		out = append(out, Ready{Goal: g.ID, Role: "runner", Act: ActRun, Commit: commit, Line: line})
-	}
-	if g.State == tables.StateWritten {
-		for _, l := range g.Lines {
-			for _, p := range g.Placed() {
-				if p.Line == l.Key && g.H0Verdict(p.Key) == tables.NotRun {
-					add(g.Base, l.Key)
-					break
-				}
-			}
-		}
-		return out
 	}
 	if g.State != tables.StateOpen {
 		return nil

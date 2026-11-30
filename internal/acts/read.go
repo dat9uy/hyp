@@ -24,15 +24,11 @@ type ReadOpts struct {
 // both outputs by hash in the clone's trace folder, then appends a read event
 // to the actor's file there. The trace is never in the log: it changes no
 // Goal, and no file git tracks or sees. It records nothing, and returns
-// false, when the command ran outside a git repository or the repository has
-// no store: a refused first add goal leaves no store behind. A read has no
+// false, when the command ran outside a git repository. A read has no
 // guard.
 func RecordRead(o ReadOpts) (bool, error) {
 	root, err := logstore.TopLevel(o.Dir)
 	if err != nil {
-		return false, nil
-	}
-	if logstore.Find(root) != nil {
 		return false, nil
 	}
 	tr, err := logstore.TraceOf(root)

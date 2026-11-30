@@ -23,10 +23,30 @@ func run(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	return code, out.String(), errb.String()
 }
 
+// setTip points origin/HEAD, the clone's default tip, at HEAD, as a fetch of
+// the default branch would: an add with a draft and the place that opens a
+// written Goal read it as H0.
+func setTip(t *testing.T, dir string) {
+	t.Helper()
+	c := strings.TrimSpace(testutil.Git(t, dir, "rev-parse", "HEAD"))
+	testutil.Git(t, dir, "update-ref", "refs/remotes/origin/main", c)
+	testutil.Git(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+}
+
+// homeOfItsOwn gives the test a home folder of its own, so it sees only the
+// traces it writes: hyp status warns of every gone clone whose trace holds a
+// Goal in work.
+func homeOfItsOwn(t *testing.T) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+}
+
 func inRepo(t *testing.T) *testutil.Repo {
 	t.Helper()
+	homeOfItsOwn(t)
 	r := testutil.NewRepo(t)
 	r.Commit(t, map[string]string{"main.go": "package main"})
+	setTip(t, r.Dir)
 	t.Chdir(r.Dir)
 	t.Setenv("HYP_ACTOR", "owner-1")
 	t.Setenv("HYP_ROLE", "owner")
@@ -63,7 +83,7 @@ func TestHelpExit0(t *testing.T) {
 func TestAddGoalRecordsExit0(t *testing.T) {
 	r := inRepo(t)
 	before := testutil.Snapshot(t, r.Dir)
-	code, out, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "Find it.",
+	code, out, errs := run(t, "add", "goal", "--words", "Find it.",
 		"--line", "gap:it fails: with a colon", "--line", "guard:it holds")
 	if code != 0 || !strings.Contains(out, "G-") || !strings.Contains(out, "line-1 gap: it fails: with a colon") {
 		t.Fatalf("code %d, stdout %q, stderr %q", code, out, errs)
@@ -75,7 +95,7 @@ func TestAddGoalRecordsExit0(t *testing.T) {
 
 func TestAddGoalRefusalExit1(t *testing.T) {
 	inRepo(t)
-	code, _, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "w", "--line", "guard:it holds")
+	code, _, errs := run(t, "add", "goal", "--words", "w", "--line", "guard:it holds")
 	if code != 1 || !strings.Contains(errs, "Whole lines") {
 		t.Fatalf("code %d, stderr %q", code, errs)
 	}
@@ -83,9 +103,9 @@ func TestAddGoalRefusalExit1(t *testing.T) {
 
 func TestAddGoalReplaceForm(t *testing.T) {
 	inRepo(t)
-	_, out, _ := run(t, "add", "goal", "--base", "HEAD", "--words", "w", "--line", "gap:a")
+	_, out, _ := run(t, "add", "goal", "--words", "w", "--line", "gap:a")
 	id := strings.Fields(out)[1]
-	code, out, errs := run(t, "add", "goal", id, "--base", "HEAD", "--words", "new", "--line", "gap:a", "--line", "gap:b")
+	code, out, errs := run(t, "add", "goal", id, "--words", "new", "--line", "gap:a", "--line", "gap:b")
 	if code != 0 || !strings.Contains(out, id) || !strings.Contains(out, "replaced") {
 		t.Fatalf("code %d, stdout %q, stderr %q", code, out, errs)
 	}
@@ -94,18 +114,18 @@ func TestAddGoalReplaceForm(t *testing.T) {
 func TestWriteWithoutActorExit2(t *testing.T) {
 	inRepo(t)
 	t.Setenv("HYP_ACTOR", "")
-	code, _, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "w", "--line", "gap:a")
+	code, _, errs := run(t, "add", "goal", "--words", "w", "--line", "gap:a")
 	if code != 2 || !strings.Contains(errs, "actor") {
 		t.Fatalf("code %d, stderr %q", code, errs)
 	}
 	t.Setenv("HYP_ACTOR", "owner-1")
 	t.Setenv("HYP_ROLE", "")
-	if code, _, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "w", "--line", "gap:a"); code != 2 || !strings.Contains(errs, "role") {
+	if code, _, errs := run(t, "add", "goal", "--words", "w", "--line", "gap:a"); code != 2 || !strings.Contains(errs, "role") {
 		t.Fatalf("no role: code %d, stderr %q", code, errs)
 	}
 	// the flag beats the environment
 	t.Setenv("HYP_ROLE", "king")
-	if code, _, _ := run(t, "add", "goal", "--base", "HEAD", "--words", "w", "--line", "gap:a", "--role", "owner"); code != 0 {
+	if code, _, _ := run(t, "add", "goal", "--words", "w", "--line", "gap:a", "--role", "owner"); code != 0 {
 		t.Fatalf("--role owner: code %d", code)
 	}
 }
@@ -113,14 +133,13 @@ func TestWriteWithoutActorExit2(t *testing.T) {
 func TestAddGoalBadArgumentsExit2(t *testing.T) {
 	inRepo(t)
 	for _, args := range [][]string{
-		{"add", "goal", "--words", "w", "--line", "gap:a"},                              // no --base
-		{"add", "goal", "--base", "HEAD", "--line", "gap:a"},                            // no --words
-		{"add", "goal", "--base", "HEAD", "--words", "w", "--line", "maybe:a"},          // kind
-		{"add", "goal", "--base", "HEAD", "--words", "w", "--line", "nocolon"},          // no kind
-		{"add", "goal", "--base", "nope", "--words", "w", "--line", "gap:a"},            // not a commit
-		{"add", "goal", "--base", "HEAD", "--words", "w", "--line", "gap:a", "--bogus"}, // unknown flag
-		{"add", "goal", "a", "b", "--base", "HEAD", "--words", "w", "--line", "gap:a"},  // two positionals
-		{"add", "goal", "--base", "HEAD", "--words", "w", "--line", "gap:a", "--why", strings.Repeat("x", 601)},
+		{"add", "goal", "--line", "gap:a"},                                   // no --words
+		{"add", "goal", "--words", "w", "--line", "maybe:a"},                 // kind
+		{"add", "goal", "--words", "w", "--line", "nocolon"},                 // no kind
+		{"add", "goal", "--base", "HEAD", "--words", "w", "--line", "gap:a"}, // no such flag: H0 is the default tip
+		{"add", "goal", "--words", "w", "--line", "gap:a", "--bogus"},        // unknown flag
+		{"add", "goal", "a", "b", "--words", "w", "--line", "gap:a"},         // two positionals
+		{"add", "goal", "--words", "w", "--line", "gap:a", "--why", strings.Repeat("x", 601)},
 	} {
 		if code, _, errs := run(t, args...); code != 2 {
 			t.Errorf("%v: code %d, stderr %q; want 2", args, code, errs)
@@ -133,7 +152,7 @@ func TestOutsideRepoExit3(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("HYP_ACTOR", "owner-1")
 	t.Setenv("HYP_ROLE", "owner")
-	if code, _, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "w", "--line", "gap:a"); code != 3 {
+	if code, _, errs := run(t, "add", "goal", "--words", "w", "--line", "gap:a"); code != 3 {
 		t.Fatalf("code %d, stderr %q; want 3", code, errs)
 	}
 }
@@ -148,7 +167,7 @@ func TestV1CommandGone(t *testing.T) {
 
 func TestCommandsAreSorted(t *testing.T) {
 	got := Commands()
-	if !slices.Equal(got, []string{"add", "close", "draft", "finding", "help", "land", "place", "prune", "run", "select", "show", "spec", "status", "try", "unselect", "version"}) {
+	if !slices.Equal(got, []string{"add", "close", "draft", "finding", "help", "land", "open", "place", "prune", "run", "select", "show", "spec", "status", "try", "unselect", "version"}) {
 		t.Fatalf("Commands = %v", got)
 	}
 }
@@ -162,7 +181,7 @@ o=$(mktemp); sh -c "$HYP_RUN" >"$o"; c=$?; cat "$o"; [ -s "$o" ] && [ -n "$(tail
 // returns the Goal id.
 func goalWithExample(t *testing.T, r *testutil.Repo, commit bool) string {
 	t.Helper()
-	_, out, errs := run(t, "add", "goal", "--base", "HEAD", "--words", "w", "--line", "gap:it fails")
+	_, out, errs := run(t, "add", "goal", "--words", "w", "--line", "gap:it fails")
 	fields := strings.Fields(out)
 	if len(fields) < 2 {
 		t.Fatalf("add goal printed %q, %q", out, errs)
@@ -243,10 +262,12 @@ func TestPlaceBadArgumentsExit2(t *testing.T) {
 	}
 }
 
-func TestPlaceWithoutStoreExit1(t *testing.T) {
+// The trace of a clone with no Goal holds no store to refuse from: an
+// unknown Goal is a bad argument.
+func TestPlaceUnknownGoalExit2(t *testing.T) {
 	inRepo(t)
 	t.Setenv("HYP_ROLE", "owner")
-	if code, _, errs := run(t, "place", "G-AAAAAA"); code != 1 || !strings.Contains(errs, "no store; run hyp add goal") {
+	if code, _, errs := run(t, "place", "G-AAAAAA"); code != 2 || !strings.Contains(errs, "no Goal G-AAAAAA") {
 		t.Fatalf("code %d, stderr %q", code, errs)
 	}
 }
@@ -323,10 +344,10 @@ func TestRunBadArgumentsExit2(t *testing.T) {
 	}
 }
 
-func TestRunWithoutStoreExit1(t *testing.T) {
+func TestRunUnknownGoalExit2(t *testing.T) {
 	inRepo(t)
 	t.Setenv("HYP_ROLE", "runner")
-	if code, _, errs := run(t, "run", "HEAD", "G-AAAAAA/line-1"); code != 1 || !strings.Contains(errs, "no store; run hyp add goal") {
+	if code, _, errs := run(t, "run", "HEAD", "G-AAAAAA/line-1"); code != 2 || !strings.Contains(errs, "no Goal G-AAAAAA") {
 		t.Fatalf("code %d, stderr %q", code, errs)
 	}
 }
@@ -395,15 +416,16 @@ func TestSpecPrintsEachGuardFromItsEntry(t *testing.T) {
 }
 
 // TestSpecPrintsOneGoalFirst: hyp spec prints its head, then the states with
-// their beliefs, before any event kind; the guards part holds only the rules
-// of one Goal, and each rule of two Goals prints in its own part, marked as
-// an exception.
+// their beliefs, before any event kind, and has no part for rules of two
+// Goals: no rule reads a second Goal.
 func TestSpecPrintsOneGoalFirst(t *testing.T) {
 	_, out, _ := run(t, "spec")
-	events, two := strings.Index(out, "\nevents:"), strings.Index(out, "\n"+spec.TwoGoalsHeading+":")
-	guards := strings.Index(out, "\nguards:")
-	if events < 0 || two < 0 || guards < 0 || two < guards {
-		t.Fatalf("hyp spec lacks a part, or prints the rules of two Goals before the guards")
+	events, guards := strings.Index(out, "\nevents:"), strings.Index(out, "\nguards:")
+	if events < 0 || guards < 0 {
+		t.Fatalf("hyp spec lacks a part")
+	}
+	if strings.Contains(out, "rules of two Goals") || strings.Contains(out, "exception to:") {
+		t.Fatalf("hyp spec prints a rule of two Goals")
 	}
 	for _, h := range spec.Head {
 		if i := strings.Index(out, "  "+h.Text+"  rests on: "+strings.Join(h.States, ", ")+"\n"); i < 0 || i > events {
@@ -413,15 +435,6 @@ func TestSpecPrintsOneGoalFirst(t *testing.T) {
 	for _, s := range spec.States {
 		if i := strings.Index(out, "  "+s.Name+"  belief: "+s.Belief+"\n"); i < 0 || i > events {
 			t.Errorf("hyp spec does not print before the events the belief of %s", s.Name)
-		}
-	}
-	guardsPart, twoPart := out[guards:two], out[two:]
-	for _, e := range spec.TwoGoals {
-		if strings.Contains(guardsPart, "\n  "+e.Name+"  rule: ") {
-			t.Errorf("the guards part prints %s, a rule of two Goals", e.Name)
-		}
-		if !strings.Contains(twoPart, "\n  "+e.Name+"  rule: ") || !strings.Contains(twoPart, "  exception to: "+e.Of+"\n") {
-			t.Errorf("the rules of two Goals lack %s, marked as an exception", e.Name)
 		}
 	}
 }
