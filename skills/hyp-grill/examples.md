@@ -65,6 +65,12 @@ full: the owner may read only the last message, not the status before it.
    `words` (the reading the owner chose), `run` (the command run on the subject),
    `input/<path>` files, and at least one `floor: contains` or `floor: equals`,
    with any `ceiling`. Floors and ceilings are literals, byte for byte.
+   Draft one example first, of the line whose setup is the hardest, and take
+   it through every check before you draft the rest. Give it its Probe
+   (step 5 or 6), try it on H0 (step 7) and read why it fails. When the Goal
+   has a model, run the statechart tool and read whether it predicts the
+   example. Then a refusal of H0, or an act the tool cannot walk, shows on
+   one example, not on every one.
 5. **Give the generic Probe to each example it can run.** The generic Probe,
    [probe/run](probe/run), runs `$HYP_RUN` in a copy of the subject, prints its
    stdout, then a last line `exit N`. It can run an example when the example's
