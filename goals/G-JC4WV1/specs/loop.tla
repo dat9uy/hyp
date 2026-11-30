@@ -345,6 +345,13 @@ Next ==
 
 Spec == Init /\ [][Next]_vars
 
+\* The bound of the chart config only, loop-chart.cfg: one move of the tip,
+\* at most one failing Hypothesis on H0 and none on newer code, and no read,
+\* draft or prune. The check config sets no bound.
+ChartBound == /\ tip # "t2" /\ seen = "none" /\ ~drafted /\ ~gone
+              /\ spec.first = "none" /\ fails["newer"] = 0 /\ fails["h0"] <= 1
+              /\ ~pushed
+
 \* source: G-JC4WV1:line-9
 OpenMeansAgreed == LoopState \in {"open", "selected"} =>
                        h0 \in agreesOn /\ \A e \in placed : Agrees(e)

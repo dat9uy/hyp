@@ -1,0 +1,16 @@
+---
+title: "Own path compares the commit's tree with H0's"
+---
+stateDiagram-v2
+  s0: before the run
+  s1: the run is refused by Own path
+  s2: the run is recorded
+  s3: the land is refused: newer default code
+  s4: the land is refused by Own path
+  s5: the commit is landed
+  [*] --> s0
+  s0 --> s1: the runner runs a commit that changes a file H0 holds under goals/
+  s0 --> s2: the runner runs its commit
+  s2 --> s3: the owner lands the commit
+  s2 --> s4: the owner lands the commit
+  s2 --> s5: the owner lands the commit
