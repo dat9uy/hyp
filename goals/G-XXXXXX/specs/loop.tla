@@ -302,14 +302,14 @@ Next ==
 
 Spec == Init /\ [][Next]_vars
 
-\* source: G-XXXXXX:line-10
+\* source: G-XXXXXX:line-9
 OpenMeansAgreed == LoopState \in {"open", "selected"} =>
                        h0 \in agreesOn /\ \A e \in placed : Agrees(e)
 
-\* source: G-XXXXXX:line-10
+\* source: G-XXXXXX:line-9
 SelectedMetEverywhere == Selected \in {"none", "met"}
 
-\* source: G-XXXXXX:line-10
+\* source: G-XXXXXX:line-9
 BudgetThree == RunsRun <= 3 \/ LoopState \notin {"open", "selected"}
 
 \* Evidence is about the one H0 the open read, the tip at that open: no run
@@ -334,7 +334,7 @@ RefusalHoldsBoth == refused # NoRefusal => refused.verdict # "none"
 \* source: G-XXXXXX:line-1, G-XXXXXX:line-6
 NoGitBeforeLand == files \in {"none", "onLanded"}
 
-\* source: G-XXXXXX:line-9
+\* source: G-XXXXXX:line-8
 NoHypCommit == ~hypCommit
 
 \* source: G-XXXXXX:line-7
@@ -344,10 +344,10 @@ PruneKeepsWork == gone => LoopState \in {"written", "ended"}
 PruneLosesOnlyNamed ==
     gone /\ (LoopState = "written" \/ (landed # "none" /\ ~pushed)) => named
 
-\* source: G-XXXXXX:line-10
+\* source: G-XXXXXX:line-9
 HeadNamesKnown == spec.head \subseteq States
 
-\* source: G-XXXXXX:line-10
+\* source: G-XXXXXX:line-9
 StatesFirst == spec.first \in {"none", "states"}
 
 =============================================================================
