@@ -1,6 +1,6 @@
 -- words --
 Only the owner adds a Goal.
-Rows: move runner-acts
+Rows: guard Owner acts; state absent
 -- input/h0/greeting --
 hello
 -- input/q/line-1/a.txtar --

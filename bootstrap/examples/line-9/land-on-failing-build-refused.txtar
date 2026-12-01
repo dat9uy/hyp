@@ -1,6 +1,6 @@
 -- words --
 A land needs every example met on the bytes it names, and a refused land writes nothing.
-Rows: move land-failing
+Rows: guard Met
 -- input/h0/greeting --
 hello
 -- input/b3/greeting --
@@ -26,6 +26,6 @@ refused: Met: greet line-1/a is failed on build=
 -- floor: contains --
 land exit 1
 -- floor: contains --
-state: open
+state: open none
 -- floor: contains --
 verdict lines in status: 1

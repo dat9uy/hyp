@@ -1,6 +1,6 @@
 -- words --
 A land on bytes with no verdict yet runs every example on them first.
-Rows: move land
+Rows: move land; state landed
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --

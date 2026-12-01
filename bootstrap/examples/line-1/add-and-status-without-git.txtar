@@ -19,6 +19,6 @@ export HYP_STORE=store HYP_ACTOR=owner
 -- floor: contains --
 added greet with H0 build=
 -- floor: contains --
-state: open
+state: open none
 -- ceiling --
 git

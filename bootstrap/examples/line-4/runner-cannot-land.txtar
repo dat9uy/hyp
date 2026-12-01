@@ -1,6 +1,6 @@
 -- words --
 Only the owner lands a Goal.
-Rows: move runner-acts
+Rows: guard Owner acts
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --
@@ -26,4 +26,4 @@ refused: Owner acts
 -- floor: contains --
 land exit 1
 -- floor: contains --
-state: open
+state: open selected

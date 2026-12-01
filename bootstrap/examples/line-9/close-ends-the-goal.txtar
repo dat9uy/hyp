@@ -1,6 +1,6 @@
 -- words --
 The owner closes a Goal, and it allows no act after that.
-Rows: move close
+Rows: move close; state closed
 -- input/h0/greeting --
 hello
 -- input/q/line-1/a.txtar --

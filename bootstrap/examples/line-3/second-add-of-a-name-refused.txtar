@@ -1,6 +1,6 @@
 -- words --
 A store holds each Goal name once.
-Rows: move add-name-taken
+Rows: rule names
 -- input/h0/greeting --
 hello
 -- input/q/line-1/a.txtar --
@@ -23,4 +23,4 @@ refused: greet exists
 -- floor: contains --
 second add exit 1
 -- floor: contains --
-greet: open, stop: none
+greet: open none

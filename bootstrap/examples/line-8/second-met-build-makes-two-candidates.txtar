@@ -1,16 +1,12 @@
 -- words --
-A Goal gets three builds since its latest place.
-Rows: move run-fourth; stop budget used
+A second build that meets every example moves the Goal to open two candidates.
+Rows: move run-meets; move run-meets-again; state open two candidates
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --
 hi there
--- input/b3/greeting --
-hey
--- input/b4/greeting --
-yo
--- input/b5/greeting --
-hola
+-- input/b2/greeting --
+oh hi
 -- input/q/line-1/a.txtar --
 >-- words --
 >The greeting says hi.
@@ -23,12 +19,14 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
 for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
 export HYP_STORE=store HYP_ACTOR=owner
 ./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
-for b in b3 b4 b5; do HYP_ACTOR=bot ./hyp run greet $b > /dev/null; done
+HYP_ACTOR=bot ./hyp run greet b1 > /dev/null
+./hyp status greet | grep "^state:" | sed "s/^/after b1, /"
+HYP_ACTOR=bot ./hyp run greet b2 > /dev/null
 ./hyp status greet
-HYP_ACTOR=bot ./hyp run greet b1; echo "fourth run exit $?"
 -- floor: contains --
-stop: budget used
+after b1, state: open selected
 -- floor: contains --
-refused: Budget: greet has used 3 builds since its latest place
+state: open two candidates
 -- floor: contains --
-fourth run exit 1
+  HYP_ACTOR=owner hyp land greet b1
+  HYP_ACTOR=owner hyp land greet b2

@@ -1,6 +1,6 @@
 -- words --
 Two copies of one store merge when the files of one are copied into the other.
-Rows: rule store; stop two candidates
+Rows: rule store; state open two candidates
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --
@@ -25,6 +25,8 @@ HYP_ACTOR=bot HYP_STORE=copy ./hyp run greet b2 > /dev/null
 cp -R copy/. store/
 ./hyp status greet
 -- floor: contains --
-builds: 2 of 3 since the latest place
+state: open two candidates
 -- floor: contains --
-stop: two candidates
+HYP_ACTOR=owner hyp land greet b1
+-- floor: contains --
+HYP_ACTOR=owner hyp land greet b2

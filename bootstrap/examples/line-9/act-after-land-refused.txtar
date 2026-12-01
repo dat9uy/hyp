@@ -1,6 +1,6 @@
 -- words --
 No act follows a land.
-Rows: move after-end
+Rows: guard Not ended
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --

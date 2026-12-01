@@ -1,6 +1,6 @@
 -- words --
 A verdict names its example, its build and its judge, each by hash.
-Rows: rule print; move run-new
+Rows: rule print; move run-meets
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --

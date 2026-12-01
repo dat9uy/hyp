@@ -23,8 +23,8 @@ c=$(git -C r rev-parse HEAD)
 x=$(cd r && HYP_ACTOR=bot HYP_STORE=../store ../hyp run greet "$c" | grep -o 'build=[0-9a-f]*' | sort -u)
 y=$(HYP_ACTOR=bot ./hyp run greet b1 | grep -o 'build=[0-9a-f]*' | sort -u)
 [ -n "$y" ] && [ "$x" = "$y" ] && echo "one build: $y"
-./hyp status greet
+echo "verdict lines in status: $(./hyp status greet | grep -cE '^ *(met|failed) greet ')"
 -- floor: contains --
 one build: build=
 -- floor: contains --
-builds: 1 of 3 since the latest place
+verdict lines in status: 2

@@ -12,8 +12,8 @@
 # with a statement put first in one or more guard functions.
 set -u
 J=fa9fc3e6ff5e8cc24b0284003f488d58fe1d1a18f0a7c5b9c7f93171ccf5e98e
-E=50b8093969321fe078463d595aa46df6745ff82d771dea54e9abbfded46d1a4e
-GUARDS='OwnerActs Lines Kind AddsOnly Stable Budget Met NotEnded'
+E=bfe65b8c94c0cc0160d99b77f8b610c69f8f65363c94147857730c7e5be68318
+GUARDS='OwnerActs Lines Kind AddsOnly Stable Met NotEnded'
 G=plans/gate
 
 fail() { echo "GATE FAIL: $*"; exit 1; }
@@ -42,14 +42,14 @@ mkdir -p "$G"
 [ "$( (cd bootstrap && find examples -type f | LC_ALL=C sort | xargs shasum -a 256) | shasum -a 256 | cut -c 1-64)" = "$E" ] ||
 	fail "V1: bootstrap/examples differs from its frozen hash"
 
-# Rows. Every stop and move line of the spec names an example that checks it.
+# Rows. Every state, move and guard line of the spec names an example that checks it.
 awk 'FNR == 1 { w = 0 } /^-- words --$/ { w = 1; next } w && /^Rows: / { n = split(substr($0, 7), a, "; "); for (i = 1; i <= n; i++) print a[i] } /^-- / { w = 0 }' $EX |
 	sort -u > "$G/tags.txt"
-sed -n '/^-- floor: equals --$/,$p' bootstrap/examples/line-10/spec-prints-the-machine.txtar | grep -E '^(stop|move) ' |
+sed -n '/^-- floor: equals --$/,$p' bootstrap/examples/line-10/spec-prints-the-machine.txtar | grep -E '^(state|move|guard) ' |
 	sed 's/:.*//' | sort -u > "$G/rows.txt"
 comm -23 "$G/rows.txt" "$G/tags.txt" > "$G/untested.txt"
 [ -s "$G/untested.txt" ] && fail "rows: no example names $(tr '\n' ',' < "$G/untested.txt")"
-pass "V1 freeze, and every stop and move row has an example"
+pass "V1 freeze, and every state, move and guard row has an example"
 
 if [ "${1:-}" = h0 ]; then
 	if [ -e cmd ] || [ -e internal ]; then fail "V2: kernel code exists; the baseline runs before any code"; fi
@@ -89,7 +89,7 @@ pass "V8 words"
 
 # V4. Twins: with every guard allowing, each refusal example fails;
 # with every guard refusing, each example that expects no refusal fails.
-R=$(grep -l -E '^refused: (Owner acts|Lines|Kind|Adds only|Stable|Budget|Met|Not ended):' $EX)
+R=$(grep -l -E '^refused: (Owner acts|Lines|Kind|Adds only|Stable|Met|Not ended):' $EX)
 A=$(awk '/^-- ceiling --$/ { c = 1; next } c && $0 == "refused" { print FILENAME } { c = 0 }' $EX | sort -u)
 m=$(mutant allow-all)
 for g in $GUARDS; do inject "$m" "guard$g" 'return nil'; done

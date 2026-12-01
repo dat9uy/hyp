@@ -1,6 +1,6 @@
 -- words --
 A gap example that H0 already meets is refused.
-Rows: move kind
+Rows: guard Kind
 -- input/h0/greeting --
 hi
 -- input/q/line-1/a.txtar --
