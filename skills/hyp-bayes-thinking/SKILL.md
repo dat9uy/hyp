@@ -2,7 +2,7 @@
 name: hyp-bayes-thinking
 description: "Read a design through Bayes: the prior the owner states, evidence that can give both answers, an update that is derived and not argued, what the evidence misses, and what stops the loop. Keeps the design of a system that tests, measures or improves itself from drifting into checks that cannot fail, ratio scores, rankings, reruns that teach nothing, or objects invented to fill a slot. Use when designing or reviewing how a system checks, measures, reruns or improves its own work, when the owner asks for a Bayes lens or the Bayes philosophy, or inside hyp-rethinking to find breaks and requirements. Not for computing probabilities or statistics, and not for choosing between approaches, which hyp-rethinking owns."
 metadata:
-  version: 1.2.0
+  version: 1.3.0
 ---
 
 # Bayes thinking
@@ -77,10 +77,15 @@ gives the event behind each.
   on its own idea of "correct" is evidence that pretends to be the prior. The
   owner's approval does not change that: an approved agent idea is still the
   agent's. Only the owner adds a want; an agent may ask.
+- **The judge must not share the reasoning it judges.** A judge built from the
+  same ideas as the candidate passes what those ideas got wrong. Name what the
+  judge and the candidate share; a shared source is a break.
 - **Find the hidden translation.** Between the owner's words and a verdict,
   someone turns words into something a machine runs. Name who writes it and
   what makes it trusted. An empty answer is a break. A healthy translation is
-  plain data the owner can read: see `references/specification-by-example.md`.
+  plain data the owner can read and map to the model it checks. Output the
+  owner can read but cannot map to a state or rule still hides the
+  translation. See `references/specification-by-example.md`.
 - **A verdict is a fact; what it means is the owner's.** No agent judges
   whether a verdict is what the owner meant, and the owner never judges code.
 - **One slot, one concept.** When one stored thing fills two slots, such as

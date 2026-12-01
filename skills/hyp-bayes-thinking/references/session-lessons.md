@@ -89,6 +89,18 @@ owner's own words; the rest is a summary.
 - **Taught:** only the owner adds a want. An agent's idea of "correct" stays the
   agent's, also after the owner approves it.
 
+## The judge must not share the reasoning it judges
+
+- **Proposed:** the old version of the system judges the new version that
+  replaces it.
+- **Owner said:** no, because of "the leak of reasoning" from the old version
+  into the new version's architecture, and "that's include the skill".
+- **Event:** the owner then removed the old version's code, records and skills
+  from the new build's workspace. The build starts from one clean handoff.
+- **Taught:** a judge built from the same ideas as the candidate passes what
+  those ideas got wrong. Name what the judge and the candidate share before
+  the judge runs.
+
 ## Find the hidden translation
 
 - **Event:** after three drafts failed, the owner called the stored case itself
@@ -98,6 +110,24 @@ owner's own words; the rest is a summary.
 - **Taught:** the case joined the owner's want and an agent's translation of it
   in one row. Specification by example splits them: examples the owner reads,
   code that records outputs, and a fixed comparison that the system owns.
+
+## Plain data must map to the model it checks
+
+This lesson is behind the last two sentences of "Find the hidden translation"
+in SKILL.md.
+
+- **Event:** the first examples of a new build were plain text files of
+  commands and their command-line output. An agent had asked the owner whether
+  each check pins the want or only the wording.
+- **Owner said:** "I cannot judge 'Does the check pin what I care about, or
+  only the wording?'", because the output "is just cli output". So the owner
+  "cannot know if the fresh session agent could understand the idea". The
+  system's core idea is a "state machine based on the status of problem space
+  and solution space", and the examples did "not reflect what state machine
+  should be".
+- **Taught:** plain data is not enough. The owner must be able to map each
+  example to the state or rule it checks. Output that the owner can read but
+  cannot map still hides the translation.
 
 ## A verdict is a fact; what it means is the owner's
 

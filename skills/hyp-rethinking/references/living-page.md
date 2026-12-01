@@ -84,6 +84,8 @@ back up one page at a time.
 
 - Go down when the owner asks to rethink one fact of the page. Also go down when you
   cannot back a claim from the code, the spec or the model: that gap is the next event.
+  Also go down when a part of an approach fits no state or move, as step 6 of SKILL.md
+  says: that part is the child page's concept.
 - The fact gets a new page with a new id. Its section 1 names the parent page and the
   parent item as its event, in that item's `source`.
 - On the parent, the item that raised the fact stays Open, and its source names the new

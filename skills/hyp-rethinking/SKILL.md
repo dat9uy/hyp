@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.4.0
+  version: 2.5.0
 ---
 
 # Rethinking
@@ -88,6 +88,21 @@ rethink below only when a slot has no home, or the owner asks for it.
    When the owner asks for a combination of two approaches, add it as a fourth approach
    with the same table and diagram, and say which of its steps come from which. The
    first three still differ in kind.
+   - **Every approach is states and moves.** A state is derived from recorded events;
+     a move takes one act from state A to state B. A state names one condition. A
+     condition shared by several states is their parent state, drawn once. A flat state
+     that joins two independent conditions, or one that names its own act, is not
+     atomic: split it. A part that fits no state or move becomes a smaller concept for
+     its own rethink, never prose.
+
+     Owner, 2026-12-01, on the states of one page: "should 'selected' be state anyway,
+     since 'open selected' = 'exactly one build meets every example' sounds like a mix
+     of two state to me"; "the state 'landed` = 'the owner landed a build that meets
+     every example' sounds self-referring logic to me"; "What is the 'result', outside
+     of meaning that 'result' is just another state?". Then: "either it should be
+     represent as state machine, if you cannot, your idea is not atomic enough, and it
+     worth another sub-agent of /hyp-rethinking to split the idea more. don't use prose
+     to fill the gap".
 7. **Prefer what exists.** When an approach lands on an existing concept of the system,
    say so and reuse it. Two approaches that collapse into one existing concept become
    one approach; name why.
@@ -163,6 +178,8 @@ read `references/section-grill.md`.
 - Every "today" claim has a source the reader can check, and was checked this session.
 - The three approaches differ in kind, and each shows the event run under it, in words and
   in a diagram on the shared canvas. Section 8 holds a visual comparison.
+- Each approach is written as states and moves, as step 6 says. A part that fits
+  neither went to a child page, not into prose.
 - `scripts/check_items.py` exits 0 on the data file, and the page is drawn from it.
 - Every claim carries a source tag, every sentence passes the "The voice"
   rules of the hyp-grill skill's `voice.md` (a sentence has one main clause and 25 words

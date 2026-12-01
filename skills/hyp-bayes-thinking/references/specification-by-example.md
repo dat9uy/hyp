@@ -19,7 +19,7 @@ code, part of the prior is a reading the owner never stated and cannot check.
 
 | Slot | What specification by example gives |
 |---|---|
-| **Prior** | The owner's key examples, one per want, in plain data. The translation is now part of the prior the owner can read. |
+| **Prior** | The owner's key examples, one per want, in plain data. The owner can read each one and map it to the state or rule of the model it checks, so the translation is now part of the prior. |
 | **Evidence** | An example run on a real candidate. The example states what the pass looks like before any run; the baseline shows the fail. |
 | **Update** | The tool compares the actual output with the expected output by a fixed rule. The code that runs an example records the output and gives no verdict. |
 | **Miss** | A real output that no example decides. The owner settles it by choosing between concrete outputs; the choice becomes a new example. |
