@@ -1,0 +1,63 @@
+-- words --
+The spec prints the machine the code enforces: commands, guards, events, stops, moves, exits and rules.
+Rows: command spec
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+./hyp spec
+-- floor: equals --
+command add: owner; checks Owner acts, name, form, Lines, Kind; writes add and result events
+command place: owner; checks Owner acts, name, Not ended, form, Lines, Adds only, Kind; writes place and result events
+command run: any actor; checks name, Not ended, Budget, Stable; writes result events
+command land: owner; checks Owner acts, name, Not ended, Met; writes result and land events
+command close: owner; checks Owner acts, name, Not ended; writes a close event
+command try: a read; runs draft examples on a build; writes nothing
+command status: a read; checks name when given; prints every Goal, or one Goal with its stop and the acts it allows
+command spec: a read; prints this machine; takes no argument and reads no store
+command help: a read; prints one usage line for each command
+command version: a read; prints the judge hash
+guard Owner acts: only the owner adds, places, lands and closes
+guard Lines: 1 to 10 lines with a gap line; each example names a line; at the add, each line has an example
+guard Kind: on H0, each new gap example fails and each new guard example is met
+guard Adds only: a place never changes an example that is already placed
+guard Stable: one example on one build by one judge gives one verdict
+guard Budget: a run names a new build only while fewer than 3 builds are used since the latest place
+guard Met: a land needs every example met on the build it names
+guard Not ended: no act follows a land or a close
+event add: the Goal's name, words, lines, H0 and examples
+event place: the examples a place adds
+event result: one verdict of one example on one build by one judge
+event land: the build a Goal landed on
+event close: why the owner closed a Goal
+stop none: open; no build meets every example, and fewer than 3 builds are used; status offers run, place and close
+stop selected: open; exactly one build meets every example; status offers land, place and close, and run while builds remain
+stop two candidates: open; two or more builds meet every example; status offers land for each, place and close, and run while builds remain
+stop budget used: open; no build meets every example, and 3 builds are used; status offers place and close
+move add: no Goal of that name; the owner adds one that passes form, Lines and Kind -> open; 0 builds used; stop none
+move add-name-taken: a Goal of that name exists, open or ended; the owner adds that name -> refused: NAME exists
+move runner-acts: any state; a runner adds, places, lands or closes -> refused: Owner acts
+move form: an add or a place; an example breaks the form -> refused: form
+move lines: an add or a place; the lines, or the line an example names, break Lines -> refused: Lines
+move kind: an add or a place; a new gap example is met on H0, or a new guard example fails on it -> refused: Kind
+move place: open; the owner places new examples that pass form, Lines and Kind -> open; 0 builds used; stop none
+move place-nothing-new: open; the owner places only examples already placed -> placed 0; nothing written
+move place-changed: open; the owner places a changed version of a placed example -> refused: Adds only
+move run-new: open, fewer than 3 builds used; a run names a build not used since the latest place -> one more build used
+move run-fourth: open, 3 builds used; a run names a build not used since the latest place -> refused: Budget
+move run-again: open; a run names a build used since the latest place, with the same verdicts -> nothing new written
+move run-unstable: open; a run gives a second verdict for one example, build and judge -> refused: Stable
+move land: open; the owner lands a build met on every example, run first where it has no verdict -> landed
+move land-failing: open; the owner lands a build that fails an example -> refused: Met; nothing written
+move close: open; the owner closes -> closed
+move after-end: landed or closed; a run, or any act of the owner -> refused: Not ended
+move read: any state; try, status, spec, help or version -> nothing written
+exit 0: done
+exit 1: refused
+exit 2: bad arguments; HYP_STORE or HYP_ACTOR not set; or a BUILD that names nothing
+exit 3: the environment failed: sh or git missing, or a store file hyp cannot read or write
+rule print: hyp prints only names it was given, hashes of bytes, counts and its own words
+rule store: one file per event, never changed; copying one store's files into another merges them
+rule builds: a build is a folder or a commit, named by the hash of its files and their modes
+rule examples: an example is met when every floor and every ceiling holds on its output
+rule candidates: a candidate is a build other than H0 met on every example; builds count since the latest add or place
+rule actors: HYP_ACTOR names the actor; the name owner is the owner, and any other name is a runner
+exit 0

@@ -1,5 +1,6 @@
 -- words --
 A try runs draft examples on a build, needs no store and writes nothing.
+Rows: command try; move read
 -- input/b1/greeting --
 hi there
 -- input/q/line-1/a.txtar --

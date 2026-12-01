@@ -1,5 +1,6 @@
 -- words --
 A commit and a folder that hold the same bytes are one build.
+Rows: rule builds; move run-again
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --

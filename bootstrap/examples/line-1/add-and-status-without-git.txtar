@@ -1,5 +1,6 @@
 -- words --
 In a folder with no git repository, the owner adds a Goal and reads its status.
+Rows: move add
 -- input/h0/greeting --
 hello
 -- input/q/line-1/a.txtar --

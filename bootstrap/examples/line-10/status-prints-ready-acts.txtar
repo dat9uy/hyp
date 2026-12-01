@@ -1,5 +1,6 @@
 -- words --
 Status prints each allowed act as a line that runs as it is.
+Rows: command status; stop selected; move land
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --

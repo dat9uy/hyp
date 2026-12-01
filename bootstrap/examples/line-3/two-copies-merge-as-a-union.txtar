@@ -1,5 +1,6 @@
 -- words --
 Two copies of one store merge when the files of one are copied into the other.
+Rows: rule store; stop two candidates
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --

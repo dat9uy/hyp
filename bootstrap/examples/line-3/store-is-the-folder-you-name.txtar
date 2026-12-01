@@ -1,5 +1,6 @@
 -- words --
 The store is the folder that HYP_STORE names, and an act needs one.
+Rows: rule store; exit 2
 -- input/h0/greeting --
 hello
 -- input/q/line-1/a.txtar --

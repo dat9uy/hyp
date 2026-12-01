@@ -1,5 +1,6 @@
 -- words --
 A place of an example that is already placed adds nothing.
+Rows: move place-nothing-new
 -- input/h0/greeting --
 hello
 -- input/q/line-1/a.txtar --

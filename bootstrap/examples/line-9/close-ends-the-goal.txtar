@@ -1,5 +1,6 @@
 -- words --
 The owner closes a Goal, and it allows no act after that.
+Rows: move close
 -- input/h0/greeting --
 hello
 -- input/q/line-1/a.txtar --

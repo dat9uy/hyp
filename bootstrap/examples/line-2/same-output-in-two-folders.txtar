@@ -1,5 +1,6 @@
 -- words --
 The same acts in two folders print the same bytes.
+Rows: rule print; stop selected
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --

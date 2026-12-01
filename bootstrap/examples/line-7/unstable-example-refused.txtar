@@ -1,5 +1,6 @@
 -- words --
 An example that gives a second verdict on the same build is refused.
+Rows: move run-unstable
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --

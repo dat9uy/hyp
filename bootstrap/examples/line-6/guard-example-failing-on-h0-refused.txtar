@@ -1,5 +1,6 @@
 -- words --
 A guard example that fails on H0 is refused.
+Rows: move kind
 -- input/h0/greeting --
 yo
 -- input/q/line-1/a.txtar --

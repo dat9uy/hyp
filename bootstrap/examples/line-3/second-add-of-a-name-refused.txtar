@@ -1,0 +1,26 @@
+-- words --
+A store holds each Goal name once.
+Rows: move add-name-taken
+-- input/h0/greeting --
+hello
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex
+echo "second add exit $?"
+./hyp status
+-- floor: contains --
+refused: greet exists
+-- floor: contains --
+second add exit 1
+-- floor: contains --
+greet: open, stop: none

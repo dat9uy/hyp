@@ -1,0 +1,31 @@
+-- words --
+The spec takes no argument and prints the same bytes with or without a store.
+Rows: command spec; move read
+-- input/h0/greeting --
+hello
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
+./hyp spec > with-store.out
+(unset HYP_STORE HYP_ACTOR; ./hyp spec > without-store.out)
+cmp -s with-store.out without-store.out && echo "spec prints the same bytes with or without a store"
+./hyp spec greet > /dev/null 2>&1; echo "spec with an argument: exit $?"
+./hyp help > /dev/null; echo "help exit $?"
+./hyp version | grep -qE '^hyp [0-9a-f]{12}$' && echo "version is one hash"
+-- floor: contains --
+spec prints the same bytes with or without a store
+-- floor: contains --
+spec with an argument: exit 2
+-- floor: contains --
+help exit 0
+-- floor: contains --
+version is one hash

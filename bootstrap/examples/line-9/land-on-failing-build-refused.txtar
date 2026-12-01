@@ -1,5 +1,6 @@
 -- words --
-A land needs every example met on the bytes it names.
+A land needs every example met on the bytes it names, and a refused land writes nothing.
+Rows: move land-failing
 -- input/h0/greeting --
 hello
 -- input/b3/greeting --
@@ -18,10 +19,13 @@ export HYP_STORE=store HYP_ACTOR=owner
 ./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
 ./hyp land greet b3
 echo "land exit $?"
-./hyp status greet
+./hyp status greet > status.out; cat status.out
+echo "verdict lines in status: $(grep -cE '^ *(met|failed) greet ' status.out)"
 -- floor: contains --
 refused: Met: greet line-1/a is failed on build=
 -- floor: contains --
 land exit 1
 -- floor: contains --
 state: open
+-- floor: contains --
+verdict lines in status: 1

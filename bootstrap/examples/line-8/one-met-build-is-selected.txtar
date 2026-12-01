@@ -1,5 +1,6 @@
 -- words --
 One build met on every example is selected, and H0 is not counted.
+Rows: move run-new; stop selected; rule candidates
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --
