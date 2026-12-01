@@ -24,12 +24,12 @@ object with these fields, and no others:
 
 | Field | Holds |
 |---|---|
-| `id` | The page id, such as `finding-key`. Every item id starts with it and a dash. The id stays the same when the page is rewritten, so an item id and the issue drawn from the page still name the same item. |
+| `id` | The page id, such as `finding-key`. Every item id starts with it and a dash. The id stays the same when the page is rewritten, so an item id names the same item in every version of the page. |
 | `title` | Optional. The page title. |
 | `concept` | Optional. The concept's name, as the diagrams label it. |
 | `items` | Every claim of the page, in reading order. |
 | `parties` | The parties of the shared canvas, each `{"id", "label"}`, declared once. |
-| `approaches` | The three approaches, each with where the concept sits and its steps. |
+| `approaches` | The three approaches, each with where the concept sits, its steps and its state diagram. |
 | `diagrams` | Optional. Diagrams of the event that are not the shared canvas, such as a commit graph. |
 
 An item is `{"id", "tag", "date", "text", "section", "source", "findings"}`. The tag is
@@ -40,7 +40,7 @@ reader checks the item, such as a path with its line, a commit or a finding id; 
 shows it after the text. `findings` is optional: the ids of the findings the item rests
 on.
 
-Three rules `scripts/check_items.py` checks:
+Four rules `scripts/check_items.py` checks:
 
 - **The page opens with a picture of the problem.** The data holds at least one diagram
   of section 0. The page draws it in a block above "1. The event". A page with none is
@@ -68,33 +68,88 @@ draws each bar to scale with its number, marks "over" on each bar above the limi
 draws the limit as a line. A bar or a limit with no number is refused
 (`bar-number-missing`).
 
-An approach is `{"name", "concept_at", "steps", "caption", "table"}`. `concept_at` is
-the id of the party where the concept lives. `steps` are the numbered steps of the
-event: a text, or `{"text", "from", "to", "mark"}`, where `from` and `to` are party ids
-and `mark` is `caught` or `missed`; such a step is drawn as a numbered arrow.
-`caption` and `table` are optional: `table` maps each row of the approach table to its
-text. An approach gives no positions and no colors: the script draws each diagram on
-the one canvas, so only the concept moves.
+An approach is `{"name", "concept_at", "steps", "caption", "table", "state_diagram"}`.
+`concept_at` is the id of the party where the concept lives. `steps` are the numbered
+steps of the event: a text, or `{"text", "from", "to", "mark"}`, where `from` and `to`
+are party ids and `mark` is `caught` or `missed`; such a step is drawn as a numbered
+arrow. `caption` and `table` are optional: `table` maps each row of the approach table
+to its text. `state_diagram` is required; the next section gives its form. An approach
+gives no positions and no colors: the script draws each diagram on the one canvas, so
+only the concept moves.
+
+### The state diagram
+
+`state_diagram` holds the approach's states and moves, as step 6 of SKILL.md says. It
+is `{"states", "moves", "caption"}`, and `caption` is optional.
+
+- A state is `{"name", "condition", "events", "parent"}`. `condition` is the one
+  condition the state names. `events` lists the recorded events it is derived from.
+  `parent` is optional: it names the state whose condition this state shares.
+- A move is `{"act", "from", "to"}`, and `from` and `to` name declared states. A move
+  with the same `from` and `to` keeps the state. A move from a parent is a move from
+  each of its children.
+
+The page draws the diagram under the approach's canvas in section 7, and small in
+section 8. A parent is a frame around its children, drawn once, with its name at the
+bottom. A move from a parent leaves its frame. Each arrow carries the name of its act;
+moves with the same `from` and `to` share one arrow. A table of each state's condition
+and events follows the diagram. The data gives no positions: the script places each
+box, arrow and label, and no label touches a box, a line or another label.
+
+`scripts/check_items.py` refuses:
+
+- an approach with no state diagram (`states-missing`);
+- a state with no condition, or with no event it is derived from (`condition-missing`,
+  `events-missing`);
+- a parent that is not declared, a loop of parents, or a parent of one state
+  (`parent-unknown`, `parent-cycle`, `parent-one-child`);
+- a move with no act, or with a `from` or `to` that is not declared (`act-missing`,
+  `state-unknown`);
+- a state with the name of an act, which names its own act (`state-names-act`);
+- a move drawn more than once: the same move twice, a child that repeats a move of its
+  parent, or a move that every child of a parent makes, which is the parent's move
+  (`move-repeated`);
+- more than one state that no move enters from outside it; only the start state has no
+  move in (`state-unreached`).
+
+The checker cannot tell whether a state names one condition, or whether its events are
+recorded ones. Read each condition: a state that joins two independent conditions is
+two states.
 
 ```json
-{"id": "demo", "concept": "the key",
- "items": [{"id": "demo-I1", "tag": "Owner said", "date": "2026-11-27",
+{"id": "demo", "concept": "the run",
+ "items": [{"id": "demo-I1", "tag": "Owner said", "date": "2026-12-01",
             "text": "Keep the words of the owner.", "section": 1},
-           {"id": "demo-I2", "tag": "Fact", "date": "2026-11-27", "section": 1,
-            "text": "A runner who branches from main meets the refusal.",
-            "source": "F-1NG9VB", "findings": ["F-1NG9VB"]},
-           {"id": "demo-I3", "tag": "Fact", "date": "2026-11-27", "section": 2,
-            "text": "H0 is the commit a Goal starts from.", "source": "docs/glossary.md"}],
- "diagrams": [{"id": "problem", "section": 0, "caption": "The branch is refused",
-               "nodes": [{"id": "main", "label": "main"}, {"id": "refused", "label": "refused"}],
-               "edges": [{"from": "main", "to": "refused"}]},
-              {"id": "commits", "section": 1, "caption": "Refused: branch from main",
-               "nodes": [{"id": "h0", "label": "H0"}, {"id": "fix", "label": "fix"}],
-               "edges": [{"from": "h0", "to": "fix"}]}],
+           {"id": "demo-I2", "tag": "Fact", "date": "2026-12-01", "section": 1,
+            "text": "The owner meets the refusal at the first land.",
+            "source": "F-1", "findings": ["F-1"]},
+           {"id": "demo-I3", "tag": "Fact", "date": "2026-12-01", "section": 2,
+            "text": "A candidate is a build that meets every example.",
+            "source": "docs/glossary.md"}],
+ "diagrams": [{"id": "problem", "section": 0, "caption": "The land is refused",
+               "nodes": [{"id": "land", "label": "land"}, {"id": "refused", "label": "refused"}],
+               "edges": [{"from": "land", "to": "refused"}]},
+              {"id": "event", "section": 1, "caption": "Refused: a land with no run",
+               "nodes": [{"id": "add", "label": "add"}, {"id": "land", "label": "land"}],
+               "edges": [{"from": "add", "to": "land"}]}],
  "parties": [{"id": "owner", "label": "Owner"}, {"id": "tool", "label": "Tool"}],
- "approaches": [{"name": "A", "concept_at": "owner",
-                 "steps": [{"text": "The owner writes the key.", "from": "owner",
-                            "to": "tool", "mark": "caught"}]}]}
+ "approaches": [{"name": "A", "concept_at": "tool",
+                 "steps": [{"text": "The owner lands the build.", "from": "owner",
+                            "to": "tool", "mark": "caught"}],
+                 "state_diagram": {
+                   "states": [
+                     {"name": "absent", "condition": "No add for the Goal.", "events": ["add"]},
+                     {"name": "open", "condition": "An add, and no land or close.",
+                      "events": ["add", "land", "close"]},
+                     {"name": "unmet", "parent": "open", "condition": "No build meets every example.",
+                      "events": ["place", "result"]},
+                     {"name": "met", "parent": "open", "condition": "A build meets every example.",
+                      "events": ["place", "result"]},
+                     {"name": "landed", "condition": "A land event.", "events": ["land"]}],
+                   "moves": [{"act": "add", "from": "absent", "to": "unmet"},
+                             {"act": "place", "from": "open", "to": "unmet"},
+                             {"act": "run-meets", "from": "unmet", "to": "met"},
+                             {"act": "land", "from": "met", "to": "landed"}]}}]}
 ```
 
 ## The approach table
@@ -126,10 +181,12 @@ are one picture with one part moved, not three pictures.
   approach catches it (✓) or misses it (✗), at the point where that happens.
 - **One caption.** A sentence under each diagram: "Here, <concept> lives in <place>."
 - **Section 8 repeats them small.** The three diagrams sit in one row above the table, so
-  the owner compares them in one look. The table marks each event row caught or missed.
+  the owner compares them in one look. The three state diagrams sit in a second row. The
+  table marks each event row caught or missed.
 - **Mechanics.** `scripts/draw_page.py` draws each diagram as inline SVG on the page's
-  theme tokens, from the parties and steps of the data file. In Markdown, use a Mermaid
-  flowchart per approach with the same node ids in all three.
+  theme tokens, from the parties, steps and state diagrams of the data file. In
+  Markdown, use a Mermaid flowchart per approach with the same node ids in all three,
+  and a Mermaid `stateDiagram-v2` per approach, with a composite state for each parent.
 - **Look at it rendered.** No label, mark or arrow may cross a shape or another label. A
   highlighted concept drawn on top of an existing box hides that box's name. Render the
   page when a browser is available and fix overlaps; otherwise say you did not look.
@@ -156,18 +213,22 @@ Three variants of one answer (three field names, three triggers) do not count.
 
 ## Worked example, compressed
 
-Concept: DesignQuestion in a hypothesis tree. Event: a run's top question copied the Goal
-title, and its parts had moved to other nodes.
+Concept: the run, the act that moves a Goal from unmet to met. Event: a draft drew
+"open selected" as a state that waits for the owner, and the owner asked "what act will
+change something from unmet".
 
-- Breaks: it is asked, not found; the top question copies the Goal; its scope is a topic;
-  it owns nothing of its own; it belongs to neither problem nor solution side.
-- Cleared: adding a question on judgment; Goal completion through top-level questions;
-  five states with ten reasons; sub-questions that block a select.
-- Kept as given: the select is the gate; the owner chooses trade-offs.
-- Must keep: found from a Result; an exact scope; grows in place; the finish line is the
-  Goal's lines; works for build and discovery Goals.
-- Approaches: a small branch node between Hypotheses; a branch calculated from two
-  children that cite the same Result; the branch as the Experiment that separates its
-  sides.
-- Lean: the node, with one hard rule (no branch without the Result that showed it), and
-  the measure and decider left to the Experiment.
+- Breaks: "open selected" names a choice, but no act selects and no event holds one;
+  two acts move a Goal to a candidate; a refused land loses the verdicts it gave; the
+  stored failures are a sample that the runner chose.
+- Cleared: the states open selected and open two candidates; the moves that count
+  candidates; a land from any open state.
+- Kept as given: only the owner adds, places, lands and closes; a try writes nothing.
+- Must keep: a move takes one act from one state to another, and a refusal is no move;
+  each state is calculated from recorded events only; a land names one build.
+- Approaches: A, the run stores every verdict; B, the run admits a candidate, and a
+  failing run is no move; C, the land is the run, so open has no children.
+- State diagram of A: absent; open, the parent of unmet and met; landed; closed. Moves:
+  add from absent to unmet; place from open to unmet; place and run-fails keep open;
+  run-meets from unmet to met; land from met to landed; close from open to closed.
+- Lean: B. It stops being right when an example fails and then passes on one build:
+  that build becomes a candidate on luck.

@@ -14,7 +14,8 @@ import argparse, html, re, sys
 
 def text_of(fragment):
     fragment = re.sub(r'<(svg|script|style|code|pre)\b.*?</\1>', ' ', fragment, flags=re.S)
-    fragment = re.sub(r'<span class="tag[^"]*">.*?</span>', ' ', fragment, flags=re.S)
+    # a tag, an item id and a date lead an item; they are not words of its sentence
+    fragment = re.sub(r'<span class="(?:tag|iid|date)[^"]*">.*?</span>', ' ', fragment, flags=re.S)
     fragment = re.sub(r'</(td|th|li|p|h\d|div|figcaption)>', '. ', fragment)
     return html.unescape(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', fragment)))
 

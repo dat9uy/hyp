@@ -72,6 +72,10 @@ by hand:
 - Section 7 holds a diagram per approach, and section 8 holds the visual comparison. A page
   written before that rule fails here: add the diagrams on its next update.
 
+A data file written before the state diagram fails `check_items.py` with
+`states-missing`. Add a state diagram to each approach on its next update. A section 7
+diagram that draws the same states as nodes then repeats the state diagram: remove it.
+
 Then look at each new or changed figure rendered, or say in the reply that you did not.
 
 ## A chain of pages
@@ -106,11 +110,13 @@ back up one page at a time.
   child's chosen approach is one of them.
 - Each Proposed item of the child enters the parent too, as Proposed, with the child
   item as its source. Put it in the section it had, or in section 9 when a check of that
-  section refuses it. Every item counts: hyp-grill settles each one with the owner.
+  section refuses it. Every item counts: the owner settles each one, on the page or in
+  a section grill.
 - A carried item gets a new id of the parent page that ends in the child item's id.
-- A Fact of the child stays on the child page. It reaches the issue as evidence.
+- A Fact of the child stays on the child page.
 - A source that points at another page of the chain names the item id, never the
-  page's file: the pages are local files, and the issue shows the ids.
+  page's file: the pages are local files, and a reader of another record sees only the
+  ids.
 - Test each approach of the parent against those requirements again. Remove or rebuild
   an approach that breaks one, and say which in the reply. The page keeps its id.
 - The parent's Open item that raised the child stays Open. Show beside it, as Proposed,
@@ -118,16 +124,14 @@ back up one page at a time.
 - Check again each "today" fact of the parent that the child's work touched. Then sweep
   the parent, as "After each decision, sweep the page" says.
 - The chain is done when the top page, the one with the real event, is rewritten and its
-  open questions are in front of the owner. Hand the data files of the chain to
-  hyp-grill, top page first: it draws them into one issue body, with one holder table
-  that has a row for each item of every page. Write the combined page first when the
-  next section asks for one.
+  open questions are in front of the owner. Write the combined page when the next
+  section asks for one.
 
 ### The combined page
 
 Write it when the owner asks for one report of the chain, or when two or more pages of
-the chain hold a chosen approach. It is a read for the owner before any issue exists. It
-is not a source: the issue's body is drawn from the data files of the chain. Write it as one file
+the chain hold a chosen approach. It is a read for the owner. It is not a source: the
+data files of the chain are. Write it as one file
 beside the data files, in HTML or Markdown, in this order. It has no data file, and the
 page checks do not run on it.
 

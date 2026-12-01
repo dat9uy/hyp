@@ -21,6 +21,13 @@ it declares them, at the same places. The concept is the one highlighted shape,
 above the party where the approach places it. The steps are numbered; a step with
 a from and a to party is also drawn as a numbered arrow.
 
+Each approach also gets its state diagram, under its canvas in section 7 and small
+in section 8: every state with no children is a box on one row, a parent is a frame
+around its children with its name at the bottom, and each move is an arrow above the
+boxes with the act's name on it. A move between two states of one parent stays
+inside that parent; a move from a parent leaves the parent's frame. A table of each
+state's condition and events follows the diagram in section 7.
+
 Exit 0 when the page is written, 1 when the data has defects, 2 when a file cannot
 be read or written. Python 3 standard library only.
 """
@@ -98,6 +105,11 @@ svg .head{fill:var(--muted)}
 svg .bar{fill:var(--proposed)}svg .bar.over{fill:var(--hl)}
 svg .limit{stroke:var(--hl);stroke-width:2;stroke-dasharray:5 4}
 svg .node{fill:var(--box);stroke:var(--fg);stroke-width:1.5}
+svg .state{fill:var(--box);stroke:var(--fg);stroke-width:1.5}
+svg .frame{fill:none;stroke:var(--muted);stroke-width:1.5}
+svg .pname{fill:var(--muted);font-size:13px;font-weight:600}
+svg .move{stroke:var(--muted);stroke-width:1.5;fill:none}
+svg .act{fill:var(--fg);font-size:12px}
 """
 
 
@@ -255,6 +267,283 @@ def bars(dg):
             + ''.join(out) + '</svg>')
 
 
+# A state diagram, in px. Heights in state_layout are measured up from the top of
+# the row of boxes; state_svg turns them into SVG coordinates. A label sits just
+# above its own line, so LANE leaves room for one label and a clear gap above it.
+ST_H, ST_PAD, ST_FOOT, ST_GAP, STRIP_GAP = BOX_H, 14, 24, 28, 8
+PORT, LANE, LANE_BASE, LANE_TOP, LABEL_H = 14, 28, 22, 24, 16
+NAME_CH, ACT_CH = 8.4, 7.2
+
+
+def _overlap(a, b):
+    """Two boxes (x0, y0, x1, y1) overlap. A line is a box with no width or height."""
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def state_layout(sd):
+    """Place the states and moves of one approach. Returns every box, arc and label.
+
+    States with no children sit on one row; a parent is a frame around its children.
+    Moves with the same from and to share one arc, and the arc carries their acts.
+    An arc leaves and enters a box through its top edge. It is drawn in the lowest
+    parent that holds both of its ends, or above every box when none does, in the
+    lowest lane where it touches no other arc.
+
+    An arc's line rises only from a box, so the space above a gap between two boxes
+    holds no line that rises. Each label sits just above its own line, centred over
+    one such gap inside its line, and the gap is made wide enough for it. So no label
+    touches a box, a rising line or another label. A loop's label sits over the
+    loop's own part of its box.
+    """
+    states = sd.get('states', [])
+    names = [s['name'] for s in states]
+    parent_of = {s['name']: s['parent'] for s in states if 'parent' in s}
+    anc = {n: check_items.ancestors(n, parent_of) for n in names}
+    arcs, at = [], {}
+    for mv in sd.get('moves', []):
+        k = (mv['from'], mv['to'])
+        if k not in at:
+            at[k] = len(arcs)
+            arcs.append({'from': k[0], 'to': k[1], 'acts': []})
+        if mv['act'] not in arcs[at[k]]['acts']:
+            arcs[at[k]]['acts'].append(mv['act'])
+    for a in arcs:
+        a['label'] = ', '.join(a['acts'])
+        a['lw'] = len(a['label']) * ACT_CH + 10
+        common = [p for p in anc[a['from']] if p in anc[a['to']]]
+        a['in'] = common[0] if common else None
+
+    def ordered(group):
+        """Siblings left to right: each one column right of those its moves come from."""
+        def holder(n):
+            return next((p for p in [n] + anc[n] if p in group), None)
+        col = {g: 0 for g in group}
+        edges = [(holder(a['from']), holder(a['to'])) for a in arcs]
+        edges = [(u, v) for u, v in edges if u is not None and v is not None and u != v]
+        for _ in group:  # a cycle stops at len(group)
+            for u, v in edges:
+                col[v] = max(col[v], min(col[u] + 1, len(group) - 1))
+        return sorted(group, key=lambda g: (col[g], names.index(g)))
+
+    kids = {n: ordered([m for m in names if parent_of.get(m) == n]) for n in names}
+    roots = ordered([n for n in names if n not in parent_of])
+    first, last, row = {}, {}, []
+
+    def walk(n):
+        first[n] = len(row)
+        for c in kids[n]:
+            walk(c)
+        if not kids[n]:
+            row.append(n)
+        last[n] = len(row) - 1
+    for r in roots:
+        walk(r)
+    mid = {n: (first[n] + last[n]) / 2 for n in names}
+
+    # Each box holds the ends of its own arcs on its top edge: those that go left,
+    # then its loops, then those that go right. A parent holds them beside its
+    # children, so no child's arc rises through them, and an arc into one of its
+    # own children takes the end nearest the children.
+    ends = {n: {'L': [], 'S': [], 'R': []} for n in names}
+    for i, a in enumerate(arcs):
+        if a['from'] == a['to']:
+            ends[a['from']]['S'].append(i)
+            continue
+        for b, o, role in ((a['from'], a['to'], 0), (a['to'], a['from'], 1)):
+            if o in anc[b]:  # the other end is a parent of this one, on the side nearer it
+                side = 'L' if mid[b] < mid[o] else 'R'
+                key = first[o] - 0.5 if side == 'L' else last[o] + 0.5
+            else:
+                side, key = ('L' if mid[o] < mid[b] else 'R'), mid[o]
+            inward = b in anc[o]
+            ends[b][side].append((key, i, role, inward if side == 'L' else not inward))
+    for e in ends.values():
+        for side in 'LR':  # the arc to the farther box takes the outer end, and arcs
+            # between the same two boxes nest: the first is outer at both ends
+            e[side].sort(key=lambda k: (k[3], -k[0], k[1] if side == 'R' else -k[1]))
+
+    def own(n):
+        e = ends[n]
+        return (len(e['L']) + len(e['R'])) * PORT + sum(arcs[i]['lw'] + 16 for i in e['S'])
+
+    # The gaps a label can sit over: between two roots, between two children of a
+    # parent, and between a parent's own ends and its children.
+    want = {}
+
+    def gap(key):
+        base = STRIP_GAP if key[1] in ('L', 'R') else ST_GAP
+        return max(base, want.get(key, 0))
+    w, x, px, slot = {}, {}, {}, {}
+
+    def size(n):
+        if not kids[n]:
+            w[n] = max(len(n) * NAME_CH + 24, own(n) + 24, 64)
+            return
+        for c in kids[n]:
+            size(c)
+        e = ends[n]
+        inner = sum(w[c] for c in kids[n]) + sum(gap((n, k)) for k in range(len(kids[n]) - 1))
+        sides = (gap((n, 'L')) if e['L'] else 0) + (gap((n, 'R')) if e['S'] or e['R'] else 0)
+        w[n] = max(2 * ST_PAD + own(n) + sides + inner, len(n) * NAME_CH + 2 * ST_PAD)
+
+    def put(n, group, cx):
+        for _, i, role, _ in group:
+            px[(i, role)] = cx + PORT / 2
+            cx += PORT
+        return cx
+
+    def put_loops(n, cx):
+        for i in ends[n]['S']:
+            px[(i, 0)], px[(i, 1)] = cx + 4, cx + arcs[i]['lw'] + 12
+            cx += arcs[i]['lw'] + 16
+        return cx
+
+    def place(n, x0):
+        x[n] = x0
+        e = ends[n]
+        if not kids[n]:
+            put(n, e['R'], put_loops(n, put(n, e['L'], x0 + (w[n] - own(n)) / 2)))
+            return
+        cx = put(n, e['L'], x0 + ST_PAD)
+        if e['L']:
+            slot[(n, 'L')] = (cx, cx + gap((n, 'L')))
+            cx += gap((n, 'L'))
+        for k, c in enumerate(kids[n]):
+            if k:
+                slot[(n, k - 1)] = (cx, cx + gap((n, k - 1)))
+                cx += gap((n, k - 1))
+            place(c, cx)
+            cx += w[c]
+        if e['S'] or e['R']:
+            slot[(n, 'R')] = (cx, cx + gap((n, 'R')))
+            cx += gap((n, 'R'))
+        inward = [k for k in e['R'] if not k[3]]
+        put(n, [k for k in e['R'] if k[3]], put_loops(n, put(n, inward, cx)))
+
+    def lay_out():
+        slot.clear()
+        cx = 0
+        for k, r in enumerate(roots):
+            if k:
+                slot[(None, k - 1)] = (cx, cx + gap((None, k - 1)))
+                cx += gap((None, k - 1))
+            size(r)
+            place(r, cx)
+            cx += w[r]
+        for i, a in enumerate(arcs):
+            a['x1'], a['x2'] = px[(i, 0)], px[(i, 1)]
+            a['lo'], a['hi'] = min(a['x1'], a['x2']), max(a['x1'], a['x2'])
+
+    lay_out()
+    # Widest labels first: each takes the gap inside its line that must grow least,
+    # and of those the one nearest the middle of its line. Widening a gap keeps the
+    # order of every gap and end, so each line still holds the same gaps after.
+    use = {}
+    for i in sorted(range(len(arcs)), key=lambda i: (-arcs[i]['lw'], i)):
+        a = arcs[i]
+        if a['from'] == a['to']:
+            continue
+        inside = [g for g, (s, e) in slot.items() if s >= a['lo'] and e <= a['hi']]
+        if not inside:  # every line between two boxes holds a gap; this guards the draw
+            continue
+        use[i] = min(inside, key=lambda g: (max(0, a['lw'] + 6 - gap(g)),
+                                            abs((slot[g][0] + slot[g][1] - a['lo'] - a['hi']) / 2)))
+        want[use[i]] = max(want.get(use[i], 0), a['lw'] + 6)
+    lay_out()
+    for i, a in enumerate(arcs):
+        s, e = slot[use[i]] if i in use else (a['lo'], a['hi'])
+        a['cx'] = (s + e) / 2
+
+    by_box = {}
+    for i, a in enumerate(arcs):
+        by_box.setdefault(a['in'], []).append(i)
+    lane = {}
+    for ids in by_box.values():  # shorter arcs take the lower lanes
+        for i in sorted(ids, key=lambda i: (arcs[i]['hi'] - arcs[i]['lo'], i)):
+            lane[i] = 0
+            while any(lane.get(j) == lane[i] and arcs[i]['lo'] - 4 < arcs[j]['hi']
+                      and arcs[j]['lo'] - 4 < arcs[i]['hi'] for j in ids if j != i):
+                lane[i] += 1
+    lanes = {b: 1 + max(lane[i] for i in ids) for b, ids in by_box.items()}
+    top, bottom = {}, {}
+
+    def lift(n):
+        if not kids[n]:
+            top[n], bottom[n] = 0, -ST_H
+            return
+        for c in kids[n]:
+            lift(c)
+        k = lanes.get(n, 0)
+        top[n] = max(top[c] for c in kids[n]) + (
+            LANE_BASE + (k - 1) * LANE + LANE_TOP if k else ST_PAD)
+        bottom[n] = min(bottom[c] for c in kids[n]) - ST_FOOT
+    for r in roots:
+        lift(r)
+    for i, a in enumerate(arcs):
+        base = max(top[c] for c in (kids[a['in']] if a['in'] is not None else roots))
+        a['y'] = base + LANE_BASE + lane[i] * LANE
+        a['y1'], a['y2'] = top[a['from']], top[a['to']]
+    xs = [x[n] for n in names] + [x[n] + w[n] for n in names]
+    xs += [a['cx'] + s * (a['lw'] / 2 + 2) for a in arcs for s in (-1, 1)]
+    return {'names': names, 'kids': kids, 'x': x, 'w': w, 'top': top, 'bottom': bottom,
+            'arcs': arcs, 'left': min(xs, default=0), 'right': max(xs, default=0),
+            'high': max([a['y'] for a in arcs] + [top[r] for r in roots] + [0]) + LANE_TOP,
+            'low': min(bottom.values(), default=-ST_H)}
+
+
+def state_svg(sd, n, key, name):
+    """One approach's state diagram as an inline SVG."""
+    lay = state_layout(sd)
+    ox, oy = 10 - lay['left'], lay['high'] + 4
+
+    def X(v):
+        return round(v + ox, 1)
+
+    def Y(h):
+        return round(oy - h, 1)
+    marker = f'move-{key}-{n}'
+    out = [f'<defs><marker id="{marker}" viewBox="0 0 10 10" refX="9" refY="5" '
+           'markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+           '<path class="head" d="M0,0 L10,5 L0,10 z"/></marker></defs>']
+    for s in lay['names']:
+        x0, w = lay['x'][s], lay['w'][s]
+        t, b = lay['top'][s], lay['bottom'][s]
+        if lay['kids'][s]:
+            out.append(f'<rect class="frame" x="{X(x0)}" y="{Y(t)}" width="{w}" '
+                       f'height="{t - b}" rx="12"/>')
+            out.append(f'<text class="pname" x="{X(x0 + 10)}" y="{Y(b + 8)}">{esc(s)}</text>')
+        else:
+            out.append(f'<rect class="state" x="{X(x0)}" y="{Y(t)}" width="{w}" '
+                       f'height="{ST_H}" rx="8"/>')
+            out.append(f'<text class="label" x="{X(x0 + w / 2)}" y="{Y(-ST_H / 2) + 5}" '
+                       f'text-anchor="middle">{esc(s)}</text>')
+    for a in lay['arcs']:
+        x1, x2, y = a['x1'], a['x2'], a['y']
+        r = min(6, (a['hi'] - a['lo']) / 2)
+        sg = 1 if x2 >= x1 else -1
+        out.append(f'<path class="move" d="M{X(x1)},{Y(a["y1"])} L{X(x1)},{Y(y - r)} '
+                   f'Q{X(x1)},{Y(y)} {X(x1 + sg * r)},{Y(y)} L{X(x2 - sg * r)},{Y(y)} '
+                   f'Q{X(x2)},{Y(y)} {X(x2)},{Y(y - r)} L{X(x2)},{Y(a["y2"])}" '
+                   f'marker-end="url(#{marker})"/>')
+    for a in lay['arcs']:
+        out.append(f'<text class="act" x="{X(a["cx"])}" y="{Y(a["y"] + 5)}" '
+                   f'text-anchor="middle">{esc(a["label"])}</text>')
+    width = round(lay['right'] - lay['left'] + 20, 1)
+    height = round(oy - lay['low'] + 6, 1)
+    return (f'<svg viewBox="0 0 {width} {height}" style="max-width:{width}px" role="img" '
+            f'aria-label="{esc(f"Approach {name}: states and moves")}" '
+            f'xmlns="http://www.w3.org/2000/svg">' + ''.join(out) + '</svg>')
+
+
+def states_table(sd):
+    rows = ''.join(
+        f'<tr><td>{esc(s["name"])}</td><td>{esc(s.get("parent", ""))}</td>'
+        f'<td>{esc(s["condition"])}</td><td>{esc(", ".join(s["events"]))}</td></tr>'
+        for s in sd.get('states', []))
+    return ('<div class="scroll"><table><tr><th>State</th><th>Inside</th><th>Condition</th>'
+            '<th>Derived from</th></tr>' + rows + '</table></div>')
+
+
 def graphs_html(page, n):
     out = []
     for i, dg in enumerate(page.get('diagrams', [])):
@@ -328,6 +617,11 @@ def draw(page):
                 body.append(f'<figure>{diagram(page, ap, i, "big", concept)}'
                             f'<figcaption>{esc(caption(page, ap, concept))}</figcaption>'
                             '</figure>')
+                sd = ap['state_diagram']
+                name = ap.get('name', i + 1)
+                body.append(f'<figure>{state_svg(sd, i, "big", name)}<figcaption>'
+                            f'{esc(sd.get("caption") or f"Approach {name}, states and moves.")}'
+                            '</figcaption></figure>' + states_table(sd))
                 table = ap.get('table') or {}
                 if table:
                     body.append('<div class="scroll"><table>' + ''.join(
@@ -340,6 +634,10 @@ def draw(page):
             body.append('<div class="row">' + ''.join(
                 f'<figure>{diagram(page, ap, i, "small", concept)}'
                 f'<figcaption>Approach {esc(ap.get("name", i + 1))}</figcaption></figure>'
+                for i, ap in enumerate(aps)) + '</div>')
+            body.append('<div class="row">' + ''.join(
+                f'<figure>{state_svg(ap["state_diagram"], i, "small", ap.get("name", i + 1))}'
+                f'<figcaption>Approach {esc(ap.get("name", i + 1))}, states</figcaption></figure>'
                 for i, ap in enumerate(aps)) + '</div>')
             if aps:
                 body.append(side_by_side(page, aps))

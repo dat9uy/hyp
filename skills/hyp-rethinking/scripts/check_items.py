@@ -23,6 +23,21 @@ the file, such as items[2] or approaches[0].concept_at. The codes:
   source-missing  an item of section 2 has no source
   party-unknown   an approach places its concept at a party the page does not declare
   node-unknown    a diagram edge names a node the diagram does not declare
+  states-missing  an approach has no state diagram
+  condition-missing a state names no condition
+  events-missing  a state names no recorded event it is derived from
+  parent-unknown  a state names a parent the state diagram does not declare
+  parent-cycle    a state is its own parent, or a parent of one of its parents
+  parent-one-child a parent holds one state; a parent is a condition that several
+                  states share
+  act-missing     a move has no act name
+  state-unknown   a move names a from or to state the state diagram does not declare
+  state-names-act a state has the name of an act, so it names its own act
+  move-repeated   a move is drawn more than once: the same move twice, a child that
+                  repeats a move of its parent, or a move that every child of a
+                  parent makes, which is the parent's move
+  state-unreached more than one state that no move enters from outside it; only the
+                  start state has no move in
   field-unknown   a field this format does not hold, such as a "replaced" marker
   shape           a value of the wrong type, such as items that is not a list
 
@@ -39,8 +54,11 @@ EVENT, PURPOSE = 1, 2
 PICTURE = 0  # the section of the picture drawn above section 1
 MAX_EVENT = 6
 PARTY_FIELDS = ('id', 'label')
-APPROACH_FIELDS = ('name', 'concept_at', 'steps', 'caption', 'table')
+APPROACH_FIELDS = ('name', 'concept_at', 'steps', 'caption', 'table', 'state_diagram')
 STEP_FIELDS = ('text', 'from', 'to', 'mark')
+STATE_DIAGRAM_FIELDS = ('caption', 'states', 'moves')
+STATE_FIELDS = ('name', 'condition', 'events', 'parent')
+MOVE_FIELDS = ('act', 'from', 'to')
 DIAGRAM_FIELDS = ('id', 'section', 'caption', 'nodes', 'edges', 'bars', 'limit')
 BAR_FIELDS = ('label', 'value')
 NODE_FIELDS = ('id', 'label')
@@ -79,6 +97,141 @@ def _section(v, first=1):
 
 def _number(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _key(name):
+    """A name as the checks compare it: case and separators do not count."""
+    return ''.join(ch for ch in name.lower() if ch.isalnum())
+
+
+def ancestors(name, parent_of):
+    """The parents of a state, nearest first. Stops before a state repeats."""
+    out, cur = [], parent_of.get(name)
+    while cur is not None and cur != name and cur not in out:
+        out.append(cur)
+        cur = parent_of.get(cur)
+    return out
+
+
+def _in_cycle(name, parent_of):
+    seen, cur = set(), parent_of.get(name)
+    while cur is not None and cur not in seen:
+        if cur == name:
+            return True
+        seen.add(cur)
+        cur = parent_of.get(cur)
+    return False
+
+
+def _check_states(sd, p, out):
+    """Check one approach's state diagram: its states, parents and moves."""
+    if not isinstance(sd, dict):
+        out.append(('shape', p, 'a state diagram is an object with states and moves'))
+        return
+    _unknown(sd, STATE_DIAGRAM_FIELDS, p, out)
+    if 'caption' in sd and not _text(sd['caption']):
+        out.append(('shape', f'{p}.caption', 'caption is a text'))
+    where, parents = {}, []
+    for j, st in enumerate(_list(sd, 'states', out, p)):
+        sp = f'{p}.states[{j}]'
+        if not isinstance(st, dict):
+            out.append(('shape', sp, 'a state is an object with a name'))
+            continue
+        _unknown(st, STATE_FIELDS, sp, out)
+        name = st.get('name')
+        if not _text(name):
+            out.append(('id-missing', sp, 'the state has no name'))
+            continue
+        if name in where:
+            out.append(('id-duplicate', sp, f'state "{name}" is declared twice'))
+            continue
+        where[name] = sp
+        if not _text(st.get('condition')):
+            out.append(('condition-missing', sp, f'state "{name}" names no condition'))
+        ev = st.get('events')
+        if not (isinstance(ev, list) and ev and all(_text(e) for e in ev)):
+            out.append(('events-missing', sp, f'state "{name}" names no recorded event '
+                        'it is derived from'))
+        if 'parent' in st:
+            parents.append((sp, name, st['parent']))
+    if not where:
+        out.append(('states-missing', f'{p}.states', 'the state diagram declares no state'))
+        return
+    parent_of = {}
+    for sp, name, par in parents:
+        if par in where:
+            parent_of[name] = par
+        else:
+            out.append(('parent-unknown', f'{sp}.parent',
+                        f'{json.dumps(par)} is not a state of this diagram'))
+    cyclic = [n for n in parent_of if _in_cycle(n, parent_of)]
+    for n in cyclic:
+        out.append(('parent-cycle', where[n], f'state "{n}" is its own parent, or a parent '
+                    'of one of its parents'))
+    children = {}
+    for n, par in parent_of.items():
+        children.setdefault(par, []).append(n)
+    for par, kids in children.items():
+        if len(kids) == 1 and par not in cyclic:
+            out.append(('parent-one-child', where[par], f'state "{par}" holds only "{kids[0]}"; '
+                        'a parent is a condition that several states share'))
+    moves, acts = [], {}
+    for j, mv in enumerate(_list(sd, 'moves', out, p)):
+        mp = f'{p}.moves[{j}]'
+        if not isinstance(mv, dict):
+            out.append(('shape', mp, 'a move is an object with an act, a from and a to'))
+            continue
+        _unknown(mv, MOVE_FIELDS, mp, out)
+        whole = True
+        if not _text(mv.get('act')):
+            out.append(('act-missing', mp, 'the move has no act name'))
+            whole = False
+        else:
+            acts.setdefault(_key(mv['act']), mv['act'])
+        for end in ('from', 'to'):
+            if mv.get(end) not in where:
+                out.append(('state-unknown', f'{mp}.{end}',
+                            f'{json.dumps(mv.get(end))} is not a state of this diagram'))
+                whole = False
+        if whole:
+            moves.append((mp, mv['act'], mv['from'], mv['to']))
+    for n, sp in where.items():
+        if _key(n) in acts:
+            out.append(('state-names-act', sp, f'state "{n}" has the name of the act '
+                        f'"{acts[_key(n)]}": a state names a condition, not its own act'))
+    if cyclic:
+        return  # the checks below walk the parents
+    have = {(a, f, t) for _, a, f, t in moves}
+    seen = set()
+    for mp, a, f, t in moves:
+        if (a, f, t) in seen:
+            out.append(('move-repeated', mp, f'the move "{a}" from "{f}" to "{t}" is '
+                        'declared twice'))
+            continue
+        seen.add((a, f, t))
+        for anc in ancestors(f, parent_of):
+            if (a, anc, anc if f == t else t) in have:
+                out.append(('move-repeated', mp, f'"{f}" repeats the move "{a}" of its '
+                            f'parent "{anc}"'))
+                break
+    for par, kids in children.items():
+        if len(kids) < 2:
+            continue
+        for a in sorted({a for _, a, f, _ in moves if f in kids}):
+            targets = [{t for _, b, f, t in moves if b == a and f == k} for k in kids]
+            common = set.intersection(*targets)
+            keeps = all(k in tg for k, tg in zip(kids, targets))
+            if common or keeps:
+                to = f'"{sorted(common)[0]}"' if common else 'the same state'
+                out.append(('move-repeated', where[par], f'every child of "{par}" makes the '
+                            f'move "{a}" to {to}: it is the move of "{par}", drawn once'))
+    inside = {n: {n} | {m for m in where if n in ancestors(m, parent_of)} for n in where}
+    unentered = [n for n in where if not any(t in inside[n] and f not in inside[n]
+                                              for _, _, f, t in moves)]
+    if len(unentered) > 1:
+        out.append(('state-unreached', f'{p}.moves', 'no move enters '
+                    + ', '.join(f'"{n}"' for n in unentered)
+                    + ' from outside it; only the start state has no move in'))
 
 
 def check(page):
@@ -162,6 +315,11 @@ def check(page):
         if 'table' in ap and not (isinstance(ap['table'], dict)
                                   and all(isinstance(v, str) for v in ap['table'].values())):
             out.append(('shape', f'{p}.table', 'table must map each row name to its text'))
+        if 'state_diagram' in ap:
+            _check_states(ap['state_diagram'], f'{p}.state_diagram', out)
+        else:
+            out.append(('states-missing', p, 'the approach has no state diagram: its states '
+                        'and the moves between them'))
         steps = ap.get('steps', [])
         if not isinstance(steps, list):
             out.append(('shape', f'{p}.steps', 'steps must be a list'))

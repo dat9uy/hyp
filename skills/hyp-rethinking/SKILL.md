@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.5.0
+  version: 2.6.0
 ---
 
 # Rethinking
@@ -37,12 +37,9 @@ own page, as "Owner said" tags. It never edits the system or writes to the proje
 records. The page stays marked "Proposal, not decided" until the owner records the
 decision elsewhere. Write only the page and its files.
 
-The page is scratch: no record cites it. When the owner wants its items built, hand
-the data file to the hyp-grill skill, which draws an issue from it with every item and
-a holder table, and checks that each item has a holder. When the page rethinks a part
-of an issue written by hand, the grill's first act posts the owner's decisions on that
-issue instead. Do not copy items into an issue by hand: a copy made from memory drops
-items unseen.
+The page is scratch: no record cites it. When the owner wants its items built, the
+owner says where they go. Point that record at the data file and its item ids. Do not
+copy items into an issue or a plan by hand: a copy made from memory drops items unseen.
 
 ## How to work
 
@@ -86,7 +83,7 @@ rethink below only when a slot has no home, or the owner asks for it.
    `references/page-shape.md`, including how the real event runs under it. An approach
    that removes or moves a concept a principle names says so, and cites the principle.
    When the owner asks for a combination of two approaches, add it as a fourth approach
-   with the same table and diagram, and say which of its steps come from which. The
+   with the same table and diagrams, and say which of its steps come from which. The
    first three still differ in kind.
    - **Every approach is states and moves.** A state is derived from recorded events;
      a move takes one act from state A to state B. A state names one condition. A
@@ -103,6 +100,11 @@ rethink below only when a slot has no home, or the owner asks for it.
      represent as state machine, if you cannot, your idea is not atomic enough, and it
      worth another sub-agent of /hyp-rethinking to split the idea more. don't use prose
      to fill the gap".
+   - **Write them as the approach's state diagram**, in the data file, as
+     `references/page-shape.md`, "The state diagram", says. Each state has its
+     condition, its events and its parent; each move has its act. The page draws it
+     as boxes in parent frames, with the act's name on each arrow.
+     `scripts/check_items.py` refuses the parts of this rule that a script can check.
 7. **Prefer what exists.** When an approach lands on an existing concept of the system,
    say so and reuse it. Two approaches that collapse into one existing concept become
    one approach; name why.
@@ -145,8 +147,8 @@ rethink below only when a slot has no home, or the owner asks for it.
 
 ## Output
 
-Write every sentence in the voice of the hyp-grill skill's `voice.md`: read it and apply
-its "The voice" and "Hard no" rules. Take the page structure from
+Write every sentence in the voice of `references/voice.md`: read it and apply its "The
+voice" and "Hard no" rules. Take the page structure from
 `references/page-shape.md`. Keep project terms, CLI words and ids exactly as written in
 the project.
 
@@ -162,10 +164,11 @@ folder (for example `plans/visuals/<concept-slug>.json`). Then:
    file, then draw again. Never edit the drawn HTML by hand: the next draw replaces it.
 
 Open the drawn page when the runtime can open one. Otherwise write the same structure as
-Markdown in the reply, with a Mermaid diagram per approach. When the exercise runs again
+Markdown in the reply, with Mermaid diagrams per approach, as `references/page-shape.md`,
+"The diagrams", says. When the exercise runs again
 on a smaller concept, make a new page and keep the chain as `references/living-page.md`,
 "A chain of pages", says: the parent waits on the child, and the conclusion goes back up.
-Before the top page goes to hyp-grill, read "The combined page" there.
+When the chain ends, read "The combined page" there.
 
 When the owner asks to update a page, or decides items on it, read
 `references/living-page.md` first: it holds how tags move, the sweep after each decision,
@@ -178,12 +181,13 @@ read `references/section-grill.md`.
 - Every "today" claim has a source the reader can check, and was checked this session.
 - The three approaches differ in kind, and each shows the event run under it, in words and
   in a diagram on the shared canvas. Section 8 holds a visual comparison.
-- Each approach is written as states and moves, as step 6 says. A part that fits
-  neither went to a child page, not into prose.
+- Each approach has a state diagram, as step 6 says: its states, their parents and the
+  moves between them, each move named by its act. A part that fits neither went to a
+  child page, not into prose.
 - `scripts/check_items.py` exits 0 on the data file, and the page is drawn from it.
-- Every claim carries a source tag, every sentence passes the "The voice"
-  rules of the hyp-grill skill's `voice.md` (a sentence has one main clause and 25 words
-  or fewer), and no item from its "Hard no" list remains.
+- Every claim carries a source tag, every sentence passes the "The voice" rules of
+  `references/voice.md` (a sentence has one main clause and 25 words or fewer), and no
+  item from its "Hard no" list remains.
 - After an update: the checks in `references/living-page.md` pass.
 - In a chain: each page above the one you changed either waits on it or was rewritten
   from it, and the reply shows the chain.
@@ -201,15 +205,16 @@ read `references/section-grill.md`.
   words. Read it for a section grill or an event walk.
 - `references/page-review.md`: how a second session reviews a page another session
   writes, round by round, and what it sends to the owner.
-- The hyp-grill skill's `voice.md`, beside this one: the voice every sentence of the page
-  is written in. hyp-grill is installed with every copy of this skill.
+- `references/voice.md`: the voice every sentence of the page and every reply is written
+  in. Read it before you write.
 - The data file, its checker and its drawing take their ideas from ak-render (MIT). No
   code is copied from it, and no AgentKit tool is needed.
 - `scripts/check_items.py <page>.json`: refuses a data file with exit 1 and names each
   defect by its code and path; the codes are listed in the script's header. Exit 2 when
   the file cannot be read.
 - `scripts/draw_page.py <page>.json <page>.html`: draws the whole page from its data
-  file. Exit 1 when the data has a defect, 2 when a file cannot be read or written.
+  file, the state diagrams included. Exit 1 when the data has a defect, 2 when a file
+  cannot be read or written.
 - `scripts/check_page.py <page>`: reports headings out of order, references to a missing
   section, duplicate ids, sentences over 25 words (a quotation counts as one word), and
   sections 7 and 8 without the diagrams they need. Exit 1 means findings. Python 3

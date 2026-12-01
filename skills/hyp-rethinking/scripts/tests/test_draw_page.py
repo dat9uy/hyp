@@ -1,9 +1,29 @@
-import json, os, subprocess, sys, tempfile, unittest
+import json, os, random, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(__file__)
 CHECK = os.path.join(HERE, '..', 'check_items.py')
 DRAW = os.path.join(HERE, '..', 'draw_page.py')
 PAGE = os.path.join(HERE, '..', 'check_page.py')
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(HERE, '..'))
+import draw_page  # noqa: E402
+
+
+def state(name, parent=None):
+    s = {'name': name, 'condition': f'The {name} condition.', 'events': ['e']}
+    return dict(s, parent=parent) if parent else s
+
+
+def move(act, a, b):
+    return {'act': act, 'from': a, 'to': b}
+
+
+STATES = {
+    'states': [state('absent'), state('open'), state('unmet', 'open'), state('met', 'open'),
+               state('closed')],
+    'moves': [move('add', 'absent', 'unmet'), move('run', 'unmet', 'met'),
+              move('place', 'open', 'unmet'), move('close', 'open', 'closed')],
+}
 
 WHOLE = {
     'id': 'demo', 'concept': 'the key',
@@ -27,12 +47,41 @@ WHOLE = {
                             {'from': 'h0', 'to': 'fix'}]}],
     'parties': [{'id': 'owner', 'label': 'Owner'}, {'id': 'tool', 'label': 'Tool'}],
     'approaches': [
-        {'name': n, 'concept_at': at,
+        {'name': n, 'concept_at': at, 'state_diagram': STATES,
          'steps': ['The owner writes.', {'text': 'The tool reads.', 'from': 'owner',
                                          'to': 'tool', 'mark': 'caught'}]}
         for n, at in (('A', 'owner'), ('B', 'tool'), ('C', 'owner'))
     ],
 }
+
+
+def with_states(sd):
+    page = json.loads(json.dumps(WHOLE))
+    page['approaches'][0]['state_diagram'] = sd
+    return page
+
+
+def touches(sd):
+    """Each label that touches a box, a frame side, another label or another arc's line."""
+    lay = draw_page.state_layout(sd)
+    lines, labels, shapes = [], [], []
+    for i, a in enumerate(lay['arcs']):
+        lines += [(i, (a['x1'], a['y1'], a['x1'], a['y'])),
+                  (i, (a['x2'], a['y2'], a['x2'], a['y'])), (i, (a['lo'], a['y'], a['hi'], a['y']))]
+        half = a['lw'] / 2 + 2
+        labels.append((i, (a['cx'] - half, a['y'] + 1, a['cx'] + half,
+                           a['y'] + 1 + draw_page.LABEL_H)))
+    for n in lay['names']:
+        x0, x1 = lay['x'][n], lay['x'][n] + lay['w'][n]
+        y0, y1 = lay['bottom'][n], lay['top'][n]
+        if lay['kids'][n]:
+            shapes += [(x0, y0, x0, y1), (x1, y0, x1, y1), (x0, y0, x1, y0), (x0, y1, x1, y1)]
+        else:
+            shapes.append((x0, y0, x1, y1))
+    ov = draw_page._overlap
+    return [lay['arcs'][i]['label'] for i, b in labels
+            if any(j != i and ov(b, ln) for j, ln in lines) or any(ov(b, s) for s in shapes)
+            or any(j != i and ov(b, o) for j, o in labels)]
 
 
 def write(data):
@@ -105,6 +154,69 @@ class CheckItems(unittest.TestCase):
         _, p = write(page)
         self.assertEqual(run(CHECK, p), (0, ''))
 
+    def test_every_approach_has_a_state_diagram(self):
+        page = json.loads(json.dumps(WHOLE))
+        del page['approaches'][1]['state_diagram']
+        self.assertIn('states-missing approaches[1]:', run(CHECK, write(page)[1])[1])
+        self.assertIn('states-missing approaches[0].state_diagram.states',
+                      run(CHECK, write(with_states({'states': [], 'moves': []}))[1])[1])
+
+    def test_each_state_defect_has_its_code_and_path(self):
+        sd = json.loads(json.dumps(STATES))
+        sd['states'][0] = {'name': 'absent'}
+        sd['states'].append(state('ghostly', 'ghost'))
+        sd['states'].append(dict(state('met')))
+        sd['moves'] += [{'from': 'absent', 'to': 'met'}, move('go', 'absent', 'nowhere')]
+        code, out = run(CHECK, write(with_states(sd))[1])
+        self.assertEqual(code, 1)
+        p = 'approaches[0].state_diagram'
+        for want in (f'condition-missing {p}.states[0]', f'events-missing {p}.states[0]',
+                     f'parent-unknown {p}.states[5].parent', f'id-duplicate {p}.states[6]',
+                     f'act-missing {p}.moves[4]', f'state-unknown {p}.moves[5].to'):
+            self.assertIn(want, out)
+
+    def test_parents_form_a_tree_of_shared_conditions(self):
+        sd = {'states': [state('a', 'b'), state('b', 'a'), state('c')],
+              'moves': [move('go', 'c', 'a')]}
+        out = run(CHECK, write(with_states(sd))[1])[1]
+        self.assertIn('parent-cycle approaches[0].state_diagram.states[0]', out)
+        self.assertIn('parent-cycle approaches[0].state_diagram.states[1]', out)
+        sd = json.loads(json.dumps(STATES))
+        sd['states'] = [s for s in sd['states'] if s['name'] != 'met']
+        sd['moves'] = [m for m in sd['moves'] if 'met' not in (m['from'], m['to'])]
+        self.assertIn('parent-one-child approaches[0].state_diagram.states[1]',
+                      run(CHECK, write(with_states(sd))[1])[1])
+
+    def test_a_state_that_names_its_own_act(self):
+        sd = json.loads(json.dumps(STATES))
+        sd['states'][4]['name'] = 'Close'
+        sd['moves'][3]['to'] = 'Close'
+        self.assertIn('state-names-act approaches[0].state_diagram.states[4]',
+                      run(CHECK, write(with_states(sd))[1])[1])
+
+    def test_a_move_is_drawn_once(self):
+        p = 'approaches[0].state_diagram'
+        for extra, want in (
+                ([move('run', 'unmet', 'met')], f'move-repeated {p}.moves[4]: the move "run"'),
+                ([move('close', 'met', 'closed')], f'move-repeated {p}.moves[4]: "met" repeats'),
+                ([move('try', 'unmet', 'unmet'), move('try', 'met', 'met')],
+                 f'move-repeated {p}.states[1]: every child of "open"'),
+                ([move('drop', 'unmet', 'absent'), move('drop', 'met', 'absent')],
+                 f'move-repeated {p}.states[1]: every child of "open" makes the move "drop"')):
+            sd = json.loads(json.dumps(STATES))
+            sd['moves'] += extra
+            self.assertIn(want, run(CHECK, write(with_states(sd))[1])[1])
+
+    def test_only_the_start_state_has_no_move_in(self):
+        sd = json.loads(json.dumps(STATES))
+        sd['states'].append(state('lost'))
+        self.assertIn('state-unreached approaches[0].state_diagram.moves: no move enters '
+                      '"absent", "lost"', run(CHECK, write(with_states(sd))[1])[1])
+        sd = json.loads(json.dumps(STATES))
+        sd['moves'][0]['to'] = 'open'  # the add enters open, and nothing enters unmet
+        sd['moves'] = [m for m in sd['moves'] if m['act'] != 'place']
+        self.assertIn('no move enters "absent", "unmet"', run(CHECK, write(with_states(sd))[1])[1])
+
     def test_unreadable_file_exits_2(self):
         self.assertEqual(run(CHECK, '/no/such/page.json')[0], 2)
         _, p = write('{not json')
@@ -118,13 +230,48 @@ class DrawPage(unittest.TestCase):
         self.assertEqual(run(DRAW, p, out)[0], 0)
         self.assertEqual(run(PAGE, out), (0, ''))
         page = open(out, encoding='utf-8').read()
-        self.assertEqual(page.count("<svg"), 8)
+        self.assertEqual(page.count("<svg"), 14)
         for want in ('demo-I1', 'Owner said', '2026-11-27', 'Keep the words of the owner.',
                      '2. What it is for</h2>', '<h3>Who meets it</h3>', 'docs/glossary.md',
                      'findings: <code>F-1</code>', 'The fix from main'):
             self.assertIn(want, page)
         event = page[page.index('1. The event'):page.index('2. What it is for')]
         self.assertIn('add A', event)
+
+    def test_each_approach_draws_its_state_diagram(self):
+        d, p = write(WHOLE)
+        out = os.path.join(d, 'page.html')
+        self.assertEqual(run(DRAW, p, out)[0], 0)
+        with open(out, encoding='utf-8') as f:
+            page = f.read()
+        side = page[page.index('8. Side by side'):]
+        self.assertEqual(side.count('class="frame"'), 3)
+        for want in ('Approach A, states and moves.', '<th>Derived from</th>',
+                     'The unmet condition.', '>place</text>', 'class="pname"'):
+            self.assertIn(want, page)
+
+    def test_no_label_touches_a_box_a_line_or_a_label(self):
+        machines = [STATES,
+                    {'states': [state('a'), state('b'), state('c')],
+                     'moves': [move('review-again', 'a', 'b'), move('review-again', 'b', 'a'),
+                               move('run-meets', 'a', 'c'), move('select', 'a', 'a')]},
+                    {'states': [state('s'), state('p'), state('q', 'p'), state('r', 'p'),
+                                state('x', 'q'), state('y', 'q'), state('t')],
+                     'moves': [move('enter', 's', 'x'), move('step', 'x', 'y'),
+                               move('again', 'y', 'y'), move('jump', 'q', 'r'),
+                               move('leave', 'p', 't'), move('reset', 'p', 'x'),
+                               move('stay', 'p', 'p')]}]
+        rng = random.Random(7)
+        acts = ['add', 'place', 'run-meets', 'land', 'close', 'review-again', 'x']
+        for _ in range(150):
+            names = [f's{k}' for k in range(rng.randint(3, 9))]
+            states = [state(n, names[rng.randrange(k)] if k and rng.random() < 0.35 else None)
+                      for k, n in enumerate(names)]
+            moves = [move(rng.choice(acts), rng.choice(names), rng.choice(names))
+                     for _ in range(rng.randint(2, 12))]
+            machines.append({'states': states, 'moves': moves})
+        for sd in machines:
+            self.assertEqual(touches(sd), [], json.dumps(sd))
 
     def test_defective_data_draws_nothing(self):
         page = json.loads(json.dumps(WHOLE))

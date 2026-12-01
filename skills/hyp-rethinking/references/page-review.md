@@ -40,7 +40,8 @@ writes the page, and the owner decides each gap.
    A fix that removes a capability needs the owner's goal behind it.
 5. **Items from your own earlier proposals.** Give them the same checks as the rest, and
    say which they are.
-6. **Each finding the page names.** It has a holder, or the owner's decline in words.
+6. **Each finding the page names.** An item of the page answers it, or the owner
+   declined it in words.
 
 ## The message
 

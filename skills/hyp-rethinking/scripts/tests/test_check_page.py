@@ -37,6 +37,11 @@ class CheckPage(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('27 words', out)
 
+    def test_item_id_and_date_are_not_words(self):
+        item = ('<li><span class="tag t-fact">Fact</span><span class="iid">demo-I1</span>'
+                '<span class="date">2026-12-02</span> ' + 'word ' * 24 + 'end.</li>')
+        self.assertEqual(run('<body><ul>' + item + '</ul></body>'), (0, ''))
+
     def test_approaches_need_diagrams(self):
         bare = '<body><h2>7. Approaches</h2><svg></svg><p>A.</p><h2>8. Side</h2><p>T.</p></body>'
         code, out = run(bare)
