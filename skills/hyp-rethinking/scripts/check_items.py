@@ -24,6 +24,8 @@ the file, such as items[2] or approaches[0].concept_at. The codes:
   party-unknown   an approach places its concept at a party the page does not declare
   node-unknown    a diagram edge names a node the diagram does not declare
   states-missing  an approach has no state diagram
+  subject-missing a state diagram names no subject, and it sits in a list of state
+                  diagrams or another state diagram of the page names one
   condition-missing a state names no condition
   events-missing  a state names no recorded event it is derived from
   parent-unknown  a state names a parent the state diagram does not declare
@@ -39,7 +41,12 @@ the file, such as items[2] or approaches[0].concept_at. The codes:
   state-unreached more than one state that no move enters from outside it; only the
                   start state has no move in
   field-unknown   a field this format does not hold, such as a "replaced" marker
-  shape           a value of the wrong type, such as items that is not a list
+  shape           a value of the wrong type, such as items that is not a list, or an
+                  approach that holds both state_diagram and state_diagrams
+
+An approach holds one state diagram in state_diagram, or a list of them in
+state_diagrams, one per subject. Every check of a state diagram runs on each one.
+An id-duplicate code also names a subject that one approach draws twice.
 
 Exit 0 when the file is whole, 1 with defects, 2 when the file cannot be read or
 is not JSON. Python 3 standard library only.
@@ -54,9 +61,10 @@ EVENT, PURPOSE = 1, 2
 PICTURE = 0  # the section of the picture drawn above section 1
 MAX_EVENT = 6
 PARTY_FIELDS = ('id', 'label')
-APPROACH_FIELDS = ('name', 'concept_at', 'steps', 'caption', 'table', 'state_diagram')
+APPROACH_FIELDS = ('name', 'concept_at', 'steps', 'caption', 'table', 'state_diagram',
+                   'state_diagrams')
 STEP_FIELDS = ('text', 'from', 'to', 'mark')
-STATE_DIAGRAM_FIELDS = ('caption', 'states', 'moves')
+STATE_DIAGRAM_FIELDS = ('subject', 'caption', 'states', 'moves')
 STATE_FIELDS = ('name', 'condition', 'events', 'parent')
 MOVE_FIELDS = ('act', 'from', 'to')
 DIAGRAM_FIELDS = ('id', 'section', 'caption', 'nodes', 'edges', 'bars', 'limit')
@@ -99,9 +107,21 @@ def _number(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def _key(name):
+def name_key(name):
     """A name as the checks compare it: case and separators do not count."""
     return ''.join(ch for ch in name.lower() if ch.isalnum())
+
+
+def state_diagrams(ap):
+    """An approach's state diagrams in order: its list, or its one state_diagram."""
+    if 'state_diagrams' in ap:
+        return ap['state_diagrams'] if isinstance(ap['state_diagrams'], list) else []
+    return [ap['state_diagram']] if 'state_diagram' in ap else []
+
+
+def subject_of(sd):
+    """The subject a state diagram names, or None."""
+    return sd['subject'] if isinstance(sd, dict) and _text(sd.get('subject')) else None
 
 
 def ancestors(name, parent_of):
@@ -129,8 +149,9 @@ def _check_states(sd, p, out):
         out.append(('shape', p, 'a state diagram is an object with states and moves'))
         return
     _unknown(sd, STATE_DIAGRAM_FIELDS, p, out)
-    if 'caption' in sd and not _text(sd['caption']):
-        out.append(('shape', f'{p}.caption', 'caption is a text'))
+    for k in ('subject', 'caption'):
+        if k in sd and not _text(sd[k]):
+            out.append(('shape', f'{p}.{k}', f'{k} is a text'))
     where, parents = {}, []
     for j, st in enumerate(_list(sd, 'states', out, p)):
         sp = f'{p}.states[{j}]'
@@ -187,7 +208,7 @@ def _check_states(sd, p, out):
             out.append(('act-missing', mp, 'the move has no act name'))
             whole = False
         else:
-            acts.setdefault(_key(mv['act']), mv['act'])
+            acts.setdefault(name_key(mv['act']), mv['act'])
         for end in ('from', 'to'):
             if mv.get(end) not in where:
                 out.append(('state-unknown', f'{mp}.{end}',
@@ -196,9 +217,9 @@ def _check_states(sd, p, out):
         if whole:
             moves.append((mp, mv['act'], mv['from'], mv['to']))
     for n, sp in where.items():
-        if _key(n) in acts:
+        if name_key(n) in acts:
             out.append(('state-names-act', sp, f'state "{n}" has the name of the act '
-                        f'"{acts[_key(n)]}": a state names a condition, not its own act'))
+                        f'"{acts[name_key(n)]}": a state names a condition, not its own act'))
     if cyclic:
         return  # the checks below walk the parents
     have = {(a, f, t) for _, a, f, t in moves}
@@ -303,6 +324,7 @@ def check(page):
             out.append(('id-missing', p, 'the party has no id'))
         else:
             parties.add(pa['id'])
+    state_paths = []  # each state diagram of the page: (path, diagram, in a list)
     for i, ap in enumerate(_list(page, 'approaches', out)):
         p = f'approaches[{i}]'
         if not isinstance(ap, dict):
@@ -315,11 +337,30 @@ def check(page):
         if 'table' in ap and not (isinstance(ap['table'], dict)
                                   and all(isinstance(v, str) for v in ap['table'].values())):
             out.append(('shape', f'{p}.table', 'table must map each row name to its text'))
+        sds = []
         if 'state_diagram' in ap:
-            _check_states(ap['state_diagram'], f'{p}.state_diagram', out)
-        else:
+            sds.append((f'{p}.state_diagram', ap['state_diagram'], False))
+        if 'state_diagram' in ap and 'state_diagrams' in ap:
+            out.append(('shape', p, 'an approach holds state_diagram or state_diagrams, '
+                        'not both'))
+        if 'state_diagrams' in ap:
+            sds += [(f'{p}.state_diagrams[{j}]', sd, True)
+                    for j, sd in enumerate(_list(ap, 'state_diagrams', out, p))]
+        if not sds:
             out.append(('states-missing', p, 'the approach has no state diagram: its states '
                         'and the moves between them'))
+        subjects = {}
+        for sp, sd, listed in sds:
+            _check_states(sd, sp, out)
+            state_paths.append((sp, sd, listed))
+            s = subject_of(sd)
+            if s is None:
+                continue
+            if name_key(s) in subjects:
+                out.append(('id-duplicate', f'{sp}.subject', f'subject "{s}" is also the '
+                            f'subject of {subjects[name_key(s)]}'))
+            else:
+                subjects[name_key(s)] = sp
         steps = ap.get('steps', [])
         if not isinstance(steps, list):
             out.append(('shape', f'{p}.steps', 'steps must be a list'))
@@ -338,6 +379,13 @@ def check(page):
                                 f'{json.dumps(st[end])} is not a declared party'))
             if st.get('mark') not in (None, 'caught', 'missed'):
                 out.append(('shape', f'{sp}.mark', 'mark is caught or missed'))
+    named = any(subject_of(sd) for _, sd, _ in state_paths)
+    for sp, sd, listed in state_paths:
+        if isinstance(sd, dict) and 'subject' not in sd and (listed or named):
+            out.append(('subject-missing', sp, 'the state diagram names no subject: '
+                        + ('each diagram of a list names the one thing whose states it draws'
+                           if listed else 'another state diagram of the page names one, and '
+                           'section 8 compares diagrams of one subject only')))
     for i, dg in enumerate(_list(page, 'diagrams', out)):
         p = f'diagrams[{i}]'
         if not isinstance(dg, dict):

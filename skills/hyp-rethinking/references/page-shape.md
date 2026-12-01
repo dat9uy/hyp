@@ -12,7 +12,7 @@ Write the sections in this order. Each one feeds the next.
 | 5 | What any answer must keep | Four to six checkable requirements, each in a short card or row. |
 | 6 | A worked case | One case the approaches can all run. Use the real event; if the event cannot show the concept, add one example tagged "Hypothetical" and say the event shows nothing. |
 | 7 | Three approaches | One block each, with the approach table below and a diagram on the shared canvas (see "The diagrams"). |
-| 8 | Side by side | The three diagrams in one row, small, then one table with approaches as columns. Mark each row of the event as caught or missed. |
+| 8 | Side by side | The three diagrams in one row, small, and the state diagrams small, one row per subject. Then one table with approaches as columns. Mark each row of the event as caught or missed. |
 | 9 | The lean | Tagged "a view, not a decision", with the condition under which it stops being right. |
 | 10 | Open questions | One to three, each one the owner can answer. |
 
@@ -29,7 +29,7 @@ object with these fields, and no others:
 | `concept` | Optional. The concept's name, as the diagrams label it. |
 | `items` | Every claim of the page, in reading order. |
 | `parties` | The parties of the shared canvas, each `{"id", "label"}`, declared once. |
-| `approaches` | The three approaches, each with where the concept sits, its steps and its state diagram. |
+| `approaches` | The three approaches, each with where the concept sits, its steps and its state diagrams. |
 | `diagrams` | Optional. Diagrams of the event that are not the shared canvas, such as a commit graph. |
 
 An item is `{"id", "tag", "date", "text", "section", "source", "findings"}`. The tag is
@@ -73,14 +73,15 @@ An approach is `{"name", "concept_at", "steps", "caption", "table", "state_diagr
 steps of the event: a text, or `{"text", "from", "to", "mark"}`, where `from` and `to`
 are party ids and `mark` is `caught` or `missed`; such a step is drawn as a numbered
 arrow. `caption` and `table` are optional: `table` maps each row of the approach table
-to its text. `state_diagram` is required; the next section gives its form. An approach
+to its text. A state diagram is required: one in `state_diagram`, or a list of them in
+`state_diagrams` in its place. The next section gives their form. An approach
 gives no positions and no colors: the script draws each diagram on the one canvas, so
 only the concept moves.
 
 ### The state diagram
 
 `state_diagram` holds the approach's states and moves, as step 6 of SKILL.md says. It
-is `{"states", "moves", "caption"}`, and `caption` is optional.
+is `{"subject", "caption", "states", "moves"}`; `subject` and `caption` are optional.
 
 - A state is `{"name", "condition", "events", "parent"}`. `condition` is the one
   condition the state names. `events` lists the recorded events it is derived from.
@@ -89,16 +90,50 @@ is `{"states", "moves", "caption"}`, and `caption` is optional.
   with the same `from` and `to` keeps the state. A move from a parent is a move from
   each of its children.
 
-The page draws the diagram under the approach's canvas in section 7, and small in
-section 8. A parent is a frame around its children, drawn once, with its name at the
-bottom. A move from a parent leaves its frame. Each arrow carries the name of its act;
+A rethink often needs the states of more than one subject, such as a Goal, one event
+and a link. One diagram draws one subject: two subjects in one diagram join independent
+conditions. So an approach that needs two subjects holds `state_diagrams` in place of
+`state_diagram`: a list with one diagram per subject. Each diagram of the list names
+its subject in `subject`, in a few words such as "one event" or "a land D". Use the
+same words for one subject in every approach: section 8 matches diagrams by them. When
+one diagram of the page names a subject, each diagram of the page names one.
+
+```json
+"state_diagrams": [
+  {"subject": "one event",
+   "states": [{"name": "absent", "condition": "The store holds no file of the event.",
+               "events": ["the event's file"]},
+              {"name": "in the set", "condition": "The store holds the event.",
+               "events": ["the event's file"]}],
+   "moves": [{"act": "write", "from": "absent", "to": "in the set"}]},
+  {"subject": "a land D", "caption": "Only later events move D.",
+   "states": [{"name": "unanswered", "condition": "No act names D in its tail.",
+               "events": ["the tails of acts"]},
+              {"name": "answered", "condition": "An act names D in its tail.",
+               "events": ["the tails of acts"]}],
+   "moves": [{"act": "name D", "from": "unanswered", "to": "answered"}]}]
+```
+
+The page draws each diagram under the approach's canvas in section 7, in the order of
+the list, each followed by its table. A diagram with a subject names it in its caption.
+Section 8 draws the diagrams small, one row per subject, so a row compares diagrams of
+one subject only. An approach with no diagram of that subject is left out of its row.
+A subject that only one approach draws gets no row, because the row would compare
+nothing. Section 8 then prints one line instead: "Only approach 3 draws the states of a
+land D; see section 7." When no diagram names a subject, section 8 draws all of them in
+one row. A parent is a
+frame around its children, drawn once, with its name at the bottom. A move from a parent leaves its frame. Each arrow carries the name of its act;
 moves with the same `from` and `to` share one arrow. A table of each state's condition
 and events follows the diagram. The data gives no positions: the script places each
 box, arrow and label, and no label touches a box, a line or another label.
 
-`scripts/check_items.py` refuses:
+`scripts/check_items.py` runs each check below on every diagram of a list, and refuses:
 
-- an approach with no state diagram (`states-missing`);
+- an approach with no state diagram (`states-missing`), or with both `state_diagram`
+  and `state_diagrams` (`shape`);
+- a diagram of a list with no subject, or a diagram with no subject when another
+  diagram of the page names one (`subject-missing`); a subject that one approach draws
+  twice (`id-duplicate`);
 - a state with no condition, or with no event it is derived from (`condition-missing`,
   `events-missing`);
 - a parent that is not declared, a loop of parents, or a parent of one state
@@ -181,12 +216,14 @@ are one picture with one part moved, not three pictures.
   approach catches it (✓) or misses it (✗), at the point where that happens.
 - **One caption.** A sentence under each diagram: "Here, <concept> lives in <place>."
 - **Section 8 repeats them small.** The three diagrams sit in one row above the table, so
-  the owner compares them in one look. The three state diagrams sit in a second row. The
-  table marks each event row caught or missed.
+  the owner compares them in one look. The state diagrams sit in the rows below it, one
+  row per subject, so no row compares two subjects. The table marks each event row
+  caught or missed.
 - **Mechanics.** `scripts/draw_page.py` draws each diagram as inline SVG on the page's
   theme tokens, from the parties, steps and state diagrams of the data file. In
   Markdown, use a Mermaid flowchart per approach with the same node ids in all three,
-  and a Mermaid `stateDiagram-v2` per approach, with a composite state for each parent.
+  and a Mermaid `stateDiagram-v2` per state diagram, with a composite state for each
+  parent.
 - **Look at it rendered.** No label, mark or arrow may cross a shape or another label. A
   highlighted concept drawn on top of an existing box hides that box's name. Render the
   page when a browser is available and fix overlaps; otherwise say you did not look.

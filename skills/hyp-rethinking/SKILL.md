@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.6.0
+  version: 2.7.0
 ---
 
 # Rethinking
@@ -100,11 +100,15 @@ rethink below only when a slot has no home, or the owner asks for it.
      represent as state machine, if you cannot, your idea is not atomic enough, and it
      worth another sub-agent of /hyp-rethinking to split the idea more. don't use prose
      to fill the gap".
-   - **Write them as the approach's state diagram**, in the data file, as
+   - **Write them as the approach's state diagrams**, in the data file, as
      `references/page-shape.md`, "The state diagram", says. Each state has its
-     condition, its events and its parent; each move has its act. The page draws it
-     as boxes in parent frames, with the act's name on each arrow.
+     condition, its events and its parent; each move has its act. The page draws each
+     diagram as boxes in parent frames, with the act's name on each arrow.
      `scripts/check_items.py` refuses the parts of this rule that a script can check.
+   - **One diagram per subject.** An approach can need the states of more than one
+     subject, for example a Goal and one of its events. Give it one diagram per
+     subject, and name the subject in each. On one page, a second subject replaced the
+     first diagram, and section 8 then compared diagrams of different subjects.
 7. **Prefer what exists.** When an approach lands on an existing concept of the system,
    say so and reuse it. Two approaches that collapse into one existing concept become
    one approach; name why.
@@ -181,9 +185,9 @@ read `references/section-grill.md`.
 - Every "today" claim has a source the reader can check, and was checked this session.
 - The three approaches differ in kind, and each shows the event run under it, in words and
   in a diagram on the shared canvas. Section 8 holds a visual comparison.
-- Each approach has a state diagram, as step 6 says: its states, their parents and the
-  moves between them, each move named by its act. A part that fits neither went to a
-  child page, not into prose.
+- Each approach has at least one state diagram, and one per subject, as step 6 says: its
+  states, their parents and the moves between them, each move named by its act. A part
+  that fits neither went to a child page, not into prose.
 - `scripts/check_items.py` exits 0 on the data file, and the page is drawn from it.
 - Every claim carries a source tag, every sentence passes the "The voice" rules of
   `references/voice.md` (a sentence has one main clause and 25 words or fewer), and no

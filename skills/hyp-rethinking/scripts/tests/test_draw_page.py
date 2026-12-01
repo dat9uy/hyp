@@ -1,4 +1,4 @@
-import json, os, random, subprocess, sys, tempfile, unittest
+import json, os, random, re, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(__file__)
 CHECK = os.path.join(HERE, '..', 'check_items.py')
@@ -58,6 +58,21 @@ WHOLE = {
 def with_states(sd):
     page = json.loads(json.dumps(WHOLE))
     page['approaches'][0]['state_diagram'] = sd
+    return page
+
+
+LAND = {'subject': 'a land', 'caption': 'Only later events move the land.',
+        'states': [state('unanswered'), state('answered')],
+        'moves': [move('name it', 'unanswered', 'answered')]}
+
+
+def with_lists():
+    """WHOLE with approach A drawing two subjects, and B and C one subject each."""
+    page = json.loads(json.dumps(WHOLE))
+    for ap in page['approaches']:
+        ap['state_diagram']['subject'] = 'the Goal'
+    a = page['approaches'][0]
+    a['state_diagrams'] = [a.pop('state_diagram'), json.loads(json.dumps(LAND))]
     return page
 
 
@@ -217,6 +232,40 @@ class CheckItems(unittest.TestCase):
         sd['moves'] = [m for m in sd['moves'] if m['act'] != 'place']
         self.assertIn('no move enters "absent", "unmet"', run(CHECK, write(with_states(sd))[1])[1])
 
+    def test_an_approach_may_hold_one_diagram_per_subject(self):
+        self.assertEqual(run(CHECK, write(with_lists())[1]), (0, ''))
+
+    def test_each_state_check_runs_on_each_diagram_of_a_list(self):
+        page = with_lists()
+        land = page['approaches'][0]['state_diagrams'][1]
+        land['states'][0] = {'name': 'unanswered'}
+        land['moves'] += [move('name it', 'unanswered', 'answered'),
+                          move('go', 'answered', 'nowhere')]
+        code, out = run(CHECK, write(page)[1])
+        self.assertEqual(code, 1)
+        p = 'approaches[0].state_diagrams[1]'
+        for want in (f'condition-missing {p}.states[0]', f'events-missing {p}.states[0]',
+                     f'move-repeated {p}.moves[1]', f'state-unknown {p}.moves[2].to'):
+            self.assertIn(want, out)
+        self.assertNotIn('approaches[0].state_diagrams[0]', out)
+
+    def test_subjects_tell_the_diagrams_apart(self):
+        def defects(change):
+            page = with_lists()
+            change(page['approaches'])
+            return run(CHECK, write(page)[1])[1]
+        self.assertIn('subject-missing approaches[0].state_diagrams[1]: the state diagram '
+                      'names no subject: each diagram of a list',
+                      defects(lambda aps: aps[0]['state_diagrams'][1].pop('subject')))
+        self.assertIn('subject-missing approaches[1].state_diagram: the state diagram names '
+                      'no subject: another', defects(lambda aps: aps[1]['state_diagram'].pop('subject')))
+        self.assertIn('id-duplicate approaches[0].state_diagrams[1].subject: subject "The goal"',
+                      defects(lambda aps: aps[0]['state_diagrams'][1].update(subject='The goal')))
+        self.assertIn('shape approaches[0]: an approach holds state_diagram or state_diagrams',
+                      defects(lambda aps: aps[0].update(state_diagram=STATES)))
+        self.assertIn('states-missing approaches[0]:',
+                      defects(lambda aps: aps[0].update(state_diagrams=[])))
+
     def test_unreadable_file_exits_2(self):
         self.assertEqual(run(CHECK, '/no/such/page.json')[0], 2)
         _, p = write('{not json')
@@ -249,6 +298,53 @@ class DrawPage(unittest.TestCase):
         for want in ('Approach A, states and moves.', '<th>Derived from</th>',
                      'The unmet condition.', '>place</text>', 'class="pname"'):
             self.assertIn(want, page)
+        rows = side.split('<div class="row">')[2:]  # the first row holds the canvases
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(re.findall(r'<figcaption>([^<]*)', rows[0]),
+                         ['Approach A, states', 'Approach B, states', 'Approach C, states'])
+
+    def test_a_list_draws_each_diagram_and_one_row_per_subject(self):
+        d, p = write(with_lists())
+        out = os.path.join(d, 'page.html')
+        self.assertEqual(run(DRAW, p, out)[0], 0)
+        self.assertEqual(run(PAGE, out), (0, ''))
+        with open(out, encoding='utf-8') as f:
+            page = f.read()
+        # 2 page diagrams; 3 canvases and 4 state diagrams in section 7; in section 8,
+        # 3 canvases and the Goal row of 3, but no row for the land, which only A draws
+        self.assertEqual(page.count('<svg'), 15)
+        a = page[page.index('<h3>Approach A'):page.index('<h3>Approach B')]
+        self.assertLess(a.index('Approach A, states of the Goal.'),
+                        a.index('Approach A, states of a land. Only later events move the land.'))
+        self.assertEqual(a.count('<th>Derived from</th>'), 2)
+        self.assertIn('aria-label="Approach A: states and moves of a land"', a)
+        side = page[page.index('8. Side by side'):page.index('9. The lean')]
+        rows = side.split('<div class="row"')[2:]
+        self.assertEqual([re.findall(r'<figcaption>([^<]*)', r) for r in rows],
+                         [['Approach A, states of the Goal', 'Approach B, states of the Goal',
+                           'Approach C, states of the Goal']])
+        self.assertTrue(all('calc((100% - 24px) / 3 - 1px)' in r for r in rows))
+        # a subject that only one approach draws compares nothing, so it gets a line
+        self.assertIn('<p>Only approach A draws the states of a land; see '
+                      '<a href="#s7">section 7</a>.</p>', side)
+        self.assertNotIn('Approach A, states of a land</figcaption>', side)
+
+    def test_a_subject_two_approaches_share_keeps_its_row(self):
+        page_data = with_lists()
+        b = page_data['approaches'][1]
+        b['state_diagrams'] = [b.pop('state_diagram'), json.loads(json.dumps(LAND))]
+        d, p = write(page_data)
+        out = os.path.join(d, 'page.html')
+        self.assertEqual(run(DRAW, p, out)[0], 0)
+        with open(out, encoding='utf-8') as f:
+            page = f.read()
+        side = page[page.index('8. Side by side'):page.index('9. The lean')]
+        rows = side.split('<div class="row"')[2:]
+        self.assertEqual(re.findall(r'<figcaption>([^<]*)', rows[1]),
+                         ['Approach A, states of a land', 'Approach B, states of a land'])
+        # a row of two keeps the columns of a row of three
+        self.assertIn('calc((100% - 24px) / 3 - 1px)', rows[1])
+        self.assertNotIn('Only approach', side)
 
     def test_no_label_touches_a_box_a_line_or_a_label(self):
         machines = [STATES,

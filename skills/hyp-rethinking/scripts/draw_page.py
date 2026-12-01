@@ -21,12 +21,18 @@ it declares them, at the same places. The concept is the one highlighted shape,
 above the party where the approach places it. The steps are numbered; a step with
 a from and a to party is also drawn as a numbered arrow.
 
-Each approach also gets its state diagram, under its canvas in section 7 and small
-in section 8: every state with no children is a box on one row, a parent is a frame
-around its children with its name at the bottom, and each move is an arrow above the
-boxes with the act's name on it. A move between two states of one parent stays
-inside that parent; a move from a parent leaves the parent's frame. A table of each
-state's condition and events follows the diagram in section 7.
+Each approach also gets its state diagrams, in order under its canvas in section 7
+and small in section 8: every state with no children is a box on one row, a parent
+is a frame around its children with its name at the bottom, and each move is an
+arrow above the boxes with the act's name on it. A move between two states of one
+parent stays inside that parent; a move from a parent leaves the parent's frame. A
+table of each state's condition and events follows each diagram in section 7, and a
+diagram that names its subject names it in its caption. Section 8 draws the state
+diagrams in one row per subject, so a row compares diagrams of one subject only; an
+approach with no diagram of that subject is left out of the row, and the row keeps
+the column width of a full row. A subject that only one approach draws gets no row,
+only a line that names the approach and points to section 7. When no diagram names
+a subject, section 8 draws them all in one row.
 
 Exit 0 when the page is written, 1 when the data has defects, 2 when a file cannot
 be read or written. Python 3 standard library only.
@@ -492,7 +498,7 @@ def state_layout(sd):
 
 
 def state_svg(sd, n, key, name):
-    """One approach's state diagram as an inline SVG."""
+    """One state diagram of an approach as an inline SVG."""
     lay = state_layout(sd)
     ox, oy = 10 - lay['left'], lay['high'] + 4
 
@@ -530,9 +536,36 @@ def state_svg(sd, n, key, name):
                    f'text-anchor="middle">{esc(a["label"])}</text>')
     width = round(lay['right'] - lay['left'] + 20, 1)
     height = round(oy - lay['low'] + 6, 1)
+    label = f'Approach {name}: states and moves' + (
+        f' of {sd["subject"]}' if check_items.subject_of(sd) else '')
     return (f'<svg viewBox="0 0 {width} {height}" style="max-width:{width}px" role="img" '
-            f'aria-label="{esc(f"Approach {name}: states and moves")}" '
+            f'aria-label="{esc(label)}" '
             f'xmlns="http://www.w3.org/2000/svg">' + ''.join(out) + '</svg>')
+
+
+def state_key(i, j):
+    """The id part of approach i's diagram j: the first keeps the approach's own."""
+    return i if j == 0 else f'{i}-{j}'
+
+
+def state_caption(sd, name):
+    """A state diagram's caption in section 7; a diagram with a subject names it first."""
+    subject = check_items.subject_of(sd)
+    if subject is None:
+        return sd.get('caption') or f'Approach {name}, states and moves.'
+    return ' '.join(filter(None, (f'Approach {name}, states of {subject}.', sd.get('caption'))))
+
+
+def by_subject(aps):
+    """The page's state diagrams as rows of (approach index, diagram index, diagram),
+    one row per subject in the order each first appears. Diagrams with no subject
+    share one row."""
+    rows = {}
+    for i, ap in enumerate(aps):
+        for j, sd in enumerate(check_items.state_diagrams(ap)):
+            s = check_items.subject_of(sd)
+            rows.setdefault(s and check_items.name_key(s), []).append((i, j, sd))
+    return list(rows.values())
 
 
 def states_table(sd):
@@ -617,11 +650,11 @@ def draw(page):
                 body.append(f'<figure>{diagram(page, ap, i, "big", concept)}'
                             f'<figcaption>{esc(caption(page, ap, concept))}</figcaption>'
                             '</figure>')
-                sd = ap['state_diagram']
                 name = ap.get('name', i + 1)
-                body.append(f'<figure>{state_svg(sd, i, "big", name)}<figcaption>'
-                            f'{esc(sd.get("caption") or f"Approach {name}, states and moves.")}'
-                            '</figcaption></figure>' + states_table(sd))
+                for j, sd in enumerate(check_items.state_diagrams(ap)):
+                    body.append(f'<figure>{state_svg(sd, state_key(i, j), "big", name)}'
+                                f'<figcaption>{esc(state_caption(sd, name))}'
+                                '</figcaption></figure>' + states_table(sd))
                 table = ap.get('table') or {}
                 if table:
                     body.append('<div class="scroll"><table>' + ''.join(
@@ -635,10 +668,29 @@ def draw(page):
                 f'<figure>{diagram(page, ap, i, "small", concept)}'
                 f'<figcaption>Approach {esc(ap.get("name", i + 1))}</figcaption></figure>'
                 for i, ap in enumerate(aps)) + '</div>')
-            body.append('<div class="row">' + ''.join(
-                f'<figure>{state_svg(ap["state_diagram"], i, "small", ap.get("name", i + 1))}'
-                f'<figcaption>Approach {esc(ap.get("name", i + 1))}, states</figcaption></figure>'
-                for i, ap in enumerate(aps)) + '</div>')
+            rows = by_subject(aps)
+            cols = ''
+            if any(check_items.subject_of(sd) for row in rows for _, _, sd in row):
+                # A row of one subject can hold fewer diagrams than there are approaches.
+                # Its columns keep the width of a full row, so each diagram stays small;
+                # the 1px keeps a full row from wrapping on rounding.
+                k = len(aps)
+                cols = (' style="grid-template-columns:repeat(auto-fill,minmax(max(220px,'
+                        f'calc((100% - {12 * (k - 1)}px) / {k} - 1px)),1fr))"')
+            for row in rows or [[]]:
+                if len(row) == 1 and len(aps) > 1 and check_items.subject_of(row[0][2]):
+                    # One approach draws this subject, so the row would compare nothing.
+                    i, _, sd = row[0]
+                    body.append(f'<p>Only approach {esc(aps[i].get("name", i + 1))} draws the '
+                                f'states of {esc(sd["subject"])}; see '
+                                f'<a href="#s{APPROACHES}">section {APPROACHES}</a>.</p>')
+                    continue
+                body.append(f'<div class="row"{cols}>' + ''.join(
+                    f'<figure>{state_svg(sd, state_key(i, j), "small", aps[i].get("name", i + 1))}'
+                    f'<figcaption>Approach {esc(aps[i].get("name", i + 1))}, states'
+                    + (f' of {esc(sd["subject"])}' if check_items.subject_of(sd) else '')
+                    + '</figcaption></figure>'
+                    for i, j, sd in row) + '</div>')
             if aps:
                 body.append(side_by_side(page, aps))
             body.append(figs)
