@@ -1,8 +1,0 @@
--- words --
-Goal A is open and names finding F1. The owner places an example that names F1 on a written Goal: the place is recorded, because no rule reads a second Goal.
--- run --
-HYP_ACTOR=owner HYP_ROLE=owner hyp place GOAL --draft d 2>&1; echo "place exit $?"
--- floor: contains --
-place exit 0
--- ceiling --
-One in work

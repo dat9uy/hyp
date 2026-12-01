@@ -297,18 +297,18 @@ Give `hyp add goal` `--draft NAME`, the grill's draft in the clone's trace: hyp 
 
 **5. Run the Goal.** `hyp status <Goal>` prints the runner's Start prompt of an open Goal, ready to copy. Give it to a runner session, and nothing else. When hyp stops the Goal for you, `hyp status` shows why, and `hyp help` lists every command.
 
-[docs/install.md](docs/install.md) has the full setup, and [docs/owner-guide.md](docs/owner-guide.md) tells you what to do at each stop.
+[docs/install.md](https://github.com/dat9uy/hyp/blob/v2/docs/install.md) has the full setup, and [docs/owner-guide.md](https://github.com/dat9uy/hyp/blob/v2/docs/owner-guide.md) tells you what to do at each stop.
 
 ## Read next
 
 - `hyp spec`: the one spec of every rule, printed by the binary from the entries it acts on. When a page differs from it, `hyp spec` wins.
-- [docs/glossary.md](docs/glossary.md): the words hyp uses.
-- [docs/owner-guide.md](docs/owner-guide.md): what the owner sees and answers.
-- [docs/principles.md](docs/principles.md): why hyp is shaped the way it is.
+- [docs/glossary.md](https://github.com/dat9uy/hyp/blob/v2/docs/glossary.md): the words hyp uses.
+- [docs/owner-guide.md](https://github.com/dat9uy/hyp/blob/v2/docs/owner-guide.md): what the owner sees and answers.
+- [docs/principles.md](https://github.com/dat9uy/hyp/blob/v2/docs/principles.md): why hyp is shaped the way it is.
 - [AGENTS.md](AGENTS.md): how hyp is changed with hyp, and how to build and test it.
 
 ## Status
 
-hyp is experimental: version 0.2.0-dev, events v2. One author builds and tests it. Claude Code is verified; Codex and pi are untested. The Goals that changed hyp itself are under [goals/](goals/), and `hyp status` prints each one.
+hyp is experimental: version 0.2.0-dev, events v2. One author builds and tests it. Claude Code is verified; Codex and pi are untested. The Goals that changed hyp itself, and the docs, are kept on the `v2` branch, under [goals/](https://github.com/dat9uy/hyp/tree/v2/goals) and [docs/](https://github.com/dat9uy/hyp/tree/v2/docs).
 
 hyp 0.1.0 (events v1) used a different model. Its skills and records are kept on the `v1` branch.

@@ -1,8 +1,0 @@
--- words --
-hyp spec's rule of the store, which names what the land writes into the Goal's record, names the Goal's model in specs/.
--- run --
-go run ./cmd/hyp spec 2>&1 | grep "The land writes the Goal's record"
--- floor: contains --
-The land writes the Goal's record
--- floor: contains --
-specs/

@@ -1,8 +1,0 @@
--- words --
-The tip T1 conflicts with C1, and on T1 line-1/a also does not give its line's verdict. The land is refused. The owner opens the Goal again: hyp refuses it, because the refused land also checked each example on T1.
--- run --
-HYP_ACTOR=owner HYP_ROLE=owner hyp open GOAL 2>&1; echo "open exit $?"
--- floor: contains --
-open exit 1
--- ceiling --
-open exit 0

@@ -7,11 +7,11 @@ This file is for any agent or person who changes hyp. It says how the repository
 - **hyp**, the binary: `cmd/hyp` and `internal/`. It stores each Goal in work as append-only events in the clone's store, off git, and calculates every state from them; the land writes the Goal's record, `goals/<G>/`, into the worktree of the landed commit.
 - **Four skills**: `skills/hyp-grill`, which grills and re-grills a Goal and ships the runner's run rules as its part `run-rules.md`; `skills/hyp-statechart`, with which the grill writes a Goal's model, its switches and its chart, and which ships the statechart tool (MIT) with its license and source; `skills/hyp-rethinking`, which rethinks one concept on a page drawn from checked item data, the source of a Goal's lines; and `skills/hyp-bayes-thinking`, the Bayes lens that a rethink uses to find breaks and requirements.
 - **The spec** is `hyp spec`: it prints every event kind, state, act, guard and exit code, from the entries in `internal/spec` and `internal/events` that the binary acts on.
-- **Docs** in `docs/`: the words in [glossary.md](docs/glossary.md), what the owner of a Goal sees and answers in [owner-guide.md](docs/owner-guide.md), the principles and the owner's role in [principles.md](docs/principles.md), why the select is the gate in [ADR 0015](docs/adr/0015-the-select-is-the-gate.md), why a skill change is a build Goal in [ADR 0021](docs/adr/0021-a-skill-change-is-a-build-goal.md).
-- **The kept model** in `goals/model/`: the one model of hyp's machine. A Goal whose change moves the machine changes it in the selected commit; step 5 says why it never ships alone.
+- **Docs**, kept on the `v2` branch in `docs/`: the words in [glossary.md](https://github.com/dat9uy/hyp/blob/v2/docs/glossary.md), what the owner of a Goal sees and answers in [owner-guide.md](https://github.com/dat9uy/hyp/blob/v2/docs/owner-guide.md), the principles and the owner's role in [principles.md](https://github.com/dat9uy/hyp/blob/v2/docs/principles.md), why the select is the gate in [ADR 0015](https://github.com/dat9uy/hyp/blob/v2/docs/adr/0015-the-select-is-the-gate.md), why a skill change is a build Goal in [ADR 0021](https://github.com/dat9uy/hyp/blob/v2/docs/adr/0021-a-skill-change-is-a-build-goal.md).
+- **The kept model** of hyp's machine, `goals/model/`, and the records of every landed Goal, `goals/<G>/`, are kept on the `v2` branch. `main` holds no `goals/` while v3 is designed.
 - **Test data** under `internal/*/testdata`. Records made before the public release stay in the private development history.
 
-Install the binary as [install.md](docs/install.md) describes.
+Install the binary as [install.md](https://github.com/dat9uy/hyp/blob/v2/docs/install.md) describes.
 
 ## Two scopes, and why
 
@@ -33,7 +33,7 @@ Three rules keep the boundary honest: a concept stays core when self-review is w
 
 - Name the scope of the change by the concept it changes, not by the Goal or test that checks it. An item that fits neither scope has not been split far enough.
 - If the issue names a Goal, run `hyp status G` first, with `HYP_ACTOR` set. It shows the Goal's state, its stop, who it waits for, the runs used and the allowed acts of each role.
-- Use the words in [glossary.md](docs/glossary.md). A self-review Goal uses only core words; a new word it needs gets a glossary entry that maps it onto core concepts, and a word that maps onto none is a sign that a core concept is missing.
+- Use the words in [glossary.md](https://github.com/dat9uy/hyp/blob/v2/docs/glossary.md). A self-review Goal uses only core words; a new word it needs gets a glossary entry that maps it onto core concepts, and a word that maps onto none is a sign that a core concept is missing.
 
 ## Improving hyp with hyp
 
@@ -51,7 +51,7 @@ hyp is changed the way it asks its users to decide things: with a Goal whose gap
    - A change only to `docs/`, `README.md` or this file ships as a plain PR that names its event and the owner's decision. Its gate is `go test`.
    - A change only under `goals/`, the kept model alone included, is no Goal and no PR of its own. Its commit has the subject of H0, so no example can fail on H0 and be met on it. It goes in the selected commit of a Goal whose build changes the subject.
 
-   [principles.md](docs/principles.md) §9 explains why the loop is guarded while it runs instead of proven in advance.
+   [principles.md](https://github.com/dat9uy/hyp/blob/v2/docs/principles.md) §9 explains why the loop is guarded while it runs instead of proven in advance.
 6. **The PR body is what `hyp status G` prints under `PR body:`** once the Goal is selected: each line's examples, and the selected commit and row. The owner's `hyp land G COMMIT`, in the worktree of that commit, then writes the evidence into the Goal's record, `goals/<G>/`: the commit, H0, its tree, its row and each example's verdict. The owner commits the record, and one land PR holds the build and the record.
 
 ## Run controls

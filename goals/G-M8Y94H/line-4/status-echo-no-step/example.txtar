@@ -1,6 +1,0 @@
--- words --
-echo takes no step: an example runs 'echo hyp spec', in a repository whose kept model tags the step SpecRead 'hyp spec'. hyp status G prints 'echo hyp spec: no step', as it does today.
--- run --
-hyp status G-TEST01
--- floor: contains --
-echo hyp spec: no step

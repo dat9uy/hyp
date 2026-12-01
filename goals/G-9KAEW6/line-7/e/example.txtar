@@ -1,6 +1,0 @@
--- words --
-The return of `hyp land` carries the warning.
--- run --
-hyp land G
--- floor: contains --
-on no branch or tag

@@ -1,6 +1,0 @@
--- words --
-After the add with the rule OwnRule, the owner places the whole set and one new example from a draft whose specs/ folder holds the rule NewRule in place of OwnRule. hyp status G lists NewRule.
--- run --
-HYP_ACTOR=owner hyp status GOAL 2>&1
--- floor: contains --
-NewRule

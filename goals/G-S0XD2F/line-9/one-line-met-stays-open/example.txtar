@@ -1,8 +1,0 @@
--- words --
-The Goal has two lines. The commit C1 is run on line-1 only and is met there. The Goal stays open.
--- run --
-HYP_ACTOR=owner hyp status GOAL 2>&1 | head -1
--- floor: contains --
-GOAL  open
--- ceiling --
-selected

@@ -1,8 +1,0 @@
--- words --
-hyp spec's rule of the store, which names what the clone's store keeps of a Goal in work, names the Goal's model.
--- run --
-go run ./cmd/hyp spec 2>&1 | grep "A Goal in work lives in the clone's store"
--- floor: contains --
-A Goal in work lives in the clone's store
--- floor: contains --
-model

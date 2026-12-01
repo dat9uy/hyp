@@ -1,8 +1,0 @@
--- words --
-After the add with the rule OwnRule tagged G-XXXXXX:line-1, the owner writes the model's files with the read hyp status G names. The files name the Goal's id in each source tag, and no G-XXXXXX.
--- run --
-line=$(HYP_ACTOR=owner hyp status GOAL 2>&1 | grep '^ *hyp .*model' | head -1); echo "line: $line"; mkdir -p rd && cd rd && eval "HYP_ACTOR=owner HYP_ROLE=owner $line" 2>&1; grep -rh 'source:' . 2>/dev/null
--- floor: contains --
-GOAL:line-1
--- ceiling --
-G-XXXXXX

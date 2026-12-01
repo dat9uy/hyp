@@ -1,8 +1,0 @@
--- words --
-Statechart tool walk: the test Goal's example runs 'go run ./cmd/hyp spec', and the model tags the action SpecRead 'command: hyp spec'. goal.md gives that example the walk SpecRead.
--- run --
-out=$(mktemp -d); skills/hyp-statechart/scripts/statechart goals/G-TEST00/specs/goal.tla --config goals/G-TEST00/specs/goal.cfg --view goals/G-TEST00/specs/goal-view.mjs --out "$out/o" >/dev/null 2>&1; echo "tool exit $?"; cat "$out/o/goal.md"
--- floor: contains --
-line-1/a: walk SpecRead
--- ceiling --
-walk (no step)

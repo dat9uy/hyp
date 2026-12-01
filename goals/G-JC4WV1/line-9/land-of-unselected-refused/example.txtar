@@ -1,8 +1,0 @@
--- words --
-The Goal is open, and C1 failed line-1. The owner lands C1: hyp refuses the land.
--- run --
-HYP_ACTOR=owner HYP_ROLE=owner hyp land GOAL C1 2>&1; echo "land exit $?"
--- floor: contains --
-land exit 1
--- ceiling --
-land exit 0

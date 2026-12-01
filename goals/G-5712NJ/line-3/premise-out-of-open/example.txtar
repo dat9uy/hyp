@@ -1,8 +1,0 @@
--- words --
-The rest on a premise prints apart: in the states part, the line where the open state says when it holds no longer holds a Goal that rests on a premise.
--- run --
-go run ./cmd/hyp spec | awk '/^[A-Za-z][A-Za-z0-9 ]*:/{p=($0 ~ /^states:/)} p' | grep -E '^ +open +holds when'
--- floor: contains --
-holds when
--- ceiling --
-rests on a premise

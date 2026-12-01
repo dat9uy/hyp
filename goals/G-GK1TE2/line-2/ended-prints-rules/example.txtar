@@ -1,6 +1,0 @@
--- words --
-The Goal with the rule OwnRule is selected on C1, a commit that holds no goals/G/specs/, and the owner lands it. hyp status G of the ended Goal still lists OwnRule.
--- run --
-HYP_ACTOR=owner hyp status GOAL 2>&1
--- floor: contains --
-OwnRule

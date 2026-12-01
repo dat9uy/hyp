@@ -1,6 +1,0 @@
--- words --
-hyp spec in hyp status G: an example runs 'hyp spec', in a repository whose kept model tags the step SpecRead 'hyp spec'. hyp status G gives that command the step SpecRead, as it does today.
--- run --
-hyp status G-TEST01
--- floor: contains --
-hyp spec: SpecRead

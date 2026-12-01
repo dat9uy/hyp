@@ -1,8 +1,0 @@
--- words --
-The clone has no origin/HEAD. The owner adds a Goal with its examples: hyp exits 3 and names origin/HEAD.
--- run --
-HYP_ACTOR=owner HYP_ROLE=owner hyp add goal --words 'Count.' --line 'gap:the counter says ok.' --draft d 2>&1; echo "add exit $?"
--- floor: contains --
-add exit 3
--- floor: contains --
-origin/HEAD

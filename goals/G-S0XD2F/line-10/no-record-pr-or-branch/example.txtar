@@ -1,8 +1,0 @@
--- words --
-No file under skills/, AGENTS.md, README.md or docs/ names a record PR or a record branch.
--- run --
-grep -rn -i -e 'record PR' -e 'record branch' skills AGENTS.md README.md docs; echo "grep exit $?"
--- floor: contains --
-grep exit 1
--- ceiling --
-grep exit 0

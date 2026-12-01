@@ -1,8 +1,0 @@
--- words --
-A clone at path P1 holds the open Goal GOAL, and the owner removed P1. hyp status in another clone prints a warning that names P1 and GOAL.
--- run --
-HYP_ACTOR=owner hyp status 2>&1
--- floor: contains --
-P1
--- floor: contains --
-GOAL

@@ -1,6 +1,0 @@
--- words --
-The loop copy's rule LoopRule names a line of another Goal, G-AAAAAA:line-1. hyp status G prints LoopRule marked as a rule of the loop part.
--- run --
-HYP_ACTOR=owner hyp status GOAL 2>&1 | grep LoopRule
--- floor: contains --
-loop part

@@ -1,6 +1,0 @@
--- words --
-The repository keeps the loop part and another part with the rule OtherRule. The draft's model holds the loop copy and the Goal's own rule OwnRule, and not OtherRule. The add takes it, and hyp status G lists OwnRule.
--- run --
-HYP_ACTOR=owner HYP_ROLE=owner hyp add goal --words 'Count.' --line 'gap:the counter says ok.' --draft d 2>&1 | head -1; echo "add exit $?"; HYP_ACTOR=owner hyp status 2>&1 | grep -o 'G-[0-9A-Z]\{6\}' | head -1 | xargs -I{} sh -c 'HYP_ACTOR=owner hyp status {} 2>&1' | grep OwnRule
--- floor: contains --
-OwnRule

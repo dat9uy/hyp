@@ -1,6 +1,0 @@
--- words --
-The Goal with the rule OwnRule is selected on C1, a commit that holds no goals/G/specs/. The owner lands it in a worktree of C1, and the record goals/G/specs/ holds rules.tla.
--- run --
-ls goals/GOAL/specs/ 2>&1
--- floor: contains --
-rules.tla

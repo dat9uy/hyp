@@ -1,6 +1,0 @@
--- words --
-The owner adds a Goal with no draft, so it is written. hyp status G says that the Goal has no model yet.
--- run --
-HYP_ACTOR=owner hyp status GOAL 2>&1
--- floor: contains --
-no model yet

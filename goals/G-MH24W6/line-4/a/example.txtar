@@ -1,6 +1,0 @@
--- words --
-The status usage in `hyp help` shows `--all`.
--- run --
-hyp help
--- floor: contains --
---all
