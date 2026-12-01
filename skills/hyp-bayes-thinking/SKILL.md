@@ -2,17 +2,18 @@
 name: hyp-bayes-thinking
 description: "Read a design through Bayes: the prior the owner states, evidence that can give both answers, an update that is derived and not argued, what the evidence misses, and what stops the loop. Keeps the design of a system that tests, measures or improves itself from drifting into checks that cannot fail, ratio scores, rankings, reruns that teach nothing, or objects invented to fill a slot. Use when designing or reviewing how a system checks, measures, reruns or improves its own work, when the owner asks for a Bayes lens or the Bayes philosophy, or inside hyp-rethinking to find breaks and requirements. Not for computing probabilities or statistics, and not for choosing between approaches, which hyp-rethinking owns."
 metadata:
-  version: 1.1.0
+  version: 1.2.0
 ---
 
 # Bayes thinking
 
 A lens for the design of a system that loops on itself: an agent that runs
 experiments, a review that feeds its own instrument, a build that tests its own
-changes. It produces a short Bayes reading of one concept, with a finding for
-each slot that is empty or broken. The owner uses it to see where the loop can
-fool itself. The bar: every finding names a concrete part of the system and an
-event, and nothing in the reading is Bayes as decoration.
+changes. It produces a short Bayes reading of one concept. Each slot that is
+empty or broken becomes a break: a place where the loop can fool itself. The
+owner is the person who decides what the system must do; the owner reads the
+breaks and decides. The bar: every break names a concrete part of the system
+and an event, and nothing in the reading is Bayes as decoration.
 
 The lens is qualitative. Most such systems compute no probability, and the
 reading never claims one. Bayes supplies the questions, not the arithmetic.
@@ -21,7 +22,8 @@ reading never claims one. Bayes supplies the questions, not the arithmetic.
 
 - The owner asks for a Bayes lens, the Bayes philosophy, or "test it with Bayes".
 - A design decides when a check runs, reruns, counts, or stops counting.
-- A design adds a reviewer, a retry, a threshold, a score or a new kind of case.
+- A design adds a reviewer, a retry, a threshold, a score, a budget or a new
+  type of case.
 - Inside `hyp-rethinking`: use the slots to derive breaks (its step 3) and the
   requirements (its step 5). The lens adds no fourth approach.
 - Not for: statistics or sample-size math; choosing between approaches
@@ -35,13 +37,13 @@ person or process that fills it, and the event that shows it.
 | Slot | Question | Healthy when |
 |---|---|---|
 | **Prior** | What is stated before any run, and by whom? | The owner states it, in words and concrete examples the owner can read. Its size matches what the owner knows: a small prior to discover, a large one to build. |
-| **Evidence** | Can each check give both answers? What shows each one? | A baseline shows the check can fail before the run; a real subject shows it can pass during the run. The owner knows what each answer means: an example states the pass before any run. |
-| **Update** | How does one result change the state? | The state is derived from stored results by a rule. A verdict comes from a fixed comparison the tool owns, not from code or prose an agent wrote. |
+| **Evidence** | Can each check give both answers? What shows each one? | A baseline shows the check can fail before the run; a real candidate shows it can pass during the run. The owner knows what each answer means: an example states the pass before any run. |
+| **Update** | How does one result change the state? | The state is derived from stored results by a rule. A verdict comes from a fixed comparison the system owns, not from code or prose an agent wrote. |
 | **Miss** | What does the evidence not test, and who looks? | A miss shows as a real output the examples do not decide. An agent may show it and ask. Only the owner's act adds a want. |
-| **Stop** | What ends the loop? | A short, mechanical list: waits for the owner, done, budget, no honest next step. |
+| **Stop** | What ends the loop? | A short, mechanical list, named before the loop runs: the loop waits for the owner, it is done, or it has no honest next step. A count of runs or tries is a stop only when every try goes through the count. |
 
-A slot with no part of the system to name is a finding. A slot that only fills
-with a new invented object is also a finding: report it, do not invent the object.
+A slot with no part of the system to name is a break. A slot that only fills
+with a new invented object is also a break: report it, do not invent the object.
 
 ## Rules that came from real sessions
 
@@ -51,30 +53,33 @@ gives the event behind each.
 - **A check that gives one answer whatever the truth is teaches nothing.** That
   covers a check that passes on everything and one that fails on everything.
 - **Use what exists to show both answers.** The baseline shows the fail; the
-  first real subject that passes shows the pass. Do not invent a third subject,
-  such as a hand-made sample, to make the pair look symmetric. An example's
-  input given to the baseline or a real subject is not a third subject.
+  first real candidate that passes shows the pass. Do not invent a third thing
+  to test, such as a hand-made sample, to make the pair look symmetric. An
+  example's input given to the baseline or a real candidate is not a third thing.
 - **The same check on the same bytes teaches nothing new.** Keep the verdict of
   each unchanged case. A new version is new evidence only for its new cases.
 - **One case, one verdict.** A case that gives two verdicts on the same bytes is
   unstable: sharpen it or drop it. Never average it into a ratio such as
-  "met when 4 of 5 pass"; the owner learns nothing from a ratio.
-- **No ranking between rivals.** Each claim is read against its own lines. A
-  score that orders rivals by something the Goal did not ask for limits what the
-  loop may try.
-- **The size of the prior is a choice about knowledge, not a gap.** Many lines
-  in a discovery mean the owner already knows a lot: it is a build.
-- **What a discovery learned becomes the next prior.** Lost sandboxes are not
-  lost evidence when the result is written as the next Goal's lines.
+  "passes when 4 of 5 runs pass"; the owner learns nothing from a ratio.
+- **No ranking between rivals.** Read each claim against what the owner asked
+  for, and nothing else. A score that orders rivals by something the owner did
+  not ask for limits what the loop may try.
+- **The size of the prior is a choice about knowledge, and what a discovery
+  learns becomes the next prior.** A small prior suits a discovery. Much stated
+  detail means the owner already knows a lot: the work is a build. A throwaway
+  workspace loses no evidence once its result is written down as the next
+  prior.
 - **A loop needs a stop that Bayes does not give.** Updating never ends by
-  itself. Name the stops before the loop runs.
+  itself. Name the stops before the loop runs. A count of runs or tries binds
+  only when every try goes through it. When tries outside the count are free,
+  the loop routes around the count, and the count never stops anything.
 - **Evidence never creates the prior.** A case or example that an agent writes
   on its own idea of "correct" is evidence that pretends to be the prior. The
   owner's approval does not change that: an approved agent idea is still the
   agent's. Only the owner adds a want; an agent may ask.
 - **Find the hidden translation.** Between the owner's words and a verdict,
   someone turns words into something a machine runs. Name who writes it and
-  what makes it trusted. An empty answer is a finding. A healthy translation is
+  what makes it trusted. An empty answer is a break. A healthy translation is
   plain data the owner can read: see `references/specification-by-example.md`.
 - **A verdict is a fact; what it means is the owner's.** No agent judges
   whether a verdict is what the owner meant, and the owner never judges code.
@@ -88,28 +93,29 @@ gives the event behind each.
 ## How to work
 
 1. Name the concept and the event that points at it. With no event, say so: the
-   reading is then foresight, and each finding is marked that way.
+   reading is then foresight, and each break is marked that way.
 2. Fill the five slots from the system's own docs, code and records. Cite each.
    Include who turns the owner's words into checks, and what makes that trusted.
-3. Run the rules above against the filled slots. Each failure is a finding with
+3. Run the rules above against the filled slots. Each failure is a break with
    its evidence and the part of the system it touches.
 4. Say where the analogy stops matching the system, such as "no probability is
-   computed; a cell is met, failed or not run".
-5. Give the findings to the owner, or to `hyp-rethinking` as breaks and
-   requirements. The owner decides; the reading records no decision.
+   computed; a check passes, fails or does not run".
+5. Give the breaks to the owner, or give them as breaks and requirements to
+   the skill that loaded this lens. The owner decides; the reading records no
+   decision.
 
 ## Done when
 
-- Every slot names a part of the system, or is listed as a finding.
-- Every finding cites an event or is marked foresight.
-- No finding is answered by a new term or object the system does not have.
+- Every slot names a part of the system, or is listed as a break.
+- Every break cites an event or is marked foresight.
+- No break is answered by a new term or object the system does not have.
 - The reading names who turns the owner's words into checks, and what makes
   that trusted.
 - The reading says where the analogy stops.
 
 ## Resources
 
-- `references/session-lessons.md`: the event behind each rule, from the
+- `references/session-lessons.md`: the event behind each rule, from the design
   sessions that wrote this skill. Open it when a rule's reason is unclear or
   disputed.
 - `references/specification-by-example.md`: how concrete examples fill the

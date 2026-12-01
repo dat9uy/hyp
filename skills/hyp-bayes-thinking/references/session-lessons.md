@@ -1,143 +1,154 @@
 # Session lessons
 
-Two sessions wrote this skill. Both redesigned hyp, a tool that stores an
-investigation as rival Hypotheses and Experiments: the first on 2026-11-16, the
-second on 2026-11-17. Each lesson names what the agent proposed, what the owner
-said, and the rule that followed.
+The rules of this skill came from the design sessions of one system. In it, an
+agent proposes rival changes, and checks decide whether each change does what
+the owner asked. Several lessons came from one talk that started from an open
+item: wrong test code can fail a good change before any review sees it.
 
-## The prior is H0 and the lines
+Each lesson gives one event behind one rule: what was proposed or what
+happened, what the owner said, and what it taught. Text in quotes is the
+owner's own words; the rest is a summary.
 
-- **Proposed:** a stored Goal kind, discovery or build.
-- **Owner said:** "Choosing between a coarse and a normal Goal is not a gap, it is
-  a trade-off in what the owner knows. To discover, they give up what they think
-  is right and set a very small prerequisite. This is inspired by Bayes."
-- **Rule:** the size of the prior is a choice. A Goal with no guard line is a
-  discovery; more than three gap lines without a guard is a warning, because it
-  shows the owner already knows a lot.
+## A check that gives one answer whatever the truth is teaches nothing
 
-## A check must be able to give both answers
+- **Event:** the owner's model was that every new version of a check runs on
+  the baseline and on the candidate. A real run did that. It kept one log of
+  the check failing on the baseline and one log of it passing on the change.
+- **Taught:** a check is evidence only after it has shown both answers. A check
+  that passes on everything, or fails on everything, says nothing about the
+  candidate.
 
-- **Proposed:** each line needs a "hand-made case" as its known pass, beside H0.
-- **Owner asked:** "What does a hand-made case look like? Is it a Hypothesis? If
-  not, how does the Experiment run on it?" It turned out to be a frozen output
-  that only the scoring part reads, which cannot exist for a test of code.
-- **Owner's model:** every new version runs on H0 and the candidate. A real run
-  did that: `red-on-base.log` and `green-on-commit.log`.
-- **Rule:** the baseline shows the fail before the run; the first met subject
-  shows the pass. Do not invent a third subject to fill the slot.
+## Use what exists to show both answers
 
-## The same bytes teach nothing new
+- **Proposed:** each check needs a "hand-made case" as its known pass, beside
+  the baseline.
+- **Owner asked:** "What does a hand-made case look like?", and how a test
+  would run on it. It turned out to be a frozen output that only the scoring
+  part reads. Such an output cannot exist for a test of code.
+- **Taught:** the baseline shows the fail and the first real candidate that
+  passes shows the pass. A third thing invented to fill the slot is not
+  evidence.
 
-- **Proposed:** a new version of an Experiment makes every cell "not run".
-- **Event:** a run's 10 tests passed on one commit; a reviewer then added 4. The
-  rule would have rerun the 10 on the same bytes.
-- **Rule:** a Result records a verdict per case; an unchanged case keeps its
-  verdict on the same subject. Only new cases run.
+## The same check on the same bytes teaches nothing new
+
+- **Proposed:** a new version of a test suite marks every case "not run".
+- **Event:** a run's 10 tests passed on one commit. A reviewer then added 4.
+  The proposal would have rerun the 10 on the same bytes.
+- **Taught:** an unchanged case keeps its verdict on the same input. Only new
+  cases run.
 
 ## One case, one verdict
 
-- **Proposed:** a sampled Experiment, "5 runs, met when 4 pass".
+- **Proposed:** a sampled check: "5 runs, passes when 4 pass".
 - **Owner said:** "I don't like the '3 of 5' line of reasoning at all since the
-  beginning of this project, since I don't learn anything from that kind of
-  reasoning."
-- **Rule:** each case is one concrete scenario with one verdict. Every new case
-  runs twice; two verdicts on the same bytes mean it is refused as unstable.
+  beginning of this project", because the owner learns nothing from a ratio.
+- **Taught:** each case is one concrete scenario with one verdict. A new case
+  runs twice; two verdicts on the same input mark it unstable.
 
 ## No ranking between rivals
 
-- **Proposed:** a row is "unbeaten" unless another row dominates it.
+- **Proposed:** a rival is "unbeaten" unless another rival does better on every
+  check.
 - **Owner said:** "Thinking of it as 'unbeaten' introduces a scoring concept we
-  have to prevent. Sometimes the agent needs to try again, and H2' may be worse
-  than H2. We should not limit the behaviour of /goal for scoring that is not
-  related to the Goal at all."
-- **Rule:** a claim is read against its own lines only.
+  have to prevent." A retry can be worse than the attempt before it, and a
+  score that has nothing to do with the owner's request must not limit what the
+  agent tries.
+- **Taught:** read each claim against what the owner asked for, and nothing
+  else.
 
-## The reviewer tests the instrument, not the claim
+## The size of the prior is a choice about knowledge, and what a discovery learns becomes the next prior
 
-- **Owner said:** in the old design the runner assigned a reviewer's gaps to a
-  Hypothesis, "a lot of prose and judgement on top of each other".
-- **Rule:** the reviewer writes a stored check plus the cell it disagrees with.
-  hyp runs the check itself. The owner places the case in plain words, and only
-  that act adds it to the evidence. The update stays mechanical.
-- **Owner said, later (2026-11-17):** a reviewer that writes cases invents
-  wants. The rule above is replaced by "Evidence never creates the prior" and
-  the lessons of 2026-11-17 below.
+- **Proposed:** store each piece of work as one of two types, discovery or
+  build.
+- **Owner said:** the choice between a coarse start and a detailed one "is not
+  a gap, it is a trade-off in what the owner knows. To discover, they give up
+  what they think is right and set a very small prerequisite. This is inspired
+  by Bayes."
+- **Taught:** the size of the prior is a choice, not a stored type. A start that
+  states much detail is a warning sign for a discovery: the owner already knows
+  a lot. The second half of the rule, that a discovery's result becomes the
+  next prior, has no event of its own. It follows from this one.
 
-## A loop needs named stops
+## A loop needs a stop that Bayes does not give
 
-- **Owner said:** the old design stopped when an item waited for the owner and
-  after five Results; the redesign must keep both.
-- **Rule:** stops are waits for the owner, done, a budget of Hypotheses, and no
-  honest next step. Bayes updating never ends by itself.
+- **Event:** the system named its stops before the loop ran: wait for the
+  owner, done, a budget, and no honest next step. The budget counted only the
+  runs the system recorded. Tries that the agent did not record cost nothing,
+  so the agent could always go around the budget, and it never stopped
+  anything. The owner removed the budget.
+- **Taught:** updating never ends by itself, so name the stops. A count is a
+  stop only when every try goes through it.
 
-## 2026-11-17: the reviewer, the case and the translation
+## Evidence never creates the prior
 
-The talk started from one open item: a wrong Probe, the test code of a line,
-can fail a good Hypothesis before any review opens.
+- **Event:** a draft let a reviewer write new cases, which the owner then
+  approved. The owner saw that the reviewer could invent a want with no sign
+  that it served the request. Cases exist to explain what the owner asked for,
+  "Not to achive the 'correct' in some evaluation that reviewer invented
+  themselves."
+- **Taught:** only the owner adds a want. An agent's idea of "correct" stays the
+  agent's, also after the owner approves it.
 
-### A patch is not a place on the map
+## Find the hidden translation
 
-- **Proposed:** key the review to the line, valid while the bytes it read stay.
-- **Owner said:** "I don't know we need a key anymore, since we have Case
-  already", then "your suggestion is just ad-hoc on top of the handoff, not
+- **Event:** after three drafts failed, the owner called the stored case itself
+  the wrong abstraction. The owner said a short plain output is something they
+  can judge: "test table, technically speaking". Then: "specification by
+  example sounds like what I expected".
+- **Taught:** the case joined the owner's want and an agent's translation of it
+  in one row. Specification by example splits them: examples the owner reads,
+  code that records outputs, and a fixed comparison that the system owns.
+
+## A verdict is a fact; what it means is the owner's
+
+- **Proposed:** a reviewer checks that the test code reads each case "the way
+  its words say".
+- **Owner said:** the proposal "sounds wrong, but I don't know why". Then:
+  "(1) it's agent problem but (2) it's my problem. since I don't think I have
+  bandwith to judge the code."
+- **Taught:** words allow many readings, so such a check is only another
+  agent's reading. No agent judges what a verdict means, and the owner judges
+  no code.
+
+## One slot, one concept
+
+- **Proposed:** keep the reviewer's cases in the same table as the owner's
+  statements of what they want.
+- **Owner said:** one stored case served both as a want and as the place where
+  review lives, and "this is a problem about the concept".
+- **Taught:** the owner's want and an agent's attack in one table mix the prior
+  with the evidence.
+
+## The owner decides better from consequences
+
+- **Event:** in an earlier round of up-front questions, the owner approved every
+  agent recommendation over two rounds and five read-backs.
+- **Owner said:** too much fine detail before the start makes "the human become
+  the bottleneck again, which defeat the purpose of agentic coding in the first
+  place". And: "if I have to make too much decision first hand, my decision as
+  an owner would be low quality".
+- **Taught:** keep the up-front prior to key examples. Add detail when a real
+  output shows a gap, as a choice between concrete outputs.
+
+## A slot that only fills with an invented object is a break
+
+This lesson is behind the rule under "The five slots" in SKILL.md.
+
+- **Proposed:** key each review to the part it read, valid while those bytes
+  stay the same.
+- **Owner said:** "your suggestion is just ad-hoc on top of the handoff, not
   think in how it's fit in architecture".
-- **Rule:** find where each slot lives on the system's map before choosing a
-  mechanism. The review was a stored state on a Hypothesis, the one column that
-  stores no state.
+- **Taught:** find where each slot lives on the system's map before choosing a
+  mechanism. The proposal put stored review state on the one part of the
+  system that stores no state.
 
-### One table held the prior and the miss
+## An example with no observable outcome is unfinished
 
-- **Proposed:** the review is the reviewer's cases, beside the owner's job
-  stories.
-- **Owner said:** "I still feel uneasy about thinking the Case as JTBD, and a
-  Case as where review lives, this is a problem about the concept".
-- **Rule:** one slot, one concept. The owner's want and an agent's attack in
-  one table mix the prior with the evidence.
-
-### A reviewer invents wants
-
-- **Owner said:** the reviewer "could just invent a JTBD without any signal that
-  it 'meets the Goal'". Cases exist "for filling/expaining the Goal line", "Not
-  to achive the 'correct' in some evaluation that reviewer invented themselves."
-- **Rule:** evidence never creates the prior. Only the owner adds a want.
-
-### Reading words is not a check
-
-- **Proposed:** a reviewer checks that the Probe reads each case "the way its
-  words say".
-- **Owner said:** "I still finding 'Does the Probe read each case the way its
-  words say?' sounds wrong, but I don't know why". Then: "(1) it's agent
-  problem but (2) it's my problem. since I don't think I have bandwith to judge
-  the code."
-- **Rule:** words allow many readings, so the check is only another agent's
-  reading. A verdict is a fact; what it means is the owner's. The owner judges
-  no code. Find the hidden translation and make it plain data.
-
-### The case was the wrong abstraction
-
-- **Owner said:** "Now I think even Case is the wrong abstraction", and the
-  owner can judge a short plain output: "test table, technically speaking".
-  Then: "specification by example sounds like what I expected".
-- **Rule:** a case joined the owner's want and an agent's translation in one
-  row. Specification by example splits them: examples the owner reads, code
-  that records outputs, and a fixed comparison by the tool.
-
-### No judge as the fallback
+This lesson is behind the rule of the same name in
+`specification-by-example.md`.
 
 - **Proposed:** the owner labels real outputs when a want has no plain expected
   output.
 - **Owner asked:** "Why you suggest B as fallback to A?"
-- **Rule:** outputs that resist a fixed rule vary on every run, so labels
-  rarely match and every run returns to the owner. An example with no
-  observable outcome is unfinished; sharpen the words.
-
-### The owner decides better from consequences
-
-- **Owner said:** "If the grill process required too fine detail just to get
-  started, the human become the bottleneck again, which defeat the purpose of
-  agentic coding in the first place." And "if I have to make too much decision
-  first hand, my decision as an owner would be low quality".
-- **Event:** in an earlier grill the owner approved every agent recommendation
-  over two rounds and five read-backs.
-- **Rule:** keep the up-front prior to key examples. Add detail when a real
-  output shows a gap, as a choice between concrete outputs.
+- **Taught:** outputs that resist a fixed rule vary on every run, so labels
+  rarely match and every run returns to the owner. Sharpen the words instead.

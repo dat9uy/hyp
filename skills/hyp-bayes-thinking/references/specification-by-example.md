@@ -20,7 +20,7 @@ code, part of the prior is a reading the owner never stated and cannot check.
 | Slot | What specification by example gives |
 |---|---|
 | **Prior** | The owner's key examples, one per want, in plain data. The translation is now part of the prior the owner can read. |
-| **Evidence** | An example run on a real subject. The example states what the pass looks like before any run; the baseline shows the fail. |
+| **Evidence** | An example run on a real candidate. The example states what the pass looks like before any run; the baseline shows the fail. |
 | **Update** | The tool compares the actual output with the expected output by a fixed rule. The code that runs an example records the output and gives no verdict. |
 | **Miss** | A real output that no example decides. The owner settles it by choosing between concrete outputs; the choice becomes a new example. |
 | **Stop** | Unchanged. |
@@ -34,8 +34,8 @@ code, part of the prior is a reading the owner never stated and cannot check.
   outcome is usually a plain fact: the command it ran, the file it wrote, the
   text in its last message.
 - **An example with no observable outcome is unfinished.** Sharpen the words,
-  or move the want to a later Goal. Do not hand it to a judge, agent or model,
-  and do not ask the owner to approve every output that varies.
+  or move the want to a later round of work. Do not hand it to a judge, agent
+  or model, and do not ask the owner to approve every output that varies.
 - **Examples grow from real outputs.** When an output falls outside every
   example, or two readings of the words give different outputs, build both and
   let the owner choose. No agent writes a new want on its own idea of "correct".
@@ -52,5 +52,5 @@ code, part of the prior is a reading the owner never stated and cannot check.
 
 ## The event
 
-The 2026-11-17 hyp session reached this practice after three drafts failed.
-`session-lessons.md` gives the steps, in the owner's words.
+A design session reached this practice after three drafts failed.
+`session-lessons.md` gives the event, in the owner's words.
