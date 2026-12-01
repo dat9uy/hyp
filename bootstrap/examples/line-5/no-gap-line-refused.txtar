@@ -1,0 +1,21 @@
+-- words --
+A Goal needs a gap line.
+-- input/h0/greeting --
+hello
+-- input/q/line-1/g.txtar --
+>-- words --
+>The greeting holds the letter h.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>h
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+./hyp add greet --base h0 --words "Say hi." --line "guard: the greeting holds h" --examples ex
+echo "add exit $?"
+-- floor: contains --
+refused: Lines: greet has no gap line
+-- floor: contains --
+add exit 1

@@ -1,0 +1,33 @@
+-- words --
+A Goal gets three builds since its latest place.
+-- input/h0/greeting --
+hello
+-- input/b1/greeting --
+hi there
+-- input/b3/greeting --
+hey
+-- input/b4/greeting --
+yo
+-- input/b5/greeting --
+hola
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
+for b in b3 b4 b5; do HYP_ACTOR=bot ./hyp run greet $b > /dev/null; done
+./hyp status greet
+HYP_ACTOR=bot ./hyp run greet b1; echo "fourth run exit $?"
+-- floor: contains --
+stop: budget used
+-- floor: contains --
+refused: Budget: greet has used 3 builds since its latest place
+-- floor: contains --
+fourth run exit 1

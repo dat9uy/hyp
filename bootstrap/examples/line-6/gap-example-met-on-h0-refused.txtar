@@ -1,0 +1,24 @@
+-- words --
+A gap example that H0 already meets is refused.
+-- input/h0/greeting --
+hi
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex
+echo "add exit $?"
+./hyp status
+-- floor: contains --
+refused: Kind: greet line-1/a is met on H0
+-- floor: contains --
+add exit 1
+-- floor: contains --
+no goals

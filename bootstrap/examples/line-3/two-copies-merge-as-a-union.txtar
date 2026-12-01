@@ -1,0 +1,29 @@
+-- words --
+Two copies of one store merge when the files of one are copied into the other.
+-- input/h0/greeting --
+hello
+-- input/b1/greeting --
+hi there
+-- input/b2/greeting --
+oh hi
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex
+cp -R store copy
+HYP_ACTOR=bot ./hyp run greet b1 > /dev/null
+HYP_ACTOR=bot HYP_STORE=copy ./hyp run greet b2 > /dev/null
+cp -R copy/. store/
+./hyp status greet
+-- floor: contains --
+builds: 2 of 3 since the latest place
+-- floor: contains --
+stop: two candidates

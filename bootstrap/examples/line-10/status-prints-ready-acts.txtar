@@ -1,0 +1,34 @@
+-- words --
+Status prints each allowed act as a line that runs as it is.
+-- input/h0/greeting --
+hello
+-- input/b1/greeting --
+hi there
+-- input/b3/greeting --
+hey
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
+HYP_ACTOR=bot ./hyp run greet b3 > /dev/null
+HYP_ACTOR=bot ./hyp run greet b1 > /dev/null
+./hyp status greet
+l=$(./hyp status greet | grep 'hyp land' | sed 's/^ *//; s/ hyp / .\/hyp /')
+echo "ready: $l"
+eval "$l"
+-- floor: contains --
+HYP_ACTOR=RUNNER hyp run greet BUILD
+-- floor: contains --
+HYP_ACTOR=owner hyp close greet --why TEXT
+-- floor: contains --
+ready: HYP_ACTOR=owner ./hyp land greet b1
+-- floor: contains --
+landed greet on build=

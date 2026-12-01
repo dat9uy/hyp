@@ -1,0 +1,33 @@
+-- words --
+An example that gives the same verdict on the same build is run again with no refusal.
+-- input/h0/greeting --
+hello
+-- input/b1/greeting --
+hi there
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- input/q/line-2/g.txtar --
+>-- words --
+>The greeting holds the letter h.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>h
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --line "guard: the greeting holds h" --examples ex > /dev/null
+HYP_ACTOR=bot ./hyp run greet b1; echo "first run exit $?"
+HYP_ACTOR=bot ./hyp run greet b1; echo "second run exit $?"
+-- floor: contains --
+first run exit 0
+-- floor: contains --
+second run exit 0
+-- ceiling --
+refused

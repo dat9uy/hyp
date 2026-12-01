@@ -1,0 +1,24 @@
+-- words --
+A Goal with ten lines is added.
+-- input/h0/greeting --
+hello
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+for n in 2 3 4 5 6 7 8 9 10; do mkdir ex/line-$n && cp ex/line-1/a.txtar ex/line-$n/; done
+set --; for n in 1 2 3 4 5 6 7 8 9 10; do set -- "$@" --line "gap: claim $n"; done
+./hyp add greet --base h0 --words "Say hi." "$@" --examples ex
+echo "add exit $?"
+./hyp status greet
+-- floor: contains --
+add exit 0
+-- floor: contains --
+line-10 gap: claim 10

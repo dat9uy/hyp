@@ -1,0 +1,35 @@
+-- words --
+An example that gives a second verdict on the same build is refused.
+-- input/h0/greeting --
+hello
+-- input/b1/greeting --
+hi there
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- input/q/line-2/s.txtar --
+>-- words --
+>The first look at a greeting says one.
+>-- run --
+>m="$MARK-$(cksum < greeting | cut -d ' ' -f 1)"
+>if [ -e "$m" ]; then echo two; else touch "$m"; echo one; fi
+>-- floor: contains --
+>one
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+export MARK=$PWD/mark
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --line "guard: the first look says one" --examples ex > /dev/null
+HYP_ACTOR=bot ./hyp run greet b1; echo "first run exit $?"
+HYP_ACTOR=bot ./hyp run greet b1; echo "second run exit $?"
+-- floor: contains --
+first run exit 0
+-- floor: contains --
+refused: Stable: greet line-2/s
+-- floor: contains --
+second run exit 1
