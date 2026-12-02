@@ -681,7 +681,9 @@ def draw(page):
                 if len(row) == 1 and len(aps) > 1 and check_items.subject_of(row[0][2]):
                     # One approach draws this subject, so the row would compare nothing.
                     i, _, sd = row[0]
-                    body.append(f'<p>Only approach {esc(aps[i].get("name", i + 1))} draws the '
+                    # The name is quoted, because a name such as "3: the land is the
+                    # check" would otherwise run into the sentence.
+                    body.append(f'<p>Only approach “{esc(aps[i].get("name", i + 1))}” draws the '
                                 f'states of {esc(sd["subject"])}; see '
                                 f'<a href="#s{APPROACHES}">section {APPROACHES}</a>.</p>')
                     continue

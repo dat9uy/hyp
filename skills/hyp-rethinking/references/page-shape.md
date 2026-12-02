@@ -119,8 +119,8 @@ the list, each followed by its table. A diagram with a subject names it in its c
 Section 8 draws the diagrams small, one row per subject, so a row compares diagrams of
 one subject only. An approach with no diagram of that subject is left out of its row.
 A subject that only one approach draws gets no row, because the row would compare
-nothing. Section 8 then prints one line instead: "Only approach 3 draws the states of a
-land D; see section 7." When no diagram names a subject, section 8 draws all of them in
+nothing. Section 8 then prints one line instead, with the approach's name in quotes:
+"Only approach “3” draws the states of a land D; see section 7." When no diagram names a subject, section 8 draws all of them in
 one row. A parent is a
 frame around its children, drawn once, with its name at the bottom. A move from a parent leaves its frame. Each arrow carries the name of its act;
 moves with the same `from` and `to` share one arrow. A table of each state's condition

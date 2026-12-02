@@ -325,7 +325,7 @@ class DrawPage(unittest.TestCase):
                            'Approach C, states of the Goal']])
         self.assertTrue(all('calc((100% - 24px) / 3 - 1px)' in r for r in rows))
         # a subject that only one approach draws compares nothing, so it gets a line
-        self.assertIn('<p>Only approach A draws the states of a land; see '
+        self.assertIn('<p>Only approach “A” draws the states of a land; see '
                       '<a href="#s7">section 7</a>.</p>', side)
         self.assertNotIn('Approach A, states of a land</figcaption>', side)
 
