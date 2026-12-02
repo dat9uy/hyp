@@ -93,7 +93,7 @@ border-radius:999px;border:1px solid currentColor;margin-right:6px}
 margin-right:6px}
 .date{font-size:.8rem;color:var(--muted);margin-right:6px}
 .src,.fnd{font-size:.8rem;color:var(--muted);margin-left:6px}
-.src code,.fnd code{font-family:ui-monospace,Menlo,monospace;white-space:nowrap}
+.src code,.fnd code{font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .empty{color:var(--muted)}
 figure{margin:12px 0}
 figure svg{width:100%;height:auto;display:block}

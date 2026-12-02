@@ -303,6 +303,13 @@ class DrawPage(unittest.TestCase):
         event = page[page.index('1. The event'):page.index('2. What it is for')]
         self.assertIn('add A', event)
 
+    def test_a_long_source_path_wraps(self):
+        # A path such as plans/handoffs/...md:64 is wider than a phone screen, so a
+        # source note that cannot wrap makes the whole page scroll sideways.
+        css = re.search(r'\.src code,\.fnd code\{([^}]*)\}', draw_page.CSS).group(1)
+        self.assertNotIn('nowrap', css)
+        self.assertIn('overflow-wrap:anywhere', css)
+
     def test_each_approach_draws_its_state_diagram(self):
         d, p = write(WHOLE)
         out = os.path.join(d, 'page.html')
