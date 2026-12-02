@@ -26,13 +26,16 @@ and small in section 8: every state with no children is a box on one row, a pare
 is a frame around its children with its name at the bottom, and each move is an
 arrow above the boxes with the act's name on it. A move between two states of one
 parent stays inside that parent; a move from a parent leaves the parent's frame. A
-table of each state's condition and events follows each diagram in section 7, and a
-diagram that names its subject names it in its caption. Section 8 draws the state
-diagrams in one row per subject, so a row compares diagrams of one subject only; an
-approach with no diagram of that subject is left out of the row, and the row keeps
-the column width of a full row. A subject that only one approach draws gets no row,
-only a line that names the approach and points to section 7. When no diagram names
-a subject, section 8 draws them all in one row.
+table of each state's condition and events follows each diagram in section 7, then a
+table of its moves: one row per move, in data order, with its act, from, to and when.
+A note under the moves table names each parent a move leaves, whose move is a move
+from each state inside it, and says that a move with the same from and to keeps the
+state it starts in. A diagram that names its subject names it in its caption.
+Section 8 draws the state diagrams in one row per subject, so a row compares
+diagrams of one subject only; an approach with no diagram of that subject is left
+out of the row, and the row keeps the column width of a full row. A subject that
+only one approach draws gets no row, only a line that names the approach and points
+to section 7. When no diagram names a subject, section 8 draws them all in one row.
 
 Exit 0 when the page is written, 1 when the data has defects, 2 when a file cannot
 be read or written. Python 3 standard library only.
@@ -99,6 +102,8 @@ figcaption{color:var(--muted);font-size:.9rem}
 table{border-collapse:collapse;width:100%;font-size:.92rem}
 th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 .scroll{overflow-x:auto}
+.moves{margin-top:8px}
+.note{color:var(--muted);font-size:.9rem;margin:4px 0 0}
 svg .party{fill:var(--box);stroke:var(--line);stroke-width:1.5}
 svg .party.at{stroke:var(--hl)}
 svg .label{fill:var(--fg);font-size:14px}
@@ -577,6 +582,30 @@ def states_table(sd):
             '<th>Derived from</th></tr>' + rows + '</table></div>')
 
 
+def moves_table(sd):
+    """Every move of a state diagram, one row each in data order, so each arrow has a
+    row. A note names each parent a move leaves, and says what a move that keeps its
+    state does, only when the diagram holds such a move. A diagram with no move, such
+    as one state alone, gets no table."""
+    moves = sd.get('moves', [])
+    if not moves:
+        return ''
+    rows = ''.join(
+        f'<tr><td>{esc(m["act"])}</td><td>{esc(m["from"])}</td><td>{esc(m["to"])}</td>'
+        f'<td>{esc(m["when"])}</td></tr>' for m in moves)
+    parents = {s['parent'] for s in sd.get('states', []) if 'parent' in s}
+    left = []
+    for m in moves:
+        if m['from'] in parents and m['from'] not in left:
+            left.append(m['from'])
+    notes = [f'A move from {esc(p)} is a move from each state inside it.' for p in left]
+    if any(m['from'] == m['to'] for m in moves):
+        notes.append('A move with the same From and To keeps the state it starts in.')
+    return ('<div class="scroll moves"><table><tr><th>Move</th><th>From</th><th>To</th>'
+            '<th>When</th></tr>' + rows + '</table></div>'
+            + ''.join(f'<p class="note">{n}</p>' for n in notes))
+
+
 def graphs_html(page, n):
     out = []
     for i, dg in enumerate(page.get('diagrams', [])):
@@ -654,7 +683,8 @@ def draw(page):
                 for j, sd in enumerate(check_items.state_diagrams(ap)):
                     body.append(f'<figure>{state_svg(sd, state_key(i, j), "big", name)}'
                                 f'<figcaption>{esc(state_caption(sd, name))}'
-                                '</figcaption></figure>' + states_table(sd))
+                                '</figcaption></figure>' + states_table(sd)
+                                + moves_table(sd))
                 table = ap.get('table') or {}
                 if table:
                     body.append('<div class="scroll"><table>' + ''.join(

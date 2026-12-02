@@ -14,8 +14,8 @@ def state(name, parent=None):
     return dict(s, parent=parent) if parent else s
 
 
-def move(act, a, b):
-    return {'act': act, 'from': a, 'to': b}
+def move(act, a, b, when=None):
+    return {'act': act, 'from': a, 'to': b, 'when': when or f'you {act} from {a}'}
 
 
 STATES = {
@@ -181,7 +181,8 @@ class CheckItems(unittest.TestCase):
         sd['states'][0] = {'name': 'absent'}
         sd['states'].append(state('ghostly', 'ghost'))
         sd['states'].append(dict(state('met')))
-        sd['moves'] += [{'from': 'absent', 'to': 'met'}, move('go', 'absent', 'nowhere')]
+        sd['moves'] += [{'from': 'absent', 'to': 'met', 'when': 'never'},
+                        move('go', 'absent', 'nowhere')]
         code, out = run(CHECK, write(with_states(sd))[1])
         self.assertEqual(code, 1)
         p = 'approaches[0].state_diagram'
@@ -221,6 +222,21 @@ class CheckItems(unittest.TestCase):
             sd = json.loads(json.dumps(STATES))
             sd['moves'] += extra
             self.assertIn(want, run(CHECK, write(with_states(sd))[1])[1])
+
+    def test_a_move_says_when_it_takes_its_edge(self):
+        sd = json.loads(json.dumps(STATES))
+        del sd['moves'][1]['when']
+        sd['moves'][2]['when'] = '  '
+        code, out = run(CHECK, write(with_states(sd))[1])
+        self.assertEqual(code, 1)
+        p = 'approaches[0].state_diagram'
+        self.assertIn(f'when-missing {p}.moves[1]: the move has no when', out)
+        self.assertIn(f'when-missing {p}.moves[2]:', out)
+        self.assertNotIn(f'{p}.moves[0]', out)
+        page = with_lists()
+        page['approaches'][0]['state_diagrams'][1]['moves'][0]['when'] = ''
+        self.assertIn('when-missing approaches[0].state_diagrams[1].moves[0]:',
+                      run(CHECK, write(page)[1])[1])
 
     def test_only_the_start_state_has_no_move_in(self):
         sd = json.loads(json.dumps(STATES))
@@ -302,6 +318,36 @@ class DrawPage(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(re.findall(r'<figcaption>([^<]*)', rows[0]),
                          ['Approach A, states', 'Approach B, states', 'Approach C, states'])
+
+    def test_each_move_has_a_row_with_its_when(self):
+        sd = json.loads(json.dumps(STATES))
+        sd['moves'].append(move('try', 'open', 'open', 'a run gives a verdict the store holds'))
+        page_data = with_lists()
+        page_data['approaches'][0]['state_diagrams'][0] = dict(sd, subject='the Goal')
+        d, p = write(page_data)
+        out = os.path.join(d, 'page.html')
+        self.assertEqual(run(DRAW, p, out)[0], 0)
+        self.assertEqual(run(PAGE, out), (0, ''))
+        with open(out, encoding='utf-8') as f:
+            page = f.read()
+        a = page[page.index('<h3>Approach A'):page.index('<h3>Approach B')]
+        tables = a.split('<th>Move</th><th>From</th><th>To</th><th>When</th></tr>')[1:]
+        self.assertEqual(len(tables), 2)  # one moves table under each states table
+        self.assertLess(a.index('<th>Derived from</th>'), a.index('<th>Move</th>'))
+        for table, diagram in zip(tables, (sd, LAND)):
+            body = table[:table.index('</table>')]
+            rows = re.findall(r'<tr><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td>'
+                              r'<td>([^<]*)</td></tr>', body)
+            self.assertEqual(rows, [(m['act'], m['from'], m['to'], m['when'])
+                                    for m in diagram['moves']])
+        goal, land = tables[0][tables[0].index('</table>'):], tables[1]
+        self.assertIn('<p class="note">A move from open is a move from each state inside '
+                      'it.</p>', goal)
+        self.assertIn('<p class="note">A move with the same From and To keeps the state it '
+                      'starts in.</p>', goal)
+        self.assertEqual(goal.count('class="note"'), 2)
+        self.assertNotIn('class="note"', land[:land.index('</table>') + 30])
+        self.assertEqual(draw_page.moves_table({'states': [state('alone')], 'moves': []}), '')
 
     def test_a_list_draws_each_diagram_and_one_row_per_subject(self):
         d, p = write(with_lists())

@@ -33,6 +33,8 @@ the file, such as items[2] or approaches[0].concept_at. The codes:
   parent-one-child a parent holds one state; a parent is a condition that several
                   states share
   act-missing     a move has no act name
+  when-missing    a move has no when: the sentence that says when its act takes
+                  this edge
   state-unknown   a move names a from or to state the state diagram does not declare
   state-names-act a state has the name of an act, so it names its own act
   move-repeated   a move is drawn more than once: the same move twice, a child that
@@ -66,7 +68,7 @@ APPROACH_FIELDS = ('name', 'concept_at', 'steps', 'caption', 'table', 'state_dia
 STEP_FIELDS = ('text', 'from', 'to', 'mark')
 STATE_DIAGRAM_FIELDS = ('subject', 'caption', 'states', 'moves')
 STATE_FIELDS = ('name', 'condition', 'events', 'parent')
-MOVE_FIELDS = ('act', 'from', 'to')
+MOVE_FIELDS = ('act', 'from', 'to', 'when')
 DIAGRAM_FIELDS = ('id', 'section', 'caption', 'nodes', 'edges', 'bars', 'limit')
 BAR_FIELDS = ('label', 'value')
 NODE_FIELDS = ('id', 'label')
@@ -200,7 +202,8 @@ def _check_states(sd, p, out):
     for j, mv in enumerate(_list(sd, 'moves', out, p)):
         mp = f'{p}.moves[{j}]'
         if not isinstance(mv, dict):
-            out.append(('shape', mp, 'a move is an object with an act, a from and a to'))
+            out.append(('shape', mp, 'a move is an object with an act, a from, a to '
+                        'and a when'))
             continue
         _unknown(mv, MOVE_FIELDS, mp, out)
         whole = True
@@ -209,6 +212,9 @@ def _check_states(sd, p, out):
             whole = False
         else:
             acts.setdefault(name_key(mv['act']), mv['act'])
+        if not _text(mv.get('when')):
+            out.append(('when-missing', mp, 'the move has no when: one short sentence that '
+                        'says when its act takes this edge'))
         for end in ('from', 'to'):
             if mv.get(end) not in where:
                 out.append(('state-unknown', f'{mp}.{end}',
