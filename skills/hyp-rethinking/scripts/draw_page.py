@@ -24,11 +24,11 @@ a from and a to party is also drawn as a numbered arrow.
 Each approach also gets its state diagrams, in order under its canvas in section 7
 and small in section 8: every state with no children is a box on one row, a parent
 is a frame around its children with its name at the bottom, and each move is an
-arrow above the boxes with the act's name on it. A move between two states of one
+arrow above the boxes with the move's name on it. A move between two states of one
 parent stays inside that parent; a move from a parent leaves the parent's frame. A
 table of each state's condition and events follows each diagram in section 7, then a
-table of its moves: one row per move, in data order, with its act, from, to and when.
-A note under the moves table names each parent a move leaves, whose move is a move
+table of its moves: one row per move, in data order, with its act, name, from, to and
+when. A note under the moves table names each parent a move leaves, whose move is a move
 from each state inside it, and says that a move with the same from and to keeps the
 state it starts in. A diagram that names its subject names it in its caption.
 Section 8 draws the state diagrams in one row per subject, so a row compares
@@ -103,6 +103,7 @@ table{border-collapse:collapse;width:100%;font-size:.92rem}
 th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 .scroll{overflow-x:auto}
 .moves{margin-top:8px}
+.moves .word{white-space:nowrap}
 .note{color:var(--muted);font-size:.9rem;margin:4px 0 0}
 svg .party{fill:var(--box);stroke:var(--line);stroke-width:1.5}
 svg .party.at{stroke:var(--hl)}
@@ -295,7 +296,7 @@ def state_layout(sd):
     """Place the states and moves of one approach. Returns every box, arc and label.
 
     States with no children sit on one row; a parent is a frame around its children.
-    Moves with the same from and to share one arc, and the arc carries their acts.
+    Moves with the same from and to share one arc, and the arc carries their names.
     An arc leaves and enters a box through its top edge. It is drawn in the lowest
     parent that holds both of its ends, or above every box when none does, in the
     lowest lane where it touches no other arc.
@@ -315,11 +316,11 @@ def state_layout(sd):
         k = (mv['from'], mv['to'])
         if k not in at:
             at[k] = len(arcs)
-            arcs.append({'from': k[0], 'to': k[1], 'acts': []})
-        if mv['act'] not in arcs[at[k]]['acts']:
-            arcs[at[k]]['acts'].append(mv['act'])
+            arcs.append({'from': k[0], 'to': k[1], 'names': []})
+        if mv['name'] not in arcs[at[k]]['names']:
+            arcs[at[k]]['names'].append(mv['name'])
     for a in arcs:
-        a['label'] = ', '.join(a['acts'])
+        a['label'] = ', '.join(a['names'])
         a['lw'] = len(a['label']) * ACT_CH + 10
         common = [p for p in anc[a['from']] if p in anc[a['to']]]
         a['in'] = common[0] if common else None
@@ -590,9 +591,12 @@ def moves_table(sd):
     moves = sd.get('moves', [])
     if not moves:
         return ''
+    def cell(text):  # a name of one word, such as withdraw-meets, never breaks at a dash
+        return f'<td class="word">{esc(text)}</td>' if len(text.split()) == 1 else \
+            f'<td>{esc(text)}</td>'
     rows = ''.join(
-        f'<tr><td>{esc(m["act"])}</td><td>{esc(m["from"])}</td><td>{esc(m["to"])}</td>'
-        f'<td>{esc(m["when"])}</td></tr>' for m in moves)
+        f'<tr>{cell(m["act"])}{cell(m["name"])}<td>{esc(m["from"])}</td>'
+        f'<td>{esc(m["to"])}</td><td>{esc(m["when"])}</td></tr>' for m in moves)
     parents = {s['parent'] for s in sd.get('states', []) if 'parent' in s}
     left = []
     for m in moves:
@@ -601,8 +605,8 @@ def moves_table(sd):
     notes = [f'A move from {esc(p)} is a move from each state inside it.' for p in left]
     if any(m['from'] == m['to'] for m in moves):
         notes.append('A move with the same From and To keeps the state it starts in.')
-    return ('<div class="scroll moves"><table><tr><th>Move</th><th>From</th><th>To</th>'
-            '<th>When</th></tr>' + rows + '</table></div>'
+    return ('<div class="scroll moves"><table><tr><th>Act</th><th>Move</th><th>From</th>'
+            '<th>To</th><th>When</th></tr>' + rows + '</table></div>'
             + ''.join(f'<p class="note">{n}</p>' for n in notes))
 
 

@@ -5,8 +5,9 @@ Usage: check_items.py PAGE.json
 Prints one line per defect, as CODE PATH: message, where PATH names the place in
 the file, such as items[2] or approaches[0].concept_at. The codes:
 
-  id-missing      the page or an item has no id
-  id-duplicate    an item repeats the id of an earlier item
+  id-missing      the page or an item has no id, or a state or a move has no name
+  id-duplicate    an item repeats the id of an earlier item, or a state or a move
+                  repeats a name of its state diagram
   id-prefix       an item id does not start with the page id and a dash
   tag-unknown     an item tag is not one of the tags in TAGS
   date-missing    an item has no date
@@ -32,14 +33,18 @@ the file, such as items[2] or approaches[0].concept_at. The codes:
   parent-cycle    a state is its own parent, or a parent of one of its parents
   parent-one-child a parent holds one state; a parent is a condition that several
                   states share
-  act-missing     a move has no act name
+  act-missing     a move has no act: the command, or the event outside the
+                  commands, that takes the move
   when-missing    a move has no when: the sentence that says when its act takes
                   this edge
   state-unknown   a move names a from or to state the state diagram does not declare
-  state-names-act a state has the name of an act, so it names its own act
-  move-repeated   a move is drawn more than once: the same move twice, a child that
-                  repeats a move of its parent, or a move that every child of a
-                  parent makes, which is the parent's move
+  state-names-act a state has the name of an act or a move, so it names its own act
+  move-names-act  a move has the name of its act, and that act has two or more moves
+                  in the state diagram; the stored facts choose which move happens,
+                  so each move of the act names its own case
+  move-repeated   a move is drawn more than once: a child that repeats a move of its
+                  parent, or a move that every child of a parent makes, which is the
+                  parent's move
   state-unreached more than one state that no move enters from outside it; only the
                   start state has no move in
   field-unknown   a field this format does not hold, such as a "replaced" marker
@@ -68,7 +73,7 @@ APPROACH_FIELDS = ('name', 'concept_at', 'steps', 'caption', 'table', 'state_dia
 STEP_FIELDS = ('text', 'from', 'to', 'mark')
 STATE_DIAGRAM_FIELDS = ('subject', 'caption', 'states', 'moves')
 STATE_FIELDS = ('name', 'condition', 'events', 'parent')
-MOVE_FIELDS = ('act', 'from', 'to', 'when')
+MOVE_FIELDS = ('name', 'act', 'from', 'to', 'when')
 DIAGRAM_FIELDS = ('id', 'section', 'caption', 'nodes', 'edges', 'bars', 'limit')
 BAR_FIELDS = ('label', 'value')
 NODE_FIELDS = ('id', 'label')
@@ -198,20 +203,32 @@ def _check_states(sd, p, out):
         if len(kids) == 1 and par not in cyclic:
             out.append(('parent-one-child', where[par], f'state "{par}" holds only "{kids[0]}"; '
                         'a parent is a condition that several states share'))
-    moves, acts = [], {}
+    moves, acts, names, named = [], {}, {}, []
     for j, mv in enumerate(_list(sd, 'moves', out, p)):
         mp = f'{p}.moves[{j}]'
         if not isinstance(mv, dict):
-            out.append(('shape', mp, 'a move is an object with an act, a from, a to '
-                        'and a when'))
+            out.append(('shape', mp, 'a move is an object with a name, an act, a from, '
+                        'a to and a when'))
             continue
         _unknown(mv, MOVE_FIELDS, mp, out)
         whole = True
-        if not _text(mv.get('act')):
-            out.append(('act-missing', mp, 'the move has no act name'))
+        name, act = mv.get('name'), mv.get('act')
+        if not _text(name):
+            out.append(('id-missing', mp, 'the move has no name'))
+            whole = False
+        elif name_key(name) in names:
+            out.append(('id-duplicate', mp, f'move name "{name}" is also the name of '
+                        f'{names[name_key(name)][1]}'))
+        else:
+            names[name_key(name)] = (name, mp)
+        if not _text(act):
+            out.append(('act-missing', mp, 'the move has no act: the command, or the event '
+                        'outside the commands, that takes it'))
             whole = False
         else:
-            acts.setdefault(name_key(mv['act']), mv['act'])
+            acts.setdefault(name_key(act), []).append(act)
+        if _text(name) and _text(act):
+            named.append((mp, name, act))
         if not _text(mv.get('when')):
             out.append(('when-missing', mp, 'the move has no when: one short sentence that '
                         'says when its act takes this edge'))
@@ -221,21 +238,22 @@ def _check_states(sd, p, out):
                             f'{json.dumps(mv.get(end))} is not a state of this diagram'))
                 whole = False
         if whole:
-            moves.append((mp, mv['act'], mv['from'], mv['to']))
+            moves.append((mp, mv['name'], mv['from'], mv['to']))
+    for mp, name, act in named:
+        k = len(acts[name_key(act)])
+        if name_key(name) == name_key(act) and k > 1:
+            out.append(('move-names-act', mp, f'move "{name}" has the name of its act, and '
+                        f'the act has {k} moves in this diagram: the stored facts choose '
+                        'which one happens, so give each move its own name'))
     for n, sp in where.items():
-        if name_key(n) in acts:
-            out.append(('state-names-act', sp, f'state "{n}" has the name of the act '
-                        f'"{acts[name_key(n)]}": a state names a condition, not its own act'))
+        hit = acts.get(name_key(n), [None])[0] or names.get(name_key(n), (None,))[0]
+        if hit:
+            out.append(('state-names-act', sp, f'state "{n}" has the name of the act or move '
+                        f'"{hit}": a state names a condition, not its own act'))
     if cyclic:
         return  # the checks below walk the parents
     have = {(a, f, t) for _, a, f, t in moves}
-    seen = set()
     for mp, a, f, t in moves:
-        if (a, f, t) in seen:
-            out.append(('move-repeated', mp, f'the move "{a}" from "{f}" to "{t}" is '
-                        'declared twice'))
-            continue
-        seen.add((a, f, t))
         for anc in ancestors(f, parent_of):
             if (a, anc, anc if f == t else t) in have:
                 out.append(('move-repeated', mp, f'"{f}" repeats the move "{a}" of its '

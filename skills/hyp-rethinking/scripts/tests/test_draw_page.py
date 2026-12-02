@@ -14,8 +14,10 @@ def state(name, parent=None):
     return dict(s, parent=parent) if parent else s
 
 
-def move(act, a, b, when=None):
-    return {'act': act, 'from': a, 'to': b, 'when': when or f'you {act} from {a}'}
+def move(name, a, b, when=None, act=None):
+    """A move; its act is its name unless one is given."""
+    return {'name': name, 'act': act or name, 'from': a, 'to': b,
+            'when': when or f'you {name} from {a}'}
 
 
 STATES = {
@@ -181,7 +183,7 @@ class CheckItems(unittest.TestCase):
         sd['states'][0] = {'name': 'absent'}
         sd['states'].append(state('ghostly', 'ghost'))
         sd['states'].append(dict(state('met')))
-        sd['moves'] += [{'from': 'absent', 'to': 'met', 'when': 'never'},
+        sd['moves'] += [{'name': 'go-met', 'from': 'absent', 'to': 'met', 'when': 'never'},
                         move('go', 'absent', 'nowhere')]
         code, out = run(CHECK, write(with_states(sd))[1])
         self.assertEqual(code, 1)
@@ -213,7 +215,7 @@ class CheckItems(unittest.TestCase):
     def test_a_move_is_drawn_once(self):
         p = 'approaches[0].state_diagram'
         for extra, want in (
-                ([move('run', 'unmet', 'met')], f'move-repeated {p}.moves[4]: the move "run"'),
+                ([move('run', 'unmet', 'met')], f'id-duplicate {p}.moves[4]: move name "run"'),
                 ([move('close', 'met', 'closed')], f'move-repeated {p}.moves[4]: "met" repeats'),
                 ([move('try', 'unmet', 'unmet'), move('try', 'met', 'met')],
                  f'move-repeated {p}.states[1]: every child of "open"'),
@@ -238,6 +240,40 @@ class CheckItems(unittest.TestCase):
         self.assertIn('when-missing approaches[0].state_diagrams[1].moves[0]:',
                       run(CHECK, write(page)[1])[1])
 
+    def test_a_move_has_a_name_and_an_act(self):
+        sd = json.loads(json.dumps(STATES))
+        del sd['moves'][0]['name']
+        sd['moves'][1]['name'] = ' '
+        del sd['moves'][2]['act']
+        sd['moves'][3]['act'] = ''
+        code, out = run(CHECK, write(with_states(sd))[1])
+        self.assertEqual(code, 1)
+        p = 'approaches[0].state_diagram'
+        for want in (f'id-missing {p}.moves[0]: the move has no name', f'id-missing {p}.moves[1]:',
+                     f'act-missing {p}.moves[2]: the move has no act', f'act-missing {p}.moves[3]:'):
+            self.assertIn(want, out)
+
+    def test_each_move_of_a_diagram_has_its_own_name(self):
+        sd = json.loads(json.dumps(STATES))
+        sd['moves'].append(move('Close', 'unmet', 'absent', act='drop'))
+        p = 'approaches[0].state_diagram'
+        self.assertIn(f'id-duplicate {p}.moves[4]: move name "Close" is also the name of '
+                      f'{p}.moves[3]', run(CHECK, write(with_states(sd))[1])[1])
+        page = with_lists()  # another diagram may use the name again
+        page['approaches'][0]['state_diagrams'][1]['moves'][0]['name'] = 'add'
+        self.assertEqual(run(CHECK, write(page)[1]), (0, ''))
+
+    def test_a_move_of_an_act_with_several_moves_has_its_own_name(self):
+        sd = json.loads(json.dumps(STATES))
+        sd['moves'].append(move('run-again', 'unmet', 'unmet', act='run'))
+        p = 'approaches[0].state_diagram'
+        out = run(CHECK, write(with_states(sd))[1])[1]
+        self.assertIn(f'move-names-act {p}.moves[1]: move "run" has the name of its act, and '
+                      'the act has 2 moves in this diagram', out)
+        self.assertNotIn('moves[4]', out)
+        sd['moves'][1]['name'] = 'run-meets'  # a lone move, such as add, may keep its act's name
+        self.assertEqual(run(CHECK, write(with_states(sd))[1]), (0, ''))
+
     def test_only_the_start_state_has_no_move_in(self):
         sd = json.loads(json.dumps(STATES))
         sd['states'].append(state('lost'))
@@ -261,7 +297,7 @@ class CheckItems(unittest.TestCase):
         self.assertEqual(code, 1)
         p = 'approaches[0].state_diagrams[1]'
         for want in (f'condition-missing {p}.states[0]', f'events-missing {p}.states[0]',
-                     f'move-repeated {p}.moves[1]', f'state-unknown {p}.moves[2].to'):
+                     f'id-duplicate {p}.moves[1]', f'state-unknown {p}.moves[2].to'):
             self.assertIn(want, out)
         self.assertNotIn('approaches[0].state_diagrams[0]', out)
 
@@ -326,9 +362,11 @@ class DrawPage(unittest.TestCase):
         self.assertEqual(re.findall(r'<figcaption>([^<]*)', rows[0]),
                          ['Approach A, states', 'Approach B, states', 'Approach C, states'])
 
-    def test_each_move_has_a_row_with_its_when(self):
+    def test_each_move_has_a_row_with_its_act_and_when(self):
         sd = json.loads(json.dumps(STATES))
-        sd['moves'].append(move('try', 'open', 'open', 'a run gives a verdict the store holds'))
+        sd['moves'][1].update(name='run-meets', act='run')
+        sd['moves'].append(move('run-again', 'open', 'open', 'a run gives only verdicts the '
+                                'store holds', act='run'))
         page_data = with_lists()
         page_data['approaches'][0]['state_diagrams'][0] = dict(sd, subject='the Goal')
         d, p = write(page_data)
@@ -338,15 +376,22 @@ class DrawPage(unittest.TestCase):
         with open(out, encoding='utf-8') as f:
             page = f.read()
         a = page[page.index('<h3>Approach A'):page.index('<h3>Approach B')]
-        tables = a.split('<th>Move</th><th>From</th><th>To</th><th>When</th></tr>')[1:]
+        head = '<th>Act</th><th>Move</th><th>From</th><th>To</th><th>When</th></tr>'
+        tables = a.split(head)[1:]
         self.assertEqual(len(tables), 2)  # one moves table under each states table
-        self.assertLess(a.index('<th>Derived from</th>'), a.index('<th>Move</th>'))
+        self.assertLess(a.index('<th>Derived from</th>'), a.index('<th>Act</th>'))
         for table, diagram in zip(tables, (sd, LAND)):
             body = table[:table.index('</table>')]
-            rows = re.findall(r'<tr><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td>'
-                              r'<td>([^<]*)</td></tr>', body)
-            self.assertEqual(rows, [(m['act'], m['from'], m['to'], m['when'])
+            rows = re.findall(r'<tr><td[^>]*>([^<]*)</td><td[^>]*>([^<]*)</td><td>([^<]*)</td>'
+                              r'<td>([^<]*)</td><td>([^<]*)</td></tr>', body)
+            self.assertEqual(rows, [(m['act'], m['name'], m['from'], m['to'], m['when'])
                                     for m in diagram['moves']])
+        # a name of one word stays on one line, so run-meets never reads as run
+        self.assertIn('<tr><td class="word">run</td><td class="word">run-meets</td>'
+                      '<td>unmet</td><td>met</td>', a)
+        self.assertIn('<td>name it</td>', a)
+        self.assertIn('>run-meets</text>', a)  # the arrow carries the move's name
+        self.assertNotIn('>run</text>', a)
         goal, land = tables[0][tables[0].index('</table>'):], tables[1]
         self.assertIn('<p class="note">A move from open is a move from each state inside '
                       'it.</p>', goal)

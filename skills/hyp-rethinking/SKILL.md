@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.8.0
+  version: 2.9.0
 ---
 
 # Rethinking
@@ -102,13 +102,17 @@ rethink below only when a slot has no home, or the owner asks for it.
      to fill the gap".
    - **Write them as the approach's state diagrams**, in the data file, as
      `references/page-shape.md`, "The state diagram", says. Each state has its
-     condition, its events and its parent. Each move has its act and its when: one
-     short sentence that says when the act takes that edge. The page draws each
-     diagram as boxes in parent frames, with the act's name on each arrow. Under the
-     diagram, a table of states and a table of moves give each state and each move a
-     row. Owner, on a page whose moves showed only as arrow labels: "I think the skill
-     has to mention all the act in the state chart in the table, I don't see any, it
-     makes it hard to understand".
+     condition, its events and its parent. Each move has its name, its act and its
+     when: one short sentence that says when the act takes that edge. One act can
+     have several moves, and the stored facts choose which one happens. A move of such
+     an act never takes the act's own name. The page draws each diagram as boxes in
+     parent frames, with the move's name on each arrow. Under the diagram, a table of
+     states and a table of moves give each state and each move a row. The moves table
+     names each move's act first. Owner, on a page whose moves showed only as arrow
+     labels: "I think the skill has to mention all the act in the state chart in the
+     table, I don't see any, it makes it hard to understand". Then, on a move named
+     after its act: "btw, I dont' know the different between withdraw and
+     withdraw-meets act".
      `scripts/check_items.py` refuses the parts of this rule that a script can check.
    - **One diagram per subject.** An approach can need the states of more than one
      subject, for example a Goal and one of its events. Give it one diagram per
@@ -191,8 +195,8 @@ read `references/section-grill.md`.
 - The three approaches differ in kind, and each shows the event run under it, in words and
   in a diagram on the shared canvas. Section 8 holds a visual comparison.
 - Each approach has at least one state diagram, and one per subject, as step 6 says: its
-  states, their parents and the moves between them. Each move has its act and its when,
-  taken from the page. A part that fits neither went to a child page, not into prose.
+  states, their parents and the moves between them. Each move has its name, its act and
+  its when, taken from the page. A part that fits neither went to a child page, not into prose.
 - `scripts/check_items.py` exits 0 on the data file, and the page is drawn from it.
 - Every claim carries a source tag, every sentence passes the "The voice" rules of
   `references/voice.md` (a sentence has one main clause and 25 words or fewer), and no

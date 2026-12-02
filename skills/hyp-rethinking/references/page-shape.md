@@ -86,13 +86,20 @@ is `{"subject", "caption", "states", "moves"}`; `subject` and `caption` are opti
 - A state is `{"name", "condition", "events", "parent"}`. `condition` is the one
   condition the state names. `events` lists the recorded events it is derived from.
   `parent` is optional: it names the state whose condition this state shares.
-- A move is `{"act", "from", "to", "when"}`, and `from` and `to` name declared states.
-  `when` is one short plain sentence: when the act takes this edge. For example,
-  `withdraw-meets` goes from no candidate to has a candidate when "you withdraw an
-  example, and a build then meets every example left". Take each `when` from the
+- A move is `{"name", "act", "from", "to", "when"}`, and `from` and `to` name declared
+  states. `name` is the move's own name, shown on its arrow and in its row. `act` is the
+  act that takes the move, for example the command `withdraw`. For a subject outside the
+  commands, it is a short phrase from the page, for example "a copy of another store".
+  `when` is one short plain sentence: when the act takes this edge. Take it from the
   page's items, steps and captions. When the page leaves it open, write that, for
-  example "the page leaves this open (Q4)". A move with the same `from` and `to` keeps the
-  state. A move from a parent is a move from each of its children.
+  example "the page leaves this open (Q4)". A move with the same `from` and `to` keeps
+  the state. A move from a parent is a move from each of its children.
+- **One act can have several moves.** The stored facts choose which one happens. For
+  example, the act `withdraw` has two moves. `withdraw-meets` goes from no candidate to
+  has a candidate when "you withdraw an example, and a build then meets every example
+  left". `withdraw-keeps` keeps the state in every other case. So a move of such an act
+  never takes the act's own name, because a reader would take the move for the act.
+  An act with one move, for example `land`, may give that move the act's name.
 
 A rethink often needs the states of more than one subject, such as a Goal, one event
 and a link. One diagram draws one subject: two subjects in one diagram join independent
@@ -109,33 +116,33 @@ one diagram of the page names a subject, each diagram of the page names one.
                "events": ["the event's file"]},
               {"name": "in the set", "condition": "The store holds the event.",
                "events": ["the event's file"]}],
-   "moves": [{"act": "write", "from": "absent", "to": "in the set",
-              "when": "an act writes the event's file into the store"}]},
+   "moves": [{"name": "an act writes it", "act": "any act", "from": "absent",
+              "to": "in the set", "when": "an act writes the event's file into the store"}]},
   {"subject": "a land D", "caption": "Only later events move D.",
    "states": [{"name": "unanswered", "condition": "No act names D in its tail.",
                "events": ["the tails of acts"]},
               {"name": "answered", "condition": "An act names D in its tail.",
                "events": ["the tails of acts"]}],
-   "moves": [{"act": "name D", "from": "unanswered", "to": "answered",
-              "when": "your add, place, land or close names D in its tail"}]}]
+   "moves": [{"name": "name D", "act": "your add, place, land or close",
+              "from": "unanswered", "to": "answered", "when": "your act names D"}]}]
 ```
 
 The page draws each diagram under the approach's canvas in section 7, in the order of
-the list, each followed by its two tables. A diagram with a subject names it in its caption.
-Section 8 draws the diagrams small, one row per subject, so a row compares diagrams of
-one subject only. An approach with no diagram of that subject is left out of its row.
-A subject that only one approach draws gets no row, because the row would compare
-nothing. Section 8 then prints one line instead, with the approach's name in quotes:
-"Only approach “3” draws the states of a land D; see section 7." When no diagram names a subject, section 8 draws all of them in
-one row. A parent is a
-frame around its children, drawn once, with its name at the bottom. A move from a parent leaves its frame. Each arrow carries the name of its act;
-moves with the same `from` and `to` share one arrow. A table of each state's condition
-and events follows the diagram. Under it, a table of the moves gives each move its row,
-in data order: Move, From, To and When. So each act on an arrow has a row that says
-when it applies. A note under the moves table explains two kinds of move, when the
-diagram holds them. A move from a parent is a move from each state inside it. A move
-with the same From and To keeps the state it starts in. The data gives no positions: the script places each box, arrow and label, and no label
-touches a box, a line or another label.
+the list, each followed by its two tables. A diagram with a subject names it in its
+caption. Section 8 draws the diagrams small, one row per subject, so a row compares
+diagrams of one subject only. An approach with no diagram of that subject is left out of
+its row. A subject that only one approach draws gets no row, because the row would
+compare nothing. Section 8 then prints one line instead, with the approach's name in
+quotes: "Only approach “3” draws the states of a land D; see section 7." When no diagram
+names a subject, section 8 draws all of them in one row. A parent is a frame around its
+children, drawn once, with its name at the bottom. A move from a parent leaves its
+frame. Each arrow carries the name of its move; moves with the same `from` and `to`
+share one arrow. A table of each state's condition and events follows the diagram. Under
+it, a table of the moves gives each move its row, in data order: Act, Move, From, To and
+When. A note under the moves table explains two kinds of move, when the diagram holds
+them. A move from a parent is a move from each state inside it. A move with the same
+From and To keeps the state it starts in. The data gives no positions: the script places
+each box, arrow and label, and no label touches a box, a line or another label.
 
 `scripts/check_items.py` runs each check below on every diagram of a list, and refuses:
 
@@ -148,13 +155,13 @@ touches a box, a line or another label.
   `events-missing`);
 - a parent that is not declared, a loop of parents, or a parent of one state
   (`parent-unknown`, `parent-cycle`, `parent-one-child`);
-- a move with no act, or with a `from` or `to` that is not declared (`act-missing`,
-  `state-unknown`);
+- a move with no name, no act, or a `from` or `to` that is not declared (`id-missing`,
+  `act-missing`, `state-unknown`); two moves of one diagram with one name (`id-duplicate`);
 - a move with no `when`, or an empty one (`when-missing`);
-- a state with the name of an act, which names its own act (`state-names-act`);
-- a move drawn more than once: the same move twice, a child that repeats a move of its
-  parent, or a move that every child of a parent makes, which is the parent's move
-  (`move-repeated`);
+- a move named after its act when the act has two or more moves (`move-names-act`);
+- a state with the name of an act or a move, which names its own act (`state-names-act`);
+- a move drawn more than once: a child that repeats a move of its parent, or a move
+  that every child of a parent makes, which is the parent's move (`move-repeated`);
 - more than one state that no move enters from outside it; only the start state has no
   move in (`state-unreached`).
 
@@ -192,13 +199,15 @@ two states.
                      {"name": "met", "parent": "open", "condition": "A build meets every example.",
                       "events": ["place", "result"]},
                      {"name": "landed", "condition": "A land event.", "events": ["land"]}],
-                   "moves": [{"act": "add", "from": "absent", "to": "unmet",
+                   "moves": [{"name": "add", "act": "add", "from": "absent", "to": "unmet",
                               "when": "the owner adds a Goal whose examples pass Kind"},
-                             {"act": "place", "from": "open", "to": "unmet",
+                             {"name": "place", "act": "place", "from": "open", "to": "unmet",
                               "when": "the owner places new examples that pass Kind"},
-                             {"act": "run-meets", "from": "unmet", "to": "met",
+                             {"name": "run-meets", "act": "run", "from": "unmet", "to": "met",
                               "when": "a run gives a build a met verdict on every example"},
-                             {"act": "land", "from": "met", "to": "landed",
+                             {"name": "run-fails", "act": "run", "from": "open", "to": "open",
+                              "when": "a run gives a build a failed verdict"},
+                             {"name": "land", "act": "land", "from": "met", "to": "landed",
                               "when": "the owner lands a build that meets every example"}]}}]}
 ```
 
@@ -279,8 +288,13 @@ change something from unmet".
   each state is calculated from recorded events only; a land names one build.
 - Approaches: A, the run stores every verdict; B, the run admits a candidate, and a
   failing run is no move; C, the land is the run, so open has no children.
-- State diagram of A: absent; open, the parent of unmet and met; landed; closed. Moves:
-  add from absent to unmet; place from open to unmet; place and run-fails keep open;
-  run-meets from unmet to met; land from met to landed; close from open to closed.
+- State diagram of A: absent; open, the parent of unmet and met; landed; closed. Its
+  moves, each with its act; run has two moves, so neither of them takes the name run:
+  - Act add, move add: absent to unmet, when the owner adds a Goal.
+  - Act place, move place: open to unmet, when the owner places new examples.
+  - Act run, move run-meets: unmet to met, when the run's build then meets every example.
+  - Act run, move run-fails: open to open, when the run's build fails an example.
+  - Act land, move land: met to landed, when the owner lands a build that meets every example.
+  - Act close, move close: open to closed, when the owner closes the Goal.
 - Lean: B. It stops being right when an example fails and then passes on one build:
   that build becomes a candidate on luck.
