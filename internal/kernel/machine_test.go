@@ -1,0 +1,766 @@
+package kernel
+
+import (
+	"bytes"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/dat9uy/hyp/internal/example"
+	"github.com/dat9uy/hyp/internal/files"
+)
+
+// The small world of the walk: two actors (owner and bot), two hyps, H0 and
+// two builds, three examples at the add and one more a place brings, a
+// withdraw, and a take from a clone.
+
+var (
+	hyp1 = Hyp{Hash: files.Sum([]byte("hyp one")), Bytes: func() ([]byte, error) { return []byte("hyp one"), nil }}
+	hyp2 = Hyp{Hash: files.Sum([]byte("hyp two")), Bytes: func() ([]byte, error) { return []byte("hyp two"), nil }}
+)
+
+const (
+	gH0 = "hello\n"
+	gB1 = "hi there\n"
+	gB2 = "oh hi\n"
+)
+
+func exText(run, floor string) string {
+	return "-- words --\nw\n-- run --\n" + run + "\n-- floor: contains --\n" + floor + "\n"
+}
+
+// fixture writes the builds and the example folders the tests name.
+func fixture(t *testing.T) string {
+	t.Helper()
+	d := t.TempDir()
+	w := func(p, s string) {
+		p = filepath.Join(d, p)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w("h0/greeting", gH0)
+	w("b1/greeting", gB1)
+	w("b2/greeting", gB2)
+	w("ex1/line-1/a.txtar", exText("cat greeting", "hi"))
+	w("ex1/line-1/t.txtar", exText("cat greeting", "there"))
+	w("ex1/line-2/u.txtar", exText("unstable", "one"))
+	w("ex2/line-1/b.txtar", exText("cat greeting", "oh"))
+	w("exc/line-1/a.txtar", exText("cat greeting", "hi t"))
+	w("exk/line-1/c.txtar", exText("cat greeting", "hel"))
+	w("ext/line-1/t.txtar", exText("cat greeting", "there"))
+	w("exg/line-1/g.txtar", exText("cat greeting", "h"))
+	return d
+}
+
+// fakeRun runs the world's examples in memory. The example "unstable"
+// prints one, except on b1 once a mark file of the world exists.
+func fakeRun(world string) Runner {
+	return func(set files.Set, ex *example.Example, setup func(string) error) ([]byte, error) {
+		g := ""
+		for _, f := range set {
+			if f.Path == "greeting" {
+				g = string(f.Data)
+			}
+		}
+		out := g
+		if strings.TrimSpace(ex.Run) == "unstable" {
+			out = "one\n"
+			if g == gB1 {
+				m := filepath.Join(world, "mark")
+				if _, err := os.Stat(m); err == nil {
+					out = "two\n"
+				} else if err := os.WriteFile(m, nil, 0o644); err != nil {
+					return nil, err
+				}
+			}
+		}
+		return []byte(out + "exit 0\n"), nil
+	}
+}
+
+type res struct {
+	code     int
+	out, err string
+}
+
+// do runs one hyp command in the world, with the folders of the fixture.
+func do(fx, world, store, actor string, h Hyp, args ...string) res {
+	var o, e bytes.Buffer
+	k := &K{Store: filepath.Join(world, store), StoreSet: true, Actor: actor, Out: &o, Err: &e, Self: h, Run: fakeRun(world), NoSync: true}
+	for i, a := range args {
+		if a == "h0" || a == "b1" || a == "b2" || strings.HasPrefix(a, "ex") {
+			args[i] = filepath.Join(fx, a)
+		}
+		if a == "@clone" {
+			args[i] = filepath.Join(world, "clone")
+		}
+	}
+	code := k.Main(args)
+	return res{code, o.String(), e.String()}
+}
+
+type op struct {
+	name   string
+	act    string // the act of the move rows
+	actor  string
+	h      Hyp
+	args   []string
+	build  string // greeting of the build a run or land names
+	newHyp bool
+}
+
+var ops = []op{
+	{name: "add", act: "add", actor: "owner", h: hyp1, args: []string{"add", "greet", "--base", "h0", "--words", "Say hi.", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1"}},
+	{name: "add-by-bot", act: "add", actor: "bot", h: hyp1, args: []string{"add", "greet", "--base", "h0", "--words", "Say hi.", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1"}},
+	{name: "place-by-hyp2", act: "place", actor: "owner", h: hyp2, newHyp: true, args: []string{"place", "greet", "--examples", "ex2", "--new-hyp"}},
+	{name: "withdraw-t", act: "withdraw", actor: "owner", h: hyp1, args: []string{"withdraw", "greet", "line-1/t", "--why", "not needed"}},
+	{name: "run-b1", act: "run", actor: "bot", h: hyp1, build: gB1, args: []string{"run", "greet", "b1"}},
+	{name: "run-b2", act: "run", actor: "bot", h: hyp1, build: gB2, args: []string{"run", "greet", "b2"}},
+	{name: "run-b1-by-hyp2", act: "run", actor: "bot", h: hyp2, build: gB1, args: []string{"run", "greet", "b1"}},
+	{name: "take", act: "take", actor: "bot", h: hyp1, args: []string{"take", "@clone"}},
+	{name: "land-b1", act: "land", actor: "owner", h: hyp1, build: gB1, args: []string{"land", "greet", "b1"}},
+	{name: "close", act: "close", actor: "owner", h: hyp1, args: []string{"close", "greet", "--why", "not needed"}},
+}
+
+func buildHash(greeting string) string {
+	return files.Set{{Path: "greeting", Data: []byte(greeting)}}.Hash()
+}
+
+// snap is what the test reads of a store, computed apart from the kernel's
+// Goal and guards: from the event files alone.
+type snap struct {
+	exists, clone bool
+	ended         string
+	held          map[string]string
+	results       []*Event
+	hyps          map[string]bool
+	ownerActs     int
+	files         map[string]bool
+	cands         map[string]bool
+	mark          bool
+}
+
+func (s *snap) state() string {
+	switch {
+	case !s.exists:
+		return stAbsent
+	case s.ended != "":
+		return s.ended
+	case len(s.cands) > 0:
+		return stOpenHas
+	}
+	return stOpenNo
+}
+
+func read(t *testing.T, world string) *snap {
+	t.Helper()
+	st, err := loadStore(filepath.Join(world, "store"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &snap{held: map[string]string{}, hyps: map[string]bool{}, files: map[string]bool{}, cands: map[string]bool{}, clone: st.Clone}
+	for p := range st.Files {
+		s.files[p] = true
+	}
+	_, err = os.Stat(filepath.Join(world, "mark"))
+	s.mark = err == nil
+	withdrawn := map[string]bool{}
+	for _, e := range st.Events {
+		if e.owner() {
+			s.ownerActs++
+			s.hyps[e.Hyp] = true
+		}
+		switch e.Kind {
+		case "add":
+			s.exists = true
+			fallthrough
+		case "place":
+			for _, x := range e.Examples {
+				s.held[x.Key] = x.Hash
+			}
+		case "withdraw":
+			withdrawn[e.Key] = true
+		case "land":
+			s.ended = stLanded
+		case "close":
+			s.ended = stClosed
+		case "result":
+			s.results = append(s.results, e)
+		}
+	}
+	for k := range withdrawn {
+		delete(s.held, k)
+	}
+	builds := map[string]bool{}
+	for _, r := range s.results {
+		builds[r.Build] = true
+	}
+	h0 := buildHash(gH0)
+	for b := range builds {
+		if b == h0 {
+			continue
+		}
+		ok := len(s.held) > 0
+		for k, h := range s.held {
+			met, failed := false, false
+			for _, r := range s.results {
+				if r.Key == k && r.Example == h && r.Build == b {
+					met = met || r.Verdict == "met"
+					failed = failed || r.Verdict == "failed"
+				}
+			}
+			ok = ok && met && !failed
+		}
+		if ok {
+			s.cands[b] = true
+		}
+	}
+	return s
+}
+
+// expected verdict of a held key on a build, as the world's examples give it.
+func expectMet(key, greeting string, mark bool) bool {
+	switch key {
+	case "line-1/a":
+		return strings.Contains(greeting, "hi")
+	case "line-1/t":
+		return strings.Contains(greeting, "there")
+	case "line-1/b":
+		return strings.Contains(greeting, "oh")
+	case "line-2/u":
+		return !(greeting == gB1 && mark)
+	}
+	return false
+}
+
+// refuses predicts, apart from the guard functions, whether the act is
+// refused.
+func refuses(o op, pre *snap, clonePre *snap) bool {
+	open := pre.exists && pre.ended == ""
+	known := pre.ownerActs == 0 || pre.hyps[o.h.Hash] || (o.actor == "owner" && o.newHyp)
+	switch o.name {
+	case "add":
+		return pre.exists
+	case "add-by-bot":
+		return true
+	case "place-by-hyp2", "close":
+		return !open
+	case "withdraw-t":
+		return !open || pre.held["line-1/t"] == ""
+	case "run-b1", "run-b2", "run-b1-by-hyp2":
+		if !open || !known {
+			return true
+		}
+		b := buildHash(o.build)
+		for k, h := range pre.held {
+			got := "failed"
+			if expectMet(k, o.build, pre.mark) {
+				got = "met"
+			}
+			for _, r := range pre.results {
+				if r.Key == k && r.Example == h && r.Build == b && r.Judge == o.h.Hash && r.Verdict != got {
+					return true
+				}
+			}
+		}
+		return false
+	case "take":
+		if !known {
+			return true
+		}
+		for _, c := range clonePre.results {
+			if !open || pre.held[c.Key] != c.Example {
+				continue
+			}
+			for _, r := range pre.results {
+				if r.Key == c.Key && r.Example == c.Example && r.Build == c.Build && r.Judge == c.Judge && r.Verdict != c.Verdict {
+					return true
+				}
+			}
+		}
+		return false
+	case "land-b1":
+		return !open || !pre.cands[buildHash(gB1)]
+	}
+	panic(o.name)
+}
+
+// fits tells whether a move row fits the act, from the states and verdicts.
+func fits(m Move, o op, pre, post *snap, newResults []*Event, placed bool) bool {
+	ps := pre.state()
+	if m.Act != o.act {
+		return false
+	}
+	switch m.From {
+	case "any open state":
+		if ps != stOpenNo && ps != stOpenHas {
+			return false
+		}
+	case "any state":
+	default:
+		if m.From != ps {
+			return false
+		}
+	}
+	b := buildHash(o.build)
+	newCand := false
+	for c := range post.cands {
+		newCand = newCand || !pre.cands[c]
+	}
+	failed := false
+	for _, r := range newResults {
+		failed = failed || r.Verdict == "failed"
+	}
+	onlyB := len(pre.cands) == 1 && pre.cands[b]
+	switch m.Name {
+	case "add", "land", "close":
+		return true
+	case "place-new":
+		return placed
+	case "place-nothing-new":
+		return !placed
+	case "withdraw-meets":
+		return len(post.cands) > 0
+	case "withdraw-keeps":
+		return ps == stOpenHas || len(post.cands) == 0
+	case "run-meets":
+		return len(newResults) > 0 && post.cands[b]
+	case "run-fails":
+		return len(newResults) > 0 && !post.cands[b] && !(ps == stOpenHas && onlyB && failed)
+	case "run-blocks":
+		return len(newResults) > 0 && failed && onlyB
+	case "run-again":
+		return len(newResults) == 0
+	case "take-meets":
+		return newCand
+	case "take-blocks":
+		return len(post.cands) == 0
+	case "take-keeps":
+		return !newCand && (ps == stOpenNo || len(post.cands) > 0)
+	}
+	return false
+}
+
+// linkTree copies a world with hard links: store files never change.
+func linkTree(t *testing.T, src, dst string) {
+	t.Helper()
+	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		q := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(q, 0o755)
+		}
+		return os.Link(p, q)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func status(fx, world string) string {
+	r := do(fx, world, "store", "", hyp1, "status", "greet")
+	return r.out + r.err
+}
+
+func stateOf(fx, world string) string {
+	for _, l := range strings.Split(status(fx, world), "\n") {
+		if s, ok := strings.CutPrefix(l, "state: "); ok {
+			return s
+		}
+	}
+	return stAbsent
+}
+
+// step runs one act on a world and checks the move rows and the invariants.
+func step(t *testing.T, fx, world string, o op, hist []string) {
+	t.Helper()
+	fail := func(format string, a ...any) {
+		t.Helper()
+		t.Fatalf("after %v then %s: "+format, append([]any{hist, o.name}, a...)...)
+	}
+	var clonePre *snap
+	if o.name == "take" {
+		if _, err := os.Stat(filepath.Join(world, "clone")); err != nil {
+			do(fx, world, "store", "bot", hyp1, "clone", "@clone")
+		}
+		if _, err := os.Stat(filepath.Join(world, "clone")); err == nil {
+			do(fx, world, "clone", "bot", hyp1, "run", "greet", "b1")
+			cs, err := loadStore(filepath.Join(world, "clone"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			clonePre = &snap{}
+			for _, e := range cs.Events {
+				if e.Kind == "result" {
+					clonePre.results = append(clonePre.results, e)
+				}
+			}
+		} else {
+			clonePre = &snap{}
+		}
+	}
+	pre := read(t, world)
+	if got := stateOf(fx, world); got != pre.state() {
+		fail("status says %q, the candidate rule says %q", got, pre.state())
+	}
+	want := refuses(o, pre, clonePre)
+	r := do(fx, world, "store", o.actor, o.h, append([]string{}, o.args...)...)
+	post := read(t, world)
+	var added []string
+	for p := range post.files {
+		if !pre.files[p] {
+			added = append(added, p)
+		}
+	}
+	sort.Strings(added)
+	if want {
+		if r.code != 1 {
+			fail("want a refusal, got exit %d: %s%s", r.code, r.out, r.err)
+		}
+		if len(added) > 0 || post.state() != pre.state() {
+			fail("a refused act wrote %v", added)
+		}
+		if r.out != "" {
+			fail("a refused act printed %q", r.out)
+		}
+		return
+	}
+	if r.code != 0 {
+		fail("want exit 0, got %d: %s%s", r.code, r.out, r.err)
+	}
+	st, _ := loadStore(filepath.Join(world, "store"))
+	var newResults, newEvents []*Event
+	var newLists []string
+	placed := false
+	for _, p := range added {
+		d, id, _ := strings.Cut(p, "/")
+		if d == dirLists {
+			newLists = append(newLists, p)
+		}
+		if d != dirEvents {
+			continue
+		}
+		e := st.Events[id]
+		newEvents = append(newEvents, e)
+		switch {
+		case e.Kind == "result":
+			newResults = append(newResults, e)
+		case e.Kind == "place":
+			placed = true
+		case e.owner():
+			// Invariant 9: only the owner's acts, and none in a clone.
+			if o.actor != "owner" || pre.clone {
+				fail("an owner act by %s", o.actor)
+			}
+		}
+		if e.owner() && pre.ended != "" {
+			fail("an act followed a land or a close") // Invariant 7.
+		}
+	}
+	// Invariant 7 for runs and takes too.
+	if pre.ended != "" && len(newEvents) > 0 {
+		fail("an act wrote after a land or a close")
+	}
+	// The move rows: exactly one fits an act that no guard blocks.
+	var rows []string
+	var to string
+	for _, m := range Moves {
+		if fits(m, o, pre, post, newResults, placed) {
+			rows = append(rows, m.Name)
+			to = m.To
+		}
+	}
+	if o.name == "take" && (pre.state() == stAbsent || pre.ended != "") {
+		rows, to = []string{"none moves"}, "the same state"
+	}
+	if len(rows) != 1 {
+		fail("rows %v fit", rows)
+	}
+	if to == "the same state" {
+		to = pre.state()
+	}
+	if post.state() != to {
+		fail("row %s leads to %q, the store is %q", rows[0], to, post.state())
+	}
+	// Invariant 1: status shows the state the candidate rule gives.
+	if got := stateOf(fx, world); got != post.state() {
+		fail("status says %q, the candidate rule says %q", got, post.state())
+	}
+	// Invariant 3: one set of events gives one state, in any order.
+	v := st.view(len(st.Lists)-1, false)
+	g1 := goals(v)["greet"].State()
+	for i, j := 0, len(v.Events)-1; i < j; i, j = i+1, j-1 {
+		v.Events[i], v.Events[j] = v.Events[j], v.Events[i]
+	}
+	if g2 := goals(v)["greet"].State(); g1 != g2 {
+		fail("one set of events gives %q and %q", g1, g2)
+	}
+	// Invariant 4: a read prints the same bytes twice.
+	if a, b := status(fx, world), status(fx, world); a != b {
+		fail("two status reads differ")
+	}
+	// Invariant 5: the act prints exactly the lines of the events it wrote.
+	var want5 []string
+	for _, e := range newEvents {
+		want5 = append(want5, lineOf(e))
+	}
+	got5 := strings.Split(strings.TrimSuffix(r.out, "\n"), "\n")
+	if r.out == "" {
+		got5 = nil
+	}
+	sort.Strings(want5)
+	sort.Strings(got5)
+	if strings.Join(want5, "\n") != strings.Join(got5, "\n") {
+		fail("printed %q, wrote %q", got5, want5)
+	}
+	// Invariant 6: a land names bytes that meet every example, and keeps them.
+	if o.act == "land" {
+		b := buildHash(o.build)
+		if !pre.cands[b] || !post.files[dirBuilds+"/"+b] {
+			fail("a land on bytes that are no candidate, or not kept")
+		}
+	}
+	// Invariant 8: one example, one build, one judge give one verdict.
+	seen := map[string]string{}
+	for _, r := range post.results {
+		k := r.Key + r.Example + r.Build + r.Judge
+		if v, ok := seen[k]; ok && v != r.Verdict {
+			fail("two verdicts for %s on one build and judge", r.Key)
+		}
+		seen[k] = r.Verdict
+	}
+	// Invariant 10: Known hyp holds.
+	if len(newEvents) > 0 && !(pre.ownerActs == 0 || pre.hyps[o.h.Hash] || (o.actor == "owner" && o.newHyp)) {
+		fail("an act by a hyp no earlier owner act names")
+	}
+	// Invariant 11: each list names every file present at its act.
+	for _, lp := range newLists {
+		b, _ := os.ReadFile(filepath.Join(world, "store", lp))
+		l, ok := decodeList(b)
+		if !ok {
+			fail("list %s does not decode", lp)
+		}
+		var present []string
+		for p := range post.files {
+			if p != lp {
+				present = append(present, p)
+			}
+		}
+		sort.Strings(present)
+		if strings.Join(l.Paths, ",") != strings.Join(present, ",") {
+			fail("list %s names %v, the store holds %v", lp, l.Paths, present)
+		}
+	}
+}
+
+// walkDepth is N of the walk: every sequence of up to N acts.
+const walkDepth = 4
+
+func walk(t *testing.T, fx, world string, depth int, hist []string) {
+	for _, o := range ops {
+		child := world + "-" + o.name
+		linkTree(t, world, child)
+		step(t, fx, child, o, hist)
+		if depth+1 < walkDepth {
+			walk(t, fx, child, depth+1, append(hist, o.name))
+		}
+		os.RemoveAll(child)
+	}
+}
+
+func TestWalkEveryMove(t *testing.T) {
+	fx := fixture(t)
+	for _, o := range ops {
+		t.Run(o.name, func(t *testing.T) {
+			t.Parallel()
+			root := filepath.Join(t.TempDir(), "w")
+			if err := os.MkdirAll(root, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			step(t, fx, root, o, nil)
+			walk(t, fx, root, 1, []string{o.name})
+		})
+	}
+}
+
+// The guards the walk does not reach each have a refusal here, and its
+// allowed twin.
+func TestGuardRefusals(t *testing.T) {
+	fx := fixture(t)
+	add := []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1"}
+	cases := []struct {
+		name  string
+		setup [][]string
+		actor string
+		h     Hyp
+		args  []string
+		want  string
+	}{
+		{"no gap line", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "guard: h", "--examples", "exg"}, "refused: Lines: greet has no gap line"},
+		{"eleven lines", nil, "owner", hyp1, append([]string{"add", "greet", "--base", "h0", "--words", "w", "--examples", "ext"},
+			strings.Split(strings.Repeat("--line|gap: x|", 11), "|")[:22]...), "refused: Lines: greet has 11 lines; the most is 10"},
+		{"line with no example", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--line", "gap: y", "--examples", "ext"}, "refused: Lines: line-2 of greet has no example"},
+		{"withdraw empties a line", [][]string{add}, "owner", hyp1, []string{"withdraw", "greet", "line-2/u", "--why", "x"}, "refused: Lines: line-2 of greet would have no example"},
+		{"gap met on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--examples", "exk"}, "refused: Kind: greet line-1/c is met on H0"},
+		{"guard failed on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "b2", "--words", "w", "--line", "guard: x", "--line", "gap: y", "--examples", "exg"}, "refused: Lines: line-2 of greet has no example"},
+		{"place met on H0", [][]string{add}, "owner", hyp1, []string{"place", "greet", "--examples", "exk"}, "refused: Kind: greet line-1/c is met on H0"},
+		{"changed example", [][]string{add}, "owner", hyp1, []string{"place", "greet", "--examples", "exc"}, "refused: Adds only: greet line-1/a differs from its placed version"},
+		{"withdrawn placed again", [][]string{add, {"withdraw", "greet", "line-1/t", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ext"}, "refused: Adds only: greet line-1/t was withdrawn"},
+		{"runner adds", nil, "bot", hyp1, add, "refused: Owner acts: only the owner can add"},
+		{"unknown hyp", [][]string{add}, "owner", hyp2, []string{"place", "greet", "--examples", "ex2"}, "refused: Known hyp: hyp="},
+		{"land with no verdict", [][]string{add}, "owner", hyp1, []string{"land", "greet", "b1"}, "refused: Met: greet line-1/a has no verdict on build="},
+		{"act after close", [][]string{add, {"close", "greet", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ex2"}, "refused: Not ended: greet is closed"},
+		{"second verdict", [][]string{add, {"run", "greet", "b1"}}, "bot", hyp1, []string{"run", "greet", "b1"}, "refused: Stable: greet line-2/u was met and is now failed"},
+	}
+	for _, c := range cases {
+		world := t.TempDir()
+		for _, s := range c.setup {
+			actor := "owner"
+			if s[0] == "run" {
+				actor = "bot"
+			}
+			if r := do(fx, world, "store", actor, hyp1, append([]string{}, s...)...); r.code != 0 {
+				t.Fatalf("%s: setup %v: %d %s", c.name, s, r.code, r.err)
+			}
+		}
+		r := do(fx, world, "store", c.actor, c.h, append([]string{}, c.args...)...)
+		if r.code != 1 || !strings.HasPrefix(r.err, c.want) {
+			t.Errorf("%s: got %d %q, want %q", c.name, r.code, r.err, c.want)
+		}
+	}
+	// A guard example that fails on H0 is refused under Kind.
+	world := t.TempDir()
+	r := do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "b2", "--words", "w", "--line", "gap: x", "--line", "guard: y", "--examples", "ex1")
+	if r.code != 1 || !strings.HasPrefix(r.err, "refused: Kind: greet line-2/u") && !strings.HasPrefix(r.err, "refused: Kind: greet line-1/a") {
+		t.Errorf("guard example failing on H0: %d %q", r.code, r.err)
+	}
+	// A clone refuses every owner act.
+	world = t.TempDir()
+	do(fx, world, "store", "owner", hyp1, add...)
+	do(fx, world, "store", "owner", hyp1, "clone", "@clone")
+	r = do(fx, world, "clone", "owner", hyp1, "place", "greet", "--examples", "ex2")
+	if r.code != 1 || r.err != "refused: Owner acts: this store is a clone; it takes runs only\n" {
+		t.Errorf("place in a clone: %d %q", r.code, r.err)
+	}
+}
+
+// TestCut cuts each act after each prefix of its writes, and checks that one
+// ordinary act after it finishes, and that the store then reads whole.
+func TestCut(t *testing.T) {
+	fx := fixture(t)
+	seq := [][]string{
+		{"owner", "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1"},
+		{"owner", "place", "greet", "--examples", "ex2"},
+		{"bot", "run", "greet", "b2"},
+		{"owner", "withdraw", "greet", "line-1/t", "--why", "x"},
+		{"bot", "run", "greet", "b1"},
+		{"owner", "land", "greet", "b2"},
+	}
+	base := filepath.Join(t.TempDir(), "w")
+	os.MkdirAll(base, 0o755)
+	for i, s := range seq {
+		for cut := 1; ; cut++ {
+			world := base + "-cut"
+			os.RemoveAll(world)
+			linkTree(t, base, world)
+			var o, e bytes.Buffer
+			k := &K{Store: filepath.Join(world, "store"), StoreSet: true, Actor: s[0], Out: &o, Err: &e, Self: hyp1, Run: fakeRun(world), NoSync: true, Cut: cut}
+			args := append([]string{}, s[1:]...)
+			for j, a := range args {
+				if a == "h0" || a == "b1" || a == "b2" || strings.HasPrefix(a, "ex") {
+					args[j] = filepath.Join(fx, a)
+				}
+			}
+			code := k.Main(args)
+			if code != 9 {
+				break
+			}
+			next := do(fx, world, "store", "bot", hyp1, "run", "greet", "b2")
+			if next.code != 0 && next.code != 1 {
+				t.Fatalf("act %d cut before write %d: the next act exits %d: %s", i, cut, next.code, next.err)
+			}
+			if st := do(fx, world, "store", "", hyp1, "status"); st.code != 0 {
+				t.Fatalf("act %d cut before write %d: status exits %d: %s%s", i, cut, st.code, st.out, st.err)
+			}
+		}
+		if r := do(fx, base, "store", s[0], hyp1, append([]string{}, s[1:]...)...); r.code != 0 {
+			t.Fatalf("act %d: %d %s", i, r.code, r.err)
+		}
+	}
+}
+
+// TestTakeOrder takes from two clones in both orders, and gets one state.
+func TestTakeOrder(t *testing.T) {
+	fx := fixture(t)
+	base := filepath.Join(t.TempDir(), "w")
+	os.MkdirAll(base, 0o755)
+	do(fx, base, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1")
+	do(fx, base, "store", "owner", hyp1, "withdraw", "greet", "line-1/t", "--why", "x")
+	do(fx, base, "store", "", hyp1, "clone", filepath.Join(base, "c1"))
+	do(fx, base, "store", "", hyp1, "clone", filepath.Join(base, "c2"))
+	do(fx, base, "c1", "bot", hyp1, "run", "greet", "b1")
+	do(fx, base, "c2", "bot", hyp1, "run", "greet", "b2")
+	var outs []string
+	for _, order := range [][]string{{"c1", "c2"}, {"c2", "c1"}} {
+		world := base + "-" + order[0]
+		linkTree(t, base, world)
+		for _, c := range order {
+			if r := do(fx, world, "store", "bot", hyp1, "take", filepath.Join(world, c)); r.code != 0 {
+				t.Fatalf("take %s: %d %s", c, r.code, r.err)
+			}
+		}
+		st, _ := loadStore(filepath.Join(world, "store"))
+		outs = append(outs, strings.ReplaceAll(status(fx, world), world, "W")+strings.Join(st.sortedFiles(), ","))
+	}
+	if outs[0] != outs[1] {
+		t.Fatalf("two orders of take differ:\n%s\n%s", outs[0], outs[1])
+	}
+	if !strings.Contains(outs[0], "state: open has a candidate") {
+		t.Fatalf("the takes made no candidate:\n%s", outs[0])
+	}
+}
+
+// TestPair copies a second add of one name into a store: every read exits 3.
+func TestPair(t *testing.T) {
+	fx := fixture(t)
+	world := t.TempDir()
+	do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "one", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1")
+	do(fx, world, "other", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "two", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1")
+	linkTree(t, filepath.Join(world, "other", dirEvents), filepath.Join(world, "store", dirEvents+"-x"))
+	ents, _ := os.ReadDir(filepath.Join(world, "store", dirEvents+"-x"))
+	for _, e := range ents {
+		os.Rename(filepath.Join(world, "store", dirEvents+"-x", e.Name()), filepath.Join(world, "store", dirEvents, e.Name()))
+	}
+	for _, args := range [][]string{{"status"}, {"status", "greet"}, {"log"}, {"show", "0"}, {"get", "0", filepath.Join(world, "g")}, {"clone", filepath.Join(world, "c")}, {"run", "greet", "b1"}} {
+		r := do(fx, world, "store", "bot", hyp1, args...)
+		if r.code != 3 || r.out != "" || !strings.HasPrefix(r.err, "hyp: two adds of greet: events/") {
+			t.Errorf("%v: %d %q %q", args, r.code, r.out, r.err)
+		}
+	}
+}
+
+// TestSpecIsTheExample checks spec against the example that pins its bytes.
+func TestSpecIsTheExample(t *testing.T) {
+	b, err := os.ReadFile("../../bootstrap/examples/line-10/spec-prints-the-machine.txtar")
+	if err != nil {
+		t.Skip("no bootstrap examples here")
+	}
+	ex, err := example.Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.TrimSuffix(ex.Checks[0].Text, "\nexit 0")
+	if got := strings.TrimSuffix(Spec(), "\n"); got != want {
+		t.Fatalf("spec differs from line-10/spec-prints-the-machine")
+	}
+}
