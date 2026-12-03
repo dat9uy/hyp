@@ -1,6 +1,6 @@
 -- words --
-Status prints each allowed act as a line that runs as it is.
-Rows: command status; state open selected; move land
+Status prints each allowed act as a line that runs as it is, once BUILD is filled in.
+Rows: command status; state open has a candidate; move land; prints ready
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --
@@ -22,14 +22,16 @@ export HYP_STORE=store HYP_ACTOR=owner
 HYP_ACTOR=bot ./hyp run greet b3 > /dev/null
 HYP_ACTOR=bot ./hyp run greet b1 > /dev/null
 ./hyp status greet
-l=$(./hyp status greet | grep 'hyp land' | sed 's/^ *//; s/ hyp / .\/hyp /')
+l=$(./hyp status greet | grep 'hyp land' | sed 's/^ *//; s/ hyp / .\/hyp /; s/ BUILD / b1 /')
 echo "ready: $l"
 eval "$l"
 -- floor: contains --
-HYP_ACTOR=RUNNER hyp run greet BUILD
+HYP_STORE=store HYP_ACTOR=RUNNER hyp run greet BUILD
 -- floor: contains --
-HYP_ACTOR=owner hyp close greet --why TEXT
+HYP_STORE=store HYP_ACTOR=owner hyp withdraw greet line-N/KEY --why TEXT
 -- floor: contains --
-ready: HYP_ACTOR=owner ./hyp land greet b1
+HYP_STORE=store HYP_ACTOR=owner hyp close greet --why TEXT
 -- floor: contains --
-landed greet on build=
+ready: HYP_STORE=store HYP_ACTOR=owner ./hyp land greet b1 # build=81f795ec6fee
+-- floor: contains --
+landed greet on build=81f795ec6fee

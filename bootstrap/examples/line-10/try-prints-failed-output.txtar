@@ -1,0 +1,21 @@
+-- words --
+A try prints the check that failed, and the output of the failed example.
+Rows: command try; prints draft; prints output
+-- input/b3/greeting --
+hey
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+mask() { sed -E 's/^( *)(tail: )?([a-z]+:?) [0-9a-f]{12}/\1\2\3 ID/; s/(hyp|judge)=[0-9a-f]{12}/\1=H/g'; }
+./hyp try ex b3 | mask
+-- floor: contains --
+failed draft line-1/a example=f7b843a80b42 build=0b44d6d8be5e judge=H: floor 1: contains hi
+  output: hey
+  output: exit 0

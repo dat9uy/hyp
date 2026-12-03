@@ -1,0 +1,41 @@
+-- words --
+A land runs nothing, and the store keeps the bytes it names.
+Rows: move land; state landed; prints land; rule kept
+-- input/h0/greeting --
+hello
+-- input/b1/greeting --
+hi there
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+mask() { sed -E 's/^( *)(tail: )?([a-z]+:?) [0-9a-f]{12}/\1\2\3 ID/; s/(hyp|judge)=[0-9a-f]{12}/\1=H/g'; }
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
+cp -R b1 b1-before
+HYP_ACTOR=bot ./hyp run greet b1 > /dev/null
+./hyp land greet b1 > land.out; echo "land exit $?"
+mask < land.out
+echo "result lines in the land print: $(grep -c "^result " land.out)"
+rm -r b1
+./hyp status greet | grep "^state:"
+b=$(sed -n 's/.* on build=\([0-9a-f]*\) .*/\1/p' land.out)
+./hyp get "$b" b1-back && diff -r b1-before b1-back > /dev/null && echo "get gives back the landed bytes"
+-- floor: contains --
+land ID: landed greet on build=81f795ec6fee hyp=H
+-- floor: contains --
+land exit 0
+-- floor: contains --
+result lines in the land print: 0
+-- floor: contains --
+state: landed
+-- floor: contains --
+get gives back the landed bytes
+-- ceiling --
+refused

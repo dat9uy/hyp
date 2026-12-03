@@ -1,0 +1,38 @@
+-- words --
+An example whose point lacks a file is refused, and the refusal names the act and the file.
+Rows: rule points
+-- input/h0/greeting --
+hello
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- input/q3/line-1/p.txtar --
+>-- words --
+>The point holds the add, and not the place after it.
+>-- run --
+>HYP_STORE=pt ./hyp log
+>-- floor: contains --
+>added greet
+>-- ceiling --
+>placed 1 in greet
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > add.out
+a=$(sed -n 's/^add \([0-9a-f]*\): .*/\1/p' add.out | head -1)
+r=$(sed -n 's/^result \([0-9a-f]*\): .*/\1/p' add.out | head -1)
+f=$(find store -type f -name "$r*")
+[ -n "$f" ] && rm -f "$f"
+mkdir hb && cp hyp hb/
+printf '%s\n%s\n' '-- point: pt --' "$a" >> ex3/line-1/p.txtar
+./hyp try ex3 hb 2> try.err; echo "try exit $?"
+grep -q "^refused: point $a lacks .*${f##*/}\$" try.err && echo "the refusal names the act and the file"
+-- floor: contains --
+try exit 1
+-- floor: contains --
+the refusal names the act and the file

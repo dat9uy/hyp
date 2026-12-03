@@ -12,14 +12,14 @@
 # with a statement put first in one or more guard functions.
 set -u
 J=fa9fc3e6ff5e8cc24b0284003f488d58fe1d1a18f0a7c5b9c7f93171ccf5e98e
-E=bfe65b8c94c0cc0160d99b77f8b610c69f8f65363c94147857730c7e5be68318
-GUARDS='OwnerActs Lines Kind AddsOnly Stable Met NotEnded'
+E=c880e11c9b8ca3a9e407fec1cf100432a7a5a94bbb61f169ddbada96b89d08ae
+GUARDS='OwnerActs KnownHyp Lines Kind AddsOnly Stable Met NotEnded'
 G=plans/gate
 
 fail() { echo "GATE FAIL: $*"; exit 1; }
 pass() { echo "pass $*"; }
 mkbuild() { rm -rf "$1" && mkdir -p "$1" && for p in go.mod go.sum cmd internal; do if [ -e "$p" ]; then cp -R "$p" "$1/"; fi; done; }
-title() { case $1 in OwnerActs) echo 'Owner acts' ;; AddsOnly) echo 'Adds only' ;; NotEnded) echo 'Not ended' ;; *) echo "$1" ;; esac; }
+title() { case $1 in OwnerActs) echo 'Owner acts' ;; KnownHyp) echo 'Known hyp' ;; AddsOnly) echo 'Adds only' ;; NotEnded) echo 'Not ended' ;; *) echo "$1" ;; esac; }
 
 # inject BUILD FUNC STATEMENT: put STATEMENT first in the body of FUNC.
 inject() {
@@ -42,14 +42,14 @@ mkdir -p "$G"
 [ "$( (cd bootstrap && find examples -type f | LC_ALL=C sort | xargs shasum -a 256) | shasum -a 256 | cut -c 1-64)" = "$E" ] ||
 	fail "V1: bootstrap/examples differs from its frozen hash"
 
-# Rows. Every state, move and guard line of the spec names an example that checks it.
+# Rows. Every state, move, guard and prints line of the spec names an example that checks it.
 awk 'FNR == 1 { w = 0 } /^-- words --$/ { w = 1; next } w && /^Rows: / { n = split(substr($0, 7), a, "; "); for (i = 1; i <= n; i++) print a[i] } /^-- / { w = 0 }' $EX |
 	sort -u > "$G/tags.txt"
-sed -n '/^-- floor: equals --$/,$p' bootstrap/examples/line-10/spec-prints-the-machine.txtar | grep -E '^(state|move|guard) ' |
+sed -n '/^-- floor: equals --$/,$p' bootstrap/examples/line-10/spec-prints-the-machine.txtar | grep -E '^(state|move|guard|prints) ' |
 	sed 's/:.*//' | sort -u > "$G/rows.txt"
 comm -23 "$G/rows.txt" "$G/tags.txt" > "$G/untested.txt"
 [ -s "$G/untested.txt" ] && fail "rows: no example names $(tr '\n' ',' < "$G/untested.txt")"
-pass "V1 freeze, and every state, move and guard row has an example"
+pass "V1 freeze, and every state, move, guard and prints row has an example"
 
 if [ "${1:-}" = h0 ]; then
 	if [ -e cmd ] || [ -e internal ]; then fail "V2: kernel code exists; the baseline runs before any code"; fi
@@ -89,7 +89,7 @@ pass "V8 words"
 
 # V4. Twins: with every guard allowing, each refusal example fails;
 # with every guard refusing, each example that expects no refusal fails.
-R=$(grep -l -E '^refused: (Owner acts|Lines|Kind|Adds only|Stable|Met|Not ended):' $EX)
+R=$(grep -l -E '^refused: (Owner acts|Known hyp|Lines|Kind|Adds only|Stable|Met|Not ended):' $EX)
 A=$(awk '/^-- ceiling --$/ { c = 1; next } c && $0 == "refused" { print FILENAME } { c = 0 }' $EX | sort -u)
 m=$(mutant allow-all)
 for g in $GUARDS; do inject "$m" "guard$g" 'return nil'; done
@@ -138,7 +138,7 @@ pass "V5 clock"
 CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || fail "V6: go build of ./hyp failed"
 for b in plans/kernel-build "$G/mut-allow-all" "$G/mut-refuse-all"; do
 	sh bootstrap/judge.sh "$b" $EX | sed -E 's#^(met|failed) bootstrap/examples/(line-[0-9]+/[a-z0-9-]+)\.txtar.*#\1 \2#' | sort > "$G/v6-judge.txt"
-	./hyp try bootstrap/examples "$b" | awk '{ print $1, $3 }' | sort > "$G/v6-hyp.txt"
+	./hyp try bootstrap/examples "$b" | grep -E '^(met|failed) draft ' | awk '{ print $1, $3 }' | sort > "$G/v6-hyp.txt"
 	cmp -s "$G/v6-judge.txt" "$G/v6-hyp.txt" || fail "V6: hyp try and judge.sh differ on $b; see $G/v6-judge.txt and $G/v6-hyp.txt"
 done
 pass "V6 two judges"

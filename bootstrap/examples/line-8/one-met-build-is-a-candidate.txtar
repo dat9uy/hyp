@@ -1,12 +1,12 @@
 -- words --
-A second build that meets every example moves the Goal to open two candidates.
-Rows: move run-meets; move run-meets-again; state open two candidates
+A run moves the Goal to open has a candidate only when its build meets every example.
+Rows: move run-fails; move run-meets; state open no candidate; state open has a candidate; rule candidates
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --
 hi there
--- input/b2/greeting --
-oh hi
+-- input/b3/greeting --
+hey
 -- input/q/line-1/a.txtar --
 >-- words --
 >The greeting says hi.
@@ -19,14 +19,15 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
 for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
 export HYP_STORE=store HYP_ACTOR=owner
 ./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
+HYP_ACTOR=bot ./hyp run greet b3 > /dev/null
+./hyp status greet | grep "^state:" | sed "s/^/after b3, /"
 HYP_ACTOR=bot ./hyp run greet b1 > /dev/null
-./hyp status greet | grep "^state:" | sed "s/^/after b1, /"
-HYP_ACTOR=bot ./hyp run greet b2 > /dev/null
 ./hyp status greet
 -- floor: contains --
-after b1, state: open selected
+after b3, state: open no candidate
 -- floor: contains --
-state: open two candidates
+state: open has a candidate
 -- floor: contains --
-  HYP_ACTOR=owner hyp land greet b1
-  HYP_ACTOR=owner hyp land greet b2
+HYP_STORE=store HYP_ACTOR=owner hyp land greet BUILD # build=81f795ec6fee
+-- ceiling --
+# build=0b44d6d8be5e

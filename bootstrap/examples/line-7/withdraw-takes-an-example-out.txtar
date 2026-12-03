@@ -1,0 +1,40 @@
+-- words --
+A withdraw takes one example out of the Goal, and the verdicts on it stop counting.
+Rows: command withdraw; move withdraw-keeps; prints withdraw
+-- input/h0/greeting --
+hello
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- input/q/line-1/b.txtar --
+>-- words --
+>The greeting says there.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>there
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+mask() { sed -E 's/^( *)(tail: )?([a-z]+:?) [0-9a-f]{12}/\1\2\3 ID/; s/(hyp|judge)=[0-9a-f]{12}/\1=H/g'; }
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
+./hyp withdraw greet line-1/b --why "it asks for a word the greeting need not hold" > withdraw.out
+echo "withdraw exit $?"
+mask < withdraw.out
+./hyp status greet > status.out; grep "^state:" status.out
+echo "result lines of line-1/b in status: $(grep -c " greet line-1/b " status.out)"
+-- floor: contains --
+withdraw ID: withdrew line-1/b from greet hyp=H
+-- floor: contains --
+withdraw exit 0
+-- floor: contains --
+state: open no candidate
+-- floor: contains --
+result lines of line-1/b in status: 0
+-- ceiling --
+refused

@@ -1,0 +1,43 @@
+-- words --
+When a hyp cannot read an act whole, a read shows the state after the last whole act, names the next act, and exits 3.
+Rows: prints past; exit 3
+-- input/h0/greeting --
+hello
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- input/q2/line-1/b.txtar --
+>-- words --
+>The greeting says there.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>there
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+mask() { sed -E 's/^( *)(tail: )?([a-z]+:?) [0-9a-f]{12}/\1\2\3 ID/; s/(hyp|judge)=[0-9a-f]{12}/\1=H/g'; }
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
+./hyp place greet --examples ex2 > place.out
+p=$(sed -n 's/^place \([0-9a-f]*\): .*/\1/p' place.out | head -1)
+f=$(find store -type f -name "$p*")
+[ -n "$f" ] && rm -f "$f" && echo "not an event" > "$f"
+./hyp status greet > status.out 2>&1; echo "status exit $?"
+mask < status.out | sed -n 1,3p
+grep -q "^past $p: hyp=[0-9a-f]\{12\}: .* does not decode\$" status.out && echo "past names the place and why"
+echo "line-1/b lines in status: $(grep -c "line-1/b" status.out)"
+-- floor: contains --
+status exit 3
+-- floor: contains --
+when: ID, hyp=H
+goal greet
+state: open no candidate
+-- floor: contains --
+past names the place and why
+-- floor: contains --
+line-1/b lines in status: 0

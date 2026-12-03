@@ -1,0 +1,36 @@
+-- words --
+The log prints the owner acts in order, each with its id, its hyp and its tail.
+Rows: command log; prints close; rule tails
+-- input/h0/greeting --
+hello
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- input/q2/line-1/b.txtar --
+>-- words --
+>The greeting says there.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>there
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+mask() { sed -E 's/^( *)(tail: )?([a-z]+:?) [0-9a-f]{12}/\1\2\3 ID/; s/(hyp|judge)=[0-9a-f]{12}/\1=H/g'; }
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > add.out
+r=$(sed -n 's/^result \([0-9a-f]*\): .*/\1/p' add.out | head -1)
+./hyp place greet --examples ex2 --after "$r" > /dev/null
+./hyp close greet --why "not needed" > /dev/null
+./hyp log | mask
+-- floor: contains --
+when: ID + 0 results, hyp=H
+add ID: added greet with H0 build=4fcdd2ff375f hyp=H
+place ID: placed 1 in greet hyp=H
+  tail: result ID: failed greet line-1/a example=f7b843a80b42 build=4fcdd2ff375f judge=H: floor 1: contains hi
+close ID: closed greet hyp=H
+exit 0

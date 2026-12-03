@@ -1,0 +1,66 @@
+-- words --
+A failed verdict by any judge keeps a build from being a candidate, whether a run or a take brings it.
+Rows: rule candidates; move run-blocks; move take-blocks; guard Met
+-- input/h0/greeting --
+hello
+-- input/b1/greeting --
+hi there
+-- input/b7/greeting --
+oh hi there
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- input/q/line-2/s.txtar --
+>-- words --
+>The first look at a greeting says one.
+>-- run --
+>m="$MARK-$(cksum < greeting | cut -d ' ' -f 1)"
+>if [ -e "$m" ]; then echo two; else touch "$m"; echo one; fi
+>-- floor: contains --
+>one
+-- input/q2/line-1/b.txtar --
+>-- words --
+>The greeting says there.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>there
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+export MARK=$PWD/mark
+mask() { sed -E 's/^( *)(tail: )?([a-z]+:?) [0-9a-f]{12}/\1\2\3 ID/; s/(hyp|judge)=[0-9a-f]{12}/\1=H/g'; }
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --line "guard: the first look says one" --examples ex > /dev/null
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags='-s -w' -o hyp2 ./cmd/hyp || exit 3
+./hyp2 place greet --examples ex2 --new-hyp > /dev/null
+./hyp clone c
+HYP_ACTOR=bot ./hyp run greet b1 > /dev/null
+./hyp status greet | grep "^state:" | sed "s/^/after hyp runs b1, /"
+HYP_ACTOR=bot ./hyp2 run greet b1 > /dev/null
+./hyp status greet | grep "^state:" | sed "s/^/after hyp2 runs b1, /"
+./hyp land greet b1; echo "land exit $?"
+./hyp status greet | mask | grep " greet line-2/s "
+HYP_ACTOR=bot ./hyp run greet b7 > /dev/null
+./hyp status greet | grep "^state:" | sed "s/^/after hyp runs b7, /"
+HYP_ACTOR=bot HYP_STORE=c ./hyp2 run greet b7 > /dev/null
+HYP_ACTOR=bot ./hyp take c > /dev/null
+./hyp status greet | grep "^state:" | sed "s/^/after the take, /"
+-- floor: contains --
+after hyp runs b1, state: open has a candidate
+after hyp2 runs b1, state: open no candidate
+-- floor: contains --
+refused: Met: greet line-2/s is failed on build=81f795ec6fee
+-- floor: contains --
+land exit 1
+-- floor: contains --
+result ID: met greet line-2/s example=3bdf3d05703b build=81f795ec6fee judge=H
+-- floor: contains --
+result ID: failed greet line-2/s example=3bdf3d05703b build=81f795ec6fee judge=H: floor 1: contains one
+-- floor: contains --
+after hyp runs b7, state: open has a candidate
+after the take, state: open no candidate

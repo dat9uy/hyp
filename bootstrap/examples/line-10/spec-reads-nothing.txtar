@@ -19,7 +19,8 @@ export HYP_STORE=store HYP_ACTOR=owner
 (unset HYP_STORE HYP_ACTOR; ./hyp spec > without-store.out)
 cmp -s with-store.out without-store.out && echo "spec prints the same bytes with or without a store"
 ./hyp spec greet > /dev/null 2>&1; echo "spec with an argument: exit $?"
-./hyp help > /dev/null; echo "help exit $?"
+./hyp help > help.out; echo "help exit $?"
+./hyp --help > dash-help.out; cmp -s help.out dash-help.out && echo "--help prints the help"
 ./hyp version | grep -qE '^hyp [0-9a-f]{12}$' && echo "version is one hash"
 -- floor: contains --
 spec prints the same bytes with or without a store
@@ -27,5 +28,7 @@ spec prints the same bytes with or without a store
 spec with an argument: exit 2
 -- floor: contains --
 help exit 0
+-- floor: contains --
+--help prints the help
 -- floor: contains --
 version is one hash

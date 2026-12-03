@@ -16,15 +16,20 @@ hi there
 CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
 for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
 export HYP_STORE=store HYP_ACTOR=owner
-./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
 mkdir r && cp b1/greeting r/
 (cd r && git init -q && git add greeting && git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm b1) || exit 3
 c=$(git -C r rev-parse HEAD)
 x=$(cd r && HYP_ACTOR=bot HYP_STORE=../store ../hyp run greet "$c" | grep -o 'build=[0-9a-f]*' | sort -u)
-y=$(HYP_ACTOR=bot ./hyp run greet b1 | grep -o 'build=[0-9a-f]*' | sort -u)
-[ -n "$y" ] && [ "$x" = "$y" ] && echo "one build: $y"
-echo "verdict lines in status: $(./hyp status greet | grep -cE '^ *(met|failed) greet ')"
+HYP_ACTOR=bot ./hyp run greet b1 > folder-run.out
+[ -s folder-run.out ] || echo "the run on the folder printed nothing"
+./hyp status greet > status.out
+y=$(grep -E '^ *result [0-9a-f]+: met greet ' status.out | grep -o 'build=[0-9a-f]*' | sort -u)
+[ -n "$x" ] && [ "$x" = "$y" ] && echo "one build: $y"
+echo "result lines in status: $(grep -cE '^ *result [0-9a-f]+: ' status.out)"
 -- floor: contains --
-one build: build=
+the run on the folder printed nothing
 -- floor: contains --
-verdict lines in status: 2
+one build: build=81f795ec6fee
+-- floor: contains --
+result lines in status: 2

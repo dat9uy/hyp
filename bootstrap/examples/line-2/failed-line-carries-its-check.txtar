@@ -1,0 +1,42 @@
+-- words --
+A failed verdict line ends with the check that failed and its text.
+Rows: prints result; rule lines
+-- input/h0/greeting --
+hello
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- input/q/line-1/e.txtar --
+>-- words --
+>The greeting is hi there, and nothing more.
+>-- run --
+>cat greeting
+>-- floor: equals --
+>hi there
+>exit 0
+-- input/q/line-1/x.txtar --
+>-- words --
+>The greeting holds h, but it is not hello.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>h
+>-- ceiling --
+>hello
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+mask() { sed -E 's/^( *)(tail: )?([a-z]+:?) [0-9a-f]{12}/\1\2\3 ID/; s/(hyp|judge)=[0-9a-f]{12}/\1=H/g'; }
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > add.out
+mask < add.out
+-- floor: contains --
+result ID: failed greet line-1/a example=f7b843a80b42 build=4fcdd2ff375f judge=H: floor 1: contains hi
+-- floor: contains --
+result ID: failed greet line-1/e example=58ea5b168acc build=4fcdd2ff375f judge=H: floor 1: equals hi there\nexit 0
+-- floor: contains --
+result ID: failed greet line-1/x example=5d82451fb9c1 build=4fcdd2ff375f judge=H: ceiling 1: hello

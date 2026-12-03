@@ -20,4 +20,4 @@ mkdir other && cd other && HYP_STORE=../a/b ../hyp status
 -- floor: contains --
 add without a store: exit 2
 -- floor: contains --
-greet: open none
+greet: open no candidate

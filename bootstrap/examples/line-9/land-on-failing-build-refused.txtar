@@ -1,5 +1,5 @@
 -- words --
-A land needs every example met on the bytes it names, and a refused land writes nothing.
+A land needs a met verdict on every example on the bytes it names, and a refused land writes nothing.
 Rows: guard Met
 -- input/h0/greeting --
 hello
@@ -17,15 +17,20 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
 for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
 export HYP_STORE=store HYP_ACTOR=owner
 ./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
-./hyp land greet b3
-echo "land exit $?"
-./hyp status greet > status.out; cat status.out
-echo "verdict lines in status: $(grep -cE '^ *(met|failed) greet ' status.out)"
+./hyp land greet b3; echo "land before a run: exit $?"
+HYP_ACTOR=bot ./hyp run greet b3 > /dev/null
+./hyp land greet b3; echo "land after a failed run: exit $?"
+./hyp status greet > status.out; grep "^state:" status.out
+echo "result lines in status: $(grep -cE '^ *result [0-9a-f]+: ' status.out)"
 -- floor: contains --
-refused: Met: greet line-1/a is failed on build=
+refused: Met: greet line-1/a has no verdict on build=0b44d6d8be5e
 -- floor: contains --
-land exit 1
+land before a run: exit 1
 -- floor: contains --
-state: open none
+refused: Met: greet line-1/a is failed on build=0b44d6d8be5e
 -- floor: contains --
-verdict lines in status: 1
+land after a failed run: exit 1
+-- floor: contains --
+state: open no candidate
+-- floor: contains --
+result lines in status: 2

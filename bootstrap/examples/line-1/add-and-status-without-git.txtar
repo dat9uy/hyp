@@ -1,6 +1,6 @@
 -- words --
 In a folder with no git repository, the owner adds a Goal and reads its status.
-Rows: move add
+Rows: move add; prints add
 -- input/h0/greeting --
 hello
 -- input/q/line-1/a.txtar --
@@ -14,11 +14,13 @@ hello
 CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
 for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
 export HYP_STORE=store HYP_ACTOR=owner
-./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex
+mask() { sed -E 's/^( *)(tail: )?([a-z]+:?) [0-9a-f]{12}/\1\2\3 ID/; s/(hyp|judge)=[0-9a-f]{12}/\1=H/g'; }
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > add.out
+mask < add.out
 ./hyp status greet
 -- floor: contains --
-added greet with H0 build=
+add ID: added greet with H0 build=4fcdd2ff375f hyp=H
 -- floor: contains --
-state: open none
+state: open no candidate
 -- ceiling --
 git

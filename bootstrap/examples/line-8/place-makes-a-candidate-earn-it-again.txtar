@@ -1,6 +1,6 @@
 -- words --
-A place moves the Goal to open none, and a build is a candidate again only when a run meets the new examples on it.
-Rows: move place; move run-meets; state open none; state open selected
+A place moves the Goal to open no candidate, and a build is a candidate again only when a run meets the new examples on it.
+Rows: move place-new; move run-meets; state open no candidate; state open has a candidate
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --
@@ -31,8 +31,8 @@ HYP_ACTOR=bot ./hyp run greet b1 > /dev/null
 HYP_ACTOR=bot ./hyp run greet b1 > /dev/null
 ./hyp status greet | grep "^state:" | sed "s/^/after the second run, /"
 -- floor: contains --
-after the first run, state: open selected
-after the place, state: open none
-after the second run, state: open selected
+after the first run, state: open has a candidate
+after the place, state: open no candidate
+after the second run, state: open has a candidate
 -- ceiling --
 refused

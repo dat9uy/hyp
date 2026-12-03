@@ -1,0 +1,38 @@
+-- words --
+A clone takes runs, and take brings their results home.
+Rows: rule store; command clone; command take; move take-keeps; move take-meets
+-- input/h0/greeting --
+hello
+-- input/b1/greeting --
+hi there
+-- input/b3/greeting --
+hey
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+mask() { sed -E 's/^( *)(tail: )?([a-z]+:?) [0-9a-f]{12}/\1\2\3 ID/; s/(hyp|judge)=[0-9a-f]{12}/\1=H/g'; }
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
+./hyp clone c
+HYP_ACTOR=bot HYP_STORE=c ./hyp run greet b3 > /dev/null
+HYP_ACTOR=bot ./hyp take c > /dev/null
+./hyp status greet | grep "^state:" | sed "s/^/after the first take, /"
+HYP_ACTOR=bot HYP_STORE=c ./hyp run greet b1 > /dev/null
+HYP_ACTOR=bot ./hyp take c > take.out; echo "take exit $?"
+mask < take.out
+./hyp status greet | grep "^state:" | sed "s/^/after the second take, /"
+-- floor: contains --
+after the first take, state: open no candidate
+-- floor: contains --
+take exit 0
+result ID: met greet line-1/a example=f7b843a80b42 build=81f795ec6fee judge=H
+after the second take, state: open has a candidate
+-- ceiling --
+refused

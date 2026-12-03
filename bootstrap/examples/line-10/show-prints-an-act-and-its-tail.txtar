@@ -1,0 +1,37 @@
+-- words --
+An act does not print its tail; a read of the act by its id does.
+Rows: command show; prints tail; rule tails
+-- input/h0/greeting --
+hello
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- input/q2/line-1/b.txtar --
+>-- words --
+>The greeting says there.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>there
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+mask() { sed -E 's/^( *)(tail: )?([a-z]+:?) [0-9a-f]{12}/\1\2\3 ID/; s/(hyp|judge)=[0-9a-f]{12}/\1=H/g'; }
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > add.out
+r=$(sed -n 's/^result \([0-9a-f]*\): .*/\1/p' add.out | head -1)
+./hyp place greet --examples ex2 --after "$r" > place.out
+echo "tail lines in the print of the place: $(grep -c "tail:" place.out)"
+p=$(sed -n 's/^place \([0-9a-f]*\): .*/\1/p' place.out | head -1)
+./hyp show "$p" | mask
+-- floor: contains --
+tail lines in the print of the place: 0
+-- floor: contains --
+when: ID + 0 results, hyp=H
+place ID: placed 1 in greet hyp=H
+  tail: result ID: failed greet line-1/a example=f7b843a80b42 build=4fcdd2ff375f judge=H: floor 1: contains hi
+exit 0

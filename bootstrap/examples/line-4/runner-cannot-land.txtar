@@ -26,4 +26,4 @@ refused: Owner acts
 -- floor: contains --
 land exit 1
 -- floor: contains --
-state: open selected
+state: open has a candidate

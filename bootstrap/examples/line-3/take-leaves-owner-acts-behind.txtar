@@ -1,0 +1,40 @@
+-- words --
+take copies results only, so an owner act in another store stays there.
+Rows: rule store; move take-keeps
+-- input/h0/greeting --
+hello
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- input/q2/line-1/b.txtar --
+>-- words --
+>The greeting says there.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>there
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
+cp -R store copy
+HYP_STORE=copy ./hyp place greet --examples ex2 > /dev/null; echo "place in the copy exit $?"
+HYP_ACTOR=bot ./hyp take copy > take.out; echo "take exit $?"
+[ -s take.out ] || echo "take printed nothing"
+echo "places in the log at home: $(./hyp log | grep -c "^place ")"
+echo "places in the log of the copy: $(HYP_STORE=copy ./hyp log | grep -c "^place ")"
+-- floor: contains --
+place in the copy exit 0
+-- floor: contains --
+take exit 0
+-- floor: contains --
+take printed nothing
+-- floor: contains --
+places in the log at home: 0
+-- floor: contains --
+places in the log of the copy: 1

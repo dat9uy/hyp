@@ -1,59 +1,91 @@
 -- words --
-The spec prints the machine the code enforces: commands, guards, events, states, moves, exits and rules.
+The spec prints the machine the code enforces: commands, guards, events, states, moves, exits, rules and line forms.
 Rows: command spec
 -- run --
 CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
 ./hyp spec
 -- floor: equals --
-command add: owner; checks Owner acts, name, form, Lines, Kind; writes add and result events
-command place: owner; checks Owner acts, name, Not ended, form, Lines, Adds only, Kind; writes place and result events
-command run: any actor; checks name, Not ended, Stable; writes result events
-command land: owner; checks Owner acts, name, Not ended, Met; writes result and land events
-command close: owner; checks Owner acts, name, Not ended; writes a close event
-command try: a read; runs draft examples on a build; writes nothing
-command status: a read; checks name when given; prints every Goal, or one Goal with its state and the acts it allows
+command add: owner; checks Owner acts, Known hyp, name, form, Lines, Kind; keeps H0; writes add and result events
+command place: owner; checks Owner acts, Known hyp, name, Not ended, form, Lines, Adds only, Kind; writes place and result events
+command withdraw: owner; checks Owner acts, Known hyp, name, key, Not ended, Lines; writes a withdraw event
+command run: any actor; checks Known hyp, name, Not ended, Stable; writes result events
+command take: any actor; checks Known hyp, Stable; copies from another store each result that an open Goal here holds; writes result events
+command land: owner; checks Owner acts, Known hyp, name, Not ended, Met; runs nothing; keeps the build; writes a land event
+command close: owner; checks Owner acts, Known hyp, name, Not ended; writes a close event
+command try: a read; runs draft examples on a build; prints each verdict, and the output of each failed one; writes nothing
+command status: a read; checks name when given; prints when, then every Goal, or one Goal with its state, events and allowed acts
+command log: a read; prints when, then each owner act in order, with its tail
+command show: a read; prints when, then one event or one example by its id, and an owner act's tail
+command get: a read; writes a kept build, a kept hyp or an example, named by its hash, into a new folder; prints nothing
+command clone: a read; copies the store into a new folder, as a clone that takes runs only; prints nothing
 command spec: a read; prints this machine; takes no argument and reads no store
 command help: a read; prints one usage line for each command
 command version: a read; prints the judge hash
-guard Owner acts: blocks an add, place, land or close by a runner, in every state
-guard Lines: blocks an add with no gap line or over 10 lines, an example of a line the Goal lacks, and an add with a line that has no example
+guard Owner acts: blocks an add, place, withdraw, land or close by a runner, or by anyone in a clone, in every state
+guard Known hyp: blocks an act by a hyp that no earlier owner act names, unless the act is the store's first or an owner act with --new-hyp
+guard Lines: blocks an add with no gap line, over 10 lines or a line with no example, an example of a line the Goal lacks, and a withdraw that empties a line
 guard Kind: blocks an add or a place where a new gap example is met on H0, or a new guard example fails on H0
-guard Adds only: blocks a place that changes an example already placed
-guard Stable: blocks a run that gives a second verdict for one example, build and judge
-guard Met: blocks a land on a build that fails an example
-guard Not ended: blocks a place, run, land or close in landed or closed
-event add: the Goal's name, words, lines, H0 and examples
-event place: the examples a place adds
+guard Adds only: blocks a place that changes an example the Goal holds, or that places a withdrawn example again
+guard Stable: blocks a run or a take that gives a second verdict for one example, build and judge
+guard Met: blocks a land on a build that has no verdict, or a failed verdict by any judge, on an example the Goal holds
+guard Not ended: blocks a place, withdraw, run, land or close in landed or closed
+event add: the Goal's name, words, lines, H0 and examples, its tail and its hyp hash
+event place: the examples a place adds, its tail and its hyp hash
+event withdraw: the example a withdraw takes out, why, its tail and its hyp hash
 event result: one verdict of one example on one build by one judge
-event land: the build a Goal landed on
-event close: why the owner closed a Goal
+event land: the build a Goal landed on, its tail and its hyp hash
+event close: why the owner closed a Goal, its tail and its hyp hash
 state absent: the store holds no Goal of that name
-state open none: no build meets every example; status offers place, run and close
-state open selected: exactly one build meets every example; status offers land, place, run and close
-state open two candidates: two or more builds meet every example; status offers a land for each, place, run and close
-state landed: the owner landed a build that meets every example; status offers nothing
+state open no candidate: no build is a candidate; status offers place, withdraw, run and close
+state open has a candidate: one or more builds are candidates; status offers place, withdraw, run, a land for each, and close
+state landed: the owner landed a candidate; status offers nothing
 state closed: the owner closed the Goal; status offers nothing
-move add: absent -> open none, when the owner adds a Goal whose examples pass form, Lines and Kind
-move place: any open state -> open none, when the owner places new examples that pass form, Lines, Adds only and Kind
-move place-nothing-new: any open state -> the same state, when the owner places only examples already placed
-move run-meets: open none -> open selected, when the run gives a new verdict and its build then meets every example
-move run-meets-again: open selected or open two candidates -> open two candidates, when the run gives a new verdict and its build then meets every example
-move run-fails: any open state -> the same state, when the run gives a new verdict and its build fails an example
+move add: absent -> open no candidate, when the owner adds a Goal whose examples pass form, Lines and Kind
+move place-new: any open state -> open no candidate, when the owner places new examples that pass form, Lines, Adds only and Kind
+move place-nothing-new: any open state -> the same state, when the owner places only examples the Goal holds
+move withdraw-meets: open no candidate -> open has a candidate, when the owner withdraws an example and a build is then a candidate
+move withdraw-keeps: any open state -> the same state, when the owner withdraws an example, and the Goal had a candidate or still has none
+move run-meets: any open state -> open has a candidate, when the run gives a new verdict and its build is then a candidate
+move run-fails: any open state -> the same state, when the run gives a new verdict, its build is then no candidate, and it was not the only one
+move run-blocks: open has a candidate -> open no candidate, when the run gives a new failed verdict to the only candidate
 move run-again: any open state -> the same state, when the run gives only verdicts the store holds
-move land: any open state -> landed, when the owner lands a build met on every example, run first where it has no verdict
+move take-meets: any open state -> open has a candidate, when a result the take copies makes a build a candidate
+move take-blocks: open has a candidate -> open no candidate, when the results the take copies leave no candidate
+move take-keeps: any open state -> the same state, when no build becomes a candidate, and the Goal had none or still has one
+move land: open has a candidate -> landed, when the owner lands a candidate; the land runs nothing
 move close: any open state -> closed, when the owner closes
-move read: any state -> the same state, when anyone runs try, status, spec, help or version
+move read: any state -> the same state, when anyone runs try, status, log, show, get, clone, spec, help or version
 exit 0: done
 exit 1: refused
-exit 2: bad arguments; HYP_STORE or HYP_ACTOR not set; or a BUILD that names nothing
-exit 3: the environment failed: sh or git missing, or a store file hyp cannot read or write
-rule print: hyp prints only names it was given, hashes of bytes, counts and its own words
-rule store: one file per event, never changed; copying one store's files into another merges them
-rule builds: a build is a folder or a commit, named by the hash of its files and their modes
-rule examples: an example is met when every floor and every ceiling holds on its output
-rule form: an example has one words section, one run section and at least one floor, and some output could meet it
+exit 2: bad arguments; HYP_STORE or HYP_ACTOR not set when needed; or a BUILD or an ID that names nothing, or an ID that names more than one
+exit 3: the environment failed: sh or git missing; a store file hyp cannot write, read or decode; or two adds of one name
+rule print: hyp prints only hashes, counts, its own words and the texts it was given, as given; never a clock value, a random value or a path it made
+rule store: the folder HYP_STORE names holds events, lists, kept builds and kept hyps; no file changes; take and clone carry results between stores
+rule builds: a build is a folder, a kept build or a commit, named by the hash of its files and their modes
+rule examples: an example is met when every floor and every ceiling holds on its output; CHECK names the first that fails, with its text
+rule form: an example has one words section, one run section, at least one floor and at most one point, and some output could meet it
 rule names: an add needs a name no Goal has, open or ended; every other act, and status NAME, needs a Goal of that name
-rule candidates: a candidate is a build other than H0 with a met verdict on every example of the Goal
+rule candidates: a candidate is a build other than H0 with a met verdict on every example the Goal holds, and no failed verdict on any
 rule actors: HYP_ACTOR names the actor; the name owner is the owner, and any other name is a runner
-rule refused: an act that no move allows, or that a guard blocks, is refused; it prints why and writes nothing
+rule refused: an act that no move allows, or that a guard blocks, is refused; it prints why and writes no event
+rule tails: an owner act may name earlier events as its tail, with --after ID once for each; show and log print the tail
+rule ids: an id is the hash of an event file, or an example hash; hyp prints 12 digits and takes any start that names one thing
+rule lines: one event prints as one line in every read; an act prints the line of each event it wrote, and nothing else
+rule points: an example may name an owner act as its point; its run then finds the store right after that act at the point's path
+rule when: a read filters the events, computes the state, then filters the lines; --when ID keeps only the events of that act's list
+rule kept: the store keeps H0 at each add, the landed build at each land, and the hyp of each owner act; get gives each one back
+rule ready: each ready line names its store as HYP_STORE=S, as given; in a clone, status offers only the run
+prints add: add ID: added NAME with H0 build=H hyp=H
+prints place: place ID: placed N in NAME hyp=H
+prints withdraw: withdraw ID: withdrew line-N/KEY from NAME hyp=H
+prints result: result ID: met NAME line-N/KEY example=H build=H judge=H; when failed, failed in place of met, and : CHECK at the end
+prints land: land ID: landed NAME on build=H hyp=H
+prints close: close ID: closed NAME hyp=H
+prints tail: tail: LINE, indented under an owner act in show and log, once for each event its tail names
+prints example: example ID: NAME line-N/KEY, once for each key that holds the example, then the example's bytes
+prints draft: met draft line-N/KEY example=H build=H judge=H; when failed, failed in place of met, and : CHECK at the end
+prints output: output: LINE, indented under a failed draft, once for each line of its output
+prints ready: HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS, indented under allowed:, once for each act that status offers
+prints when: when: ID + N results, hyp=H; with --when, when: ID, hyp=H; on a store with no act, when: no acts, hyp=H
+prints past: past ID: hyp=H: FILE is absent, or past ID: hyp=H: FILE does not decode
 exit 0

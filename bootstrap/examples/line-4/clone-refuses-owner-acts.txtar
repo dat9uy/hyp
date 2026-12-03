@@ -1,0 +1,40 @@
+-- words --
+A clone takes runs only: it refuses an act of the owner, and status there offers only the run.
+Rows: guard Owner acts; prints ready
+-- input/h0/greeting --
+hello
+-- input/b1/greeting --
+hi there
+-- input/q/line-1/a.txtar --
+>-- words --
+>The greeting says hi.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>hi
+-- input/q2/line-1/b.txtar --
+>-- words --
+>The greeting says there.
+>-- run --
+>cat greeting
+>-- floor: contains --
+>there
+-- run --
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
+for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
+export HYP_STORE=store HYP_ACTOR=owner
+./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
+./hyp clone c
+HYP_STORE=c ./hyp place greet --examples ex2; echo "place in the clone exit $?"
+HYP_ACTOR=bot HYP_STORE=c ./hyp run greet b1 > /dev/null; echo "run in the clone exit $?"
+HYP_STORE=c ./hyp status greet | sed -n '/^allowed:/,$p'
+-- floor: contains --
+refused: Owner acts: this store is a clone; it takes runs only
+-- floor: contains --
+place in the clone exit 1
+-- floor: contains --
+run in the clone exit 0
+-- floor: contains --
+allowed:
+  HYP_STORE=c HYP_ACTOR=RUNNER hyp run greet BUILD
+exit 0

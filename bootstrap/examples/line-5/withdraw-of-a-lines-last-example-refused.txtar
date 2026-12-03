@@ -1,10 +1,8 @@
 -- words --
-A land on bytes with no verdict yet runs every example on them first.
-Rows: move land; state landed
+A withdraw never leaves a line with no example.
+Rows: guard Lines
 -- input/h0/greeting --
 hello
--- input/b1/greeting --
-hi there
 -- input/q/line-1/a.txtar --
 >-- words --
 >The greeting says hi.
@@ -17,14 +15,9 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp || exit 3
 for f in $(find q* -type f); do t="ex${f#q}"; mkdir -p "${t%/*}"; sed 's/^>//' "$f" > "$t"; done
 export HYP_STORE=store HYP_ACTOR=owner
 ./hyp add greet --base h0 --words "Say hi." --line "gap: the greeting says hi" --examples ex > /dev/null
-./hyp land greet b1
-echo "land exit $?"
-./hyp status greet
+./hyp withdraw greet line-1/a --why "it is wrong"
+echo "withdraw exit $?"
 -- floor: contains --
-landed greet on build=81f795ec6fee
+refused: Lines: line-1 of greet would have no example
 -- floor: contains --
-land exit 0
--- floor: contains --
-state: landed
--- floor: contains --
-met greet line-1/a example=f7b843a80b42 build=81f795ec6fee
+withdraw exit 1

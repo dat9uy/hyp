@@ -1,6 +1,6 @@
 -- words --
 The same acts in two folders print the same bytes.
-Rows: rule print; state open selected
+Rows: rule print; state open has a candidate
 -- input/h0/greeting --
 hello
 -- input/b1/greeting --
@@ -25,4 +25,4 @@ cat one.out
 -- floor: contains --
 the two outputs are the same
 -- floor: contains --
-state: open selected
+state: open has a candidate
