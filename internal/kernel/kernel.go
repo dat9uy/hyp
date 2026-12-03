@@ -1,0 +1,938 @@
+// Package kernel is hyp: the store, the acts, the reads and the machine.
+package kernel
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"syscall"
+
+	"github.com/dat9uy/hyp/internal/example"
+	"github.com/dat9uy/hyp/internal/files"
+)
+
+// Hyp is the running hyp: its hash, and a way to read its bytes.
+type Hyp struct {
+	Hash  string
+	Bytes func() ([]byte, error)
+}
+
+// Runner runs one example on a build and gives its output. setup, when not
+// nil, puts the example's point under the given folder.
+type Runner func(set files.Set, ex *example.Example, setup func(dir string) error) ([]byte, error)
+
+// K is one run of hyp, with what it reads from its environment.
+type K struct {
+	Store    string
+	StoreSet bool
+	Actor    string
+	Out, Err io.Writer
+	Self     Hyp
+	Run      Runner
+	NoSync   bool // tests only: skip fsync
+	Cut      int  // tests only: when > 0, stop before the Cut-th write
+
+	out    bytes.Buffer
+	writes int
+}
+
+// FromOS makes a K from the process: its environment and its executable.
+func FromOS() *K {
+	k := &K{Out: os.Stdout, Err: os.Stderr, Run: RunSh}
+	k.Store = os.Getenv("HYP_STORE")
+	k.StoreSet = k.Store != ""
+	k.Actor = os.Getenv("HYP_ACTOR")
+	exe, err := os.Executable()
+	var b []byte
+	if err == nil {
+		b, err = os.ReadFile(exe)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "hyp: the hyp executable cannot be read")
+		os.Exit(3)
+	}
+	k.Self = Hyp{Hash: files.Sum(b), Bytes: func() ([]byte, error) { return b, nil }}
+	return k
+}
+
+type exitError struct {
+	code   int
+	msg    string
+	stdout bool
+}
+
+func (e *exitError) Error() string { return e.msg }
+
+func refused(format string, a ...any) error {
+	return &exitError{code: 1, msg: "refused: " + fmt.Sprintf(format, a...)}
+}
+
+func badArg(format string, a ...any) error {
+	return &exitError{code: 2, msg: "hyp: " + fmt.Sprintf(format, a...)}
+}
+
+func envFail(format string, a ...any) error {
+	return &exitError{code: 3, msg: "hyp: " + fmt.Sprintf(format, a...)}
+}
+
+// Main runs one command and gives its exit code.
+func (k *K) Main(args []string) int {
+	k.out.Reset()
+	k.writes = 0
+	var err error
+	switch {
+	case len(args) == 0:
+		err = badArg("no command; see hyp help")
+	case args[0] == "--help":
+		err = cmdHelp(k, args[1:])
+	default:
+		c := findCommand(args[0])
+		if c == nil {
+			err = badArg("%s is not a command; see hyp help", args[0])
+		} else {
+			err = c.run(k, args[1:])
+		}
+	}
+	code := 0
+	var ee *exitError
+	if err != nil {
+		switch {
+		case errors.As(err, &ee):
+			code = ee.code
+		case errors.Is(err, errCut):
+			return 9
+		default:
+			code = 3
+			ee = &exitError{code: 3, msg: "hyp: " + err.Error()}
+		}
+	}
+	if code == 0 || code == 3 {
+		k.Out.Write(k.out.Bytes())
+	}
+	if ee != nil && ee.msg != "" {
+		w := k.Err
+		if ee.stdout {
+			w = k.Out
+		}
+		fmt.Fprintln(w, ee.msg)
+	}
+	return code
+}
+
+func (k *K) println(s string) { k.out.WriteString(s + "\n") }
+
+var nameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
+
+func goodName(s string) bool { return nameRe.MatchString(s) }
+
+var keyRe = regexp.MustCompile(`^line-[1-9][0-9]*/[a-z0-9-]+$`)
+
+// argv holds the arguments of one command.
+type argv struct {
+	pos   []string
+	vals  map[string][]string
+	bools map[string]bool
+}
+
+func (a *argv) one(f string) string {
+	if v := a.vals[f]; len(v) > 0 {
+		return v[len(v)-1]
+	}
+	return ""
+}
+
+func parseArgs(args []string, valued, flags []string) (*argv, error) {
+	a := &argv{vals: map[string][]string{}, bools: map[string]bool{}}
+	in := func(s string, l []string) bool {
+		for _, x := range l {
+			if x == s {
+				return true
+			}
+		}
+		return false
+	}
+	for i := 0; i < len(args); i++ {
+		s := args[i]
+		switch {
+		case in(s, valued):
+			if i+1 >= len(args) {
+				return nil, badArg("%s needs a value", s)
+			}
+			a.vals[s] = append(a.vals[s], args[i+1])
+			i++
+		case in(s, flags):
+			a.bools[s] = true
+		case strings.HasPrefix(s, "--"):
+			return nil, badArg("%s is not a flag of this command", s)
+		default:
+			a.pos = append(a.pos, s)
+		}
+	}
+	return a, nil
+}
+
+func usage(name string) error {
+	return badArg("usage: %s", findCommand(name).Usage)
+}
+
+func (k *K) needStore() error {
+	if !k.StoreSet {
+		return badArg("HYP_STORE is not set")
+	}
+	return nil
+}
+
+func (k *K) needActor() error {
+	if err := k.needStore(); err != nil {
+		return err
+	}
+	if k.Actor == "" {
+		return badArg("HYP_ACTOR is not set")
+	}
+	return nil
+}
+
+// RunSh runs one example as the spec states: a new folder with the build's
+// files and the inputs, the run text through /bin/sh, an empty stdin, one
+// stream for stdout and stderr, and no HYP_ variable.
+func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]byte, error) {
+	if _, err := os.Stat("/bin/sh"); err != nil {
+		return nil, envFail("sh is missing")
+	}
+	t, err := os.MkdirTemp("", "hyp-run")
+	if err != nil {
+		return nil, envFail("a temporary folder cannot be made")
+	}
+	defer os.RemoveAll(t)
+	w := filepath.Join(t, "w")
+	if err := os.Mkdir(w, 0o755); err != nil {
+		return nil, envFail("a temporary folder cannot be made")
+	}
+	if err := set.WriteTo(w); err != nil {
+		return nil, envFail("a build cannot be copied")
+	}
+	for _, in := range ex.Inputs {
+		p := filepath.Join(w, filepath.FromSlash(in.Path))
+		if os.MkdirAll(filepath.Dir(p), 0o755) != nil || os.WriteFile(p, in.Data, 0o644) != nil {
+			return nil, envFail("an input cannot be written")
+		}
+	}
+	if setup != nil {
+		if err := setup(filepath.Join(w, filepath.FromSlash(ex.Point.Path))); err != nil {
+			return nil, err
+		}
+	}
+	script := filepath.Join(t, "run")
+	if err := os.WriteFile(script, []byte(ex.Run), 0o644); err != nil {
+		return nil, envFail("a temporary file cannot be written")
+	}
+	cmd := exec.Command("/bin/sh", script)
+	cmd.Dir = w
+	for _, e := range os.Environ() {
+		if !strings.HasPrefix(e, "HYP_") {
+			cmd.Env = append(cmd.Env, e)
+		}
+	}
+	if cmd.Env == nil {
+		cmd.Env = []string{}
+	}
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	code := 0
+	if err := cmd.Run(); err != nil {
+		var xe *exec.ExitError
+		if !errors.As(err, &xe) {
+			return nil, envFail("sh cannot be run")
+		}
+		code = xe.ExitCode()
+		if ws, ok := xe.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+			code = 128 + int(ws.Signal())
+		}
+	}
+	out := buf.Bytes()
+	if len(out) > 0 && out[len(out)-1] != '\n' {
+		out = append(out, '\n')
+	}
+	return append(out, fmt.Sprintf("exit %d\n", code)...), nil
+}
+
+// exFile is one example file of an examples folder.
+type exFile struct {
+	Key  string
+	Hash string
+	Data []byte
+	Ex   *example.Example
+}
+
+// readExamples reads an examples folder: only files line-N/KEY.txtar.
+func readExamples(dir, goal string) ([]exFile, error) {
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return nil, badArg("%s is not a folder", dir)
+	}
+	pre := ""
+	if goal != "" {
+		pre = goal + " "
+	}
+	var out []exFile
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return envFail("%s cannot be read", dir)
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(dir, p)
+		rel = filepath.ToSlash(rel)
+		key := strings.TrimSuffix(rel, ".txtar")
+		if !d.Type().IsRegular() || !strings.HasSuffix(rel, ".txtar") || !keyRe.MatchString(key) {
+			return refused("form: %s%s is not an example file", pre, rel)
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return envFail("%s cannot be read", rel)
+		}
+		ex, perr := example.Parse(b)
+		if perr != nil {
+			return refused("form: %s%s %s", pre, key, perr.Error())
+		}
+		out = append(out, exFile{Key: key, Hash: files.Sum(b), Data: b, Ex: ex})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if a, b := lineNum(out[i].Key), lineNum(out[j].Key); a != b {
+			return a < b
+		}
+		return out[i].Key < out[j].Key
+	})
+	return out, nil
+}
+
+// resolveBuild reads BUILD once: a folder, a kept build of the store, or a
+// commit of the git repository at the current folder.
+func (k *K) resolveBuild(arg string, st func() (*Store, error), land bool) (files.Set, string, error) {
+	none := func() error {
+		if land {
+			return badArg("%s is neither a folder nor a commit", arg)
+		}
+		return badArg("%s is neither a folder, a kept build nor a commit", arg)
+	}
+	read := func(s files.Set, err error) (files.Set, string, error) {
+		var nr *files.NotRegularError
+		switch {
+		case errors.As(err, &nr):
+			return nil, "", refused("form: %s is not a regular file", nr.Path)
+		case errors.Is(err, files.ErrNoGit):
+			return nil, "", envFail("git is missing")
+		case errors.Is(err, files.ErrNotCommit):
+			return nil, "", none()
+		case err != nil:
+			return nil, "", envFail("%s cannot be read", arg)
+		}
+		return s, s.Hash(), nil
+	}
+	if fi, err := os.Stat(arg); err == nil && fi.IsDir() {
+		return read(files.ReadFolder(arg))
+	}
+	if !land && st != nil {
+		s, err := st()
+		if err != nil {
+			return nil, "", err
+		}
+		var hs []string
+		for h := range s.Builds {
+			hs = append(hs, h)
+		}
+		if h, n := resolve(arg, hs); n == 1 {
+			set, err := s.keptBuild(h)
+			return set, h, err
+		} else if n > 1 {
+			return nil, "", badArg("%s names more than one", arg)
+		}
+	}
+	return read(files.ReadCommit(arg))
+}
+
+func (s *Store) keptBuild(h string) (files.Set, error) {
+	b, err := os.ReadFile(filepath.Join(s.Dir, dirBuilds, h))
+	if err != nil {
+		return nil, envFail("%s/%s cannot be read", dirBuilds, h)
+	}
+	set, err := files.Decode(b)
+	if err != nil {
+		return nil, envFail("%s/%s does not decode", dirBuilds, h)
+	}
+	return set, nil
+}
+
+// runOne runs one example on a build. A point is read from st.
+func (k *K) runOne(set files.Set, x *example.Example, st func() (*Store, error)) ([]byte, error) {
+	var setup func(string) error
+	if x.Point != nil {
+		if !k.StoreSet {
+			return nil, badArg("HYP_STORE is not set")
+		}
+		s, err := st()
+		if err != nil {
+			return nil, err
+		}
+		var acts []string
+		for _, l := range s.Lists {
+			if !l.Virtual {
+				acts = append(acts, l.Act)
+			}
+		}
+		id, n := resolve(x.Point.Text, acts)
+		if n == 0 {
+			return nil, refused("point %s names no owner act", x.Point.Text)
+		}
+		if n > 1 {
+			return nil, refused("point %s names more than one owner act", x.Point.Text)
+		}
+		l := s.ListOf[id]
+		var lacks []string
+		for _, p := range append(append([]string{}, l.Paths...), l.path()) {
+			if _, err := os.Stat(filepath.Join(s.Dir, filepath.FromSlash(p))); err != nil {
+				lacks = append(lacks, fmt.Sprintf("refused: point %s lacks %s", short(id), p))
+			}
+		}
+		if len(lacks) > 0 {
+			return nil, &exitError{code: 1, msg: strings.Join(lacks, "\n")}
+		}
+		setup = func(dst string) error {
+			for _, p := range append(append([]string{}, l.Paths...), l.path()) {
+				b, err := os.ReadFile(filepath.Join(s.Dir, filepath.FromSlash(p)))
+				if err != nil {
+					return envFail("%s cannot be read", p)
+				}
+				q := filepath.Join(dst, filepath.FromSlash(p))
+				if os.MkdirAll(filepath.Dir(q), 0o755) != nil || os.WriteFile(q, b, 0o644) != nil {
+					return envFail("a point cannot be copied")
+				}
+			}
+			return nil
+		}
+	}
+	return k.Run(set, x, setup)
+}
+
+// readStore loads the store for a read, under its shared lock.
+func (k *K) readStore() (*Store, error) {
+	if err := k.needStore(); err != nil {
+		return nil, err
+	}
+	unlock, err := lockStore(k.Store, false)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	st, err := loadStore(k.Store)
+	if err != nil {
+		return nil, err
+	}
+	if err := st.twoAdds(); err != nil {
+		return nil, err
+	}
+	return st, nil
+}
+
+// readView picks the events of a read. It gives, besides the view, the
+// error the read ends with after it prints: a past line or a file that does
+// not decode.
+func (k *K) readView(st *Store, when string) (*View, error, error) {
+	if when != "" {
+		var acts []string
+		for _, l := range st.Lists {
+			acts = append(acts, l.Act)
+		}
+		id, n := resolve(when, acts)
+		if n == 0 {
+			return nil, nil, badArg("%s names no owner act", when)
+		}
+		if n > 1 {
+			return nil, nil, badArg("%s names more than one", when)
+		}
+		return st.view(st.indexOf(id), true), nil, nil
+	}
+	if i, why := st.whole(); i >= 0 {
+		l := st.Lists[i]
+		trail := &exitError{code: 3, stdout: true, msg: fmt.Sprintf("past %s: hyp=%s: %s", short(l.Act), short(l.Hyp), why)}
+		return st.view(i-1, true), trail, nil
+	}
+	v := st.view(len(st.Lists)-1, false)
+	if p := st.unlistedBad(); p != "" {
+		return v, envFail("%s does not decode", p), nil
+	}
+	return v, nil, nil
+}
+
+func (k *K) whenLine(v *View) string {
+	h := short(k.Self.Hash)
+	switch {
+	case v.Head == nil:
+		return "when: no acts, hyp=" + h
+	case v.Fixed:
+		return fmt.Sprintf("when: %s, hyp=%s", short(v.Head.Act), h)
+	}
+	return fmt.Sprintf("when: %s + %d results, hyp=%s", short(v.Head.Act), v.Extra, h)
+}
+
+func (k *K) printTail(st *Store, e *Event) {
+	for _, id := range e.Tail {
+		if t := st.Events[id]; t != nil {
+			k.println("  tail: " + lineOf(t))
+		}
+	}
+}
+
+func cmdStatus(k *K, args []string) error {
+	a, err := parseArgs(args, []string{"--when"}, nil)
+	if err != nil {
+		return err
+	}
+	if len(a.pos) > 1 {
+		return usage("status")
+	}
+	st, err := k.readStore()
+	if err != nil {
+		return err
+	}
+	v, trail, err := k.readView(st, a.one("--when"))
+	if err != nil {
+		return err
+	}
+	gs := goals(v)
+	if len(a.pos) == 1 {
+		name := a.pos[0]
+		g := gs[name]
+		if g == nil {
+			return refused("no Goal named %s", name)
+		}
+		k.println(k.whenLine(v))
+		k.printGoal(st, v, g)
+		return trail
+	}
+	k.println(k.whenLine(v))
+	if len(gs) == 0 {
+		k.println("no goals")
+	}
+	var names []string
+	for n := range gs {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		k.println(n + ": " + gs[n].State())
+	}
+	return trail
+}
+
+func (k *K) printGoal(st *Store, v *View, g *Goal) {
+	k.println("goal " + g.Name)
+	k.println("state: " + g.State())
+	k.println("words: " + g.Words)
+	k.println("H0: build=" + short(g.H0))
+	for i, l := range g.Lines {
+		k.println(fmt.Sprintf("line-%d %s: %s", i+1, l.Kind, l.Text))
+	}
+	k.println("events:")
+	for _, e := range g.Acts {
+		k.println("  " + lineOf(e))
+	}
+	for _, r := range g.Results {
+		if g.holds(r) {
+			k.println("  " + lineOf(r))
+		}
+	}
+	if v.Fixed {
+		return
+	}
+	if g.Ended != "" {
+		k.println("allowed: none")
+		return
+	}
+	s, n := k.Store, g.Name
+	k.println("allowed:")
+	if !st.Clone {
+		k.println(fmt.Sprintf("  HYP_STORE=%s HYP_ACTOR=owner hyp place %s --examples DIR", s, n))
+		k.println(fmt.Sprintf("  HYP_STORE=%s HYP_ACTOR=owner hyp withdraw %s line-N/KEY --why TEXT", s, n))
+	}
+	k.println(fmt.Sprintf("  HYP_STORE=%s HYP_ACTOR=RUNNER hyp run %s BUILD", s, n))
+	if !st.Clone {
+		for _, b := range g.Candidates() {
+			k.println(fmt.Sprintf("  HYP_STORE=%s HYP_ACTOR=owner hyp land %s BUILD # build=%s", s, n, short(b)))
+		}
+		k.println(fmt.Sprintf("  HYP_STORE=%s HYP_ACTOR=owner hyp close %s --why TEXT", s, n))
+	}
+}
+
+func cmdLog(k *K, args []string) error {
+	a, err := parseArgs(args, []string{"--when"}, nil)
+	if err != nil {
+		return err
+	}
+	if len(a.pos) != 0 {
+		return usage("log")
+	}
+	st, err := k.readStore()
+	if err != nil {
+		return err
+	}
+	v, trail, err := k.readView(st, a.one("--when"))
+	if err != nil {
+		return err
+	}
+	k.println(k.whenLine(v))
+	in := map[string]bool{}
+	for _, e := range v.Events {
+		in[e.ID] = true
+	}
+	for _, l := range v.Acts {
+		if e := st.Events[l.Act]; e != nil && in[e.ID] {
+			k.println(lineOf(e))
+			k.printTail(st, e)
+		}
+	}
+	return trail
+}
+
+// exampleBytes gives every example hash the store holds, with its bytes and
+// the keys that placed it, by Goal.
+func (s *Store) exampleBytes() map[string][]byte {
+	m := map[string][]byte{}
+	for _, e := range s.Events {
+		for _, x := range e.Examples {
+			m[x.Hash] = x.Data
+		}
+	}
+	return m
+}
+
+func cmdShow(k *K, args []string) error {
+	a, err := parseArgs(args, []string{"--when"}, nil)
+	if err != nil {
+		return err
+	}
+	if len(a.pos) != 1 {
+		return usage("show")
+	}
+	st, err := k.readStore()
+	if err != nil {
+		return err
+	}
+	exs := st.exampleBytes()
+	var cands []string
+	for id := range st.Events {
+		cands = append(cands, id)
+	}
+	for h := range exs {
+		cands = append(cands, h)
+	}
+	id, n := resolve(a.pos[0], cands)
+	if n == 0 {
+		return badArg("%s names no event or example", a.pos[0])
+	}
+	if n > 1 {
+		return badArg("%s names more than one", a.pos[0])
+	}
+	v, trail, err := k.readView(st, a.one("--when"))
+	if err != nil {
+		return err
+	}
+	k.println(k.whenLine(v))
+	gs := goals(v)
+	exampleLines := func(hash string, onlyKey string, name string) {
+		var names []string
+		for n := range gs {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		for _, gn := range names {
+			if name != "" && gn != name {
+				continue
+			}
+			for _, key := range gs[gn].heldKeys() {
+				if gs[gn].Held[key] == hash && (onlyKey == "" || key == onlyKey) {
+					k.println(fmt.Sprintf("example %s: %s %s", short(hash), gn, key))
+				}
+			}
+		}
+	}
+	if e := st.Events[id]; e != nil {
+		k.println(lineOf(e))
+		if e.owner() {
+			k.printTail(st, e)
+		}
+		if e.Kind == "withdraw" {
+			k.println(fmt.Sprintf("example %s: %s %s", short(e.Example), e.Name, e.Key))
+			var rs []*Event
+			for _, r := range v.Events {
+				if r.Kind == "result" && r.Name == e.Name && r.Key == e.Key && r.Example == e.Example {
+					rs = append(rs, r)
+				}
+			}
+			sortResults(rs, gs)
+			for _, r := range rs {
+				k.println(lineOf(r))
+			}
+			k.println("why: " + e.Why)
+		}
+		return trail
+	}
+	exampleLines(id, "", "")
+	k.out.Write(exs[id])
+	return trail
+}
+
+func cmdGet(k *K, args []string) error {
+	a, err := parseArgs(args, nil, nil)
+	if err != nil {
+		return err
+	}
+	if len(a.pos) != 2 {
+		return usage("get")
+	}
+	st, err := k.readStore()
+	if err != nil {
+		return err
+	}
+	exs := st.exampleBytes()
+	var cands []string
+	for h := range st.Builds {
+		cands = append(cands, h)
+	}
+	for h := range st.Hyps {
+		cands = append(cands, h)
+	}
+	for h := range exs {
+		cands = append(cands, h)
+	}
+	h, n := resolve(a.pos[0], cands)
+	if n == 0 {
+		return badArg("%s names no kept build, kept hyp or example", a.pos[0])
+	}
+	if n > 1 {
+		return badArg("%s names more than one", a.pos[0])
+	}
+	dir := a.pos[1]
+	return stage(dir, func(tmp string) error {
+		switch {
+		case st.Builds[h]:
+			set, err := st.keptBuild(h)
+			if err != nil {
+				return err
+			}
+			return set.WriteTo(tmp)
+		case st.Hyps[h]:
+			b, err := os.ReadFile(filepath.Join(st.Dir, dirHyps, h))
+			if err != nil {
+				return envFail("%s/%s cannot be read", dirHyps, h)
+			}
+			return os.WriteFile(filepath.Join(tmp, "hyp"), b, 0o755)
+		}
+		keys := map[string]bool{}
+		for _, e := range st.Events {
+			for _, x := range e.Examples {
+				if x.Hash == h {
+					keys[x.Key] = true
+				}
+			}
+		}
+		for key := range keys {
+			p := filepath.Join(tmp, filepath.FromSlash(key)+".txtar")
+			if os.MkdirAll(filepath.Dir(p), 0o755) != nil || os.WriteFile(p, exs[h], 0o644) != nil {
+				return envFail("%s cannot be written", key)
+			}
+		}
+		return nil
+	})
+}
+
+// stage writes into a new temporary folder beside dir, then renames it to
+// dir once. It refuses a dir that exists.
+func stage(dir string, fill func(tmp string) error) error {
+	if _, err := os.Lstat(dir); err == nil {
+		return refused("%s exists", dir)
+	}
+	parent := filepath.Dir(filepath.Clean(dir))
+	tmp, err := os.MkdirTemp(parent, "."+filepath.Base(filepath.Clean(dir))+".hyp-")
+	if err != nil {
+		return envFail("a folder cannot be made beside %s", dir)
+	}
+	if err := fill(tmp); err != nil {
+		os.RemoveAll(tmp)
+		var ee *exitError
+		if errors.As(err, &ee) {
+			return err
+		}
+		return envFail("%s cannot be written", dir)
+	}
+	if err := os.Chmod(tmp, 0o755); err != nil {
+		os.RemoveAll(tmp)
+		return envFail("%s cannot be written", dir)
+	}
+	if err := os.Rename(tmp, dir); err != nil {
+		os.RemoveAll(tmp)
+		if _, e := os.Lstat(dir); e == nil {
+			return refused("%s exists", dir)
+		}
+		return envFail("%s cannot be written", dir)
+	}
+	return nil
+}
+
+func cmdClone(k *K, args []string) error {
+	a, err := parseArgs(args, nil, nil)
+	if err != nil {
+		return err
+	}
+	if len(a.pos) != 1 {
+		return usage("clone")
+	}
+	st, err := k.readStore()
+	if err != nil {
+		return err
+	}
+	if i, why := st.whole(); i >= 0 {
+		return envFail("%s", why)
+	}
+	return stage(a.pos[0], func(tmp string) error {
+		done := map[string]bool{}
+		cp := func(p string) error {
+			if done[p] {
+				return nil
+			}
+			done[p] = true
+			b, err := os.ReadFile(filepath.Join(st.Dir, filepath.FromSlash(p)))
+			if err != nil {
+				return envFail("%s cannot be read", p)
+			}
+			q := filepath.Join(tmp, filepath.FromSlash(p))
+			if os.MkdirAll(filepath.Dir(q), 0o755) != nil || os.WriteFile(q, b, 0o644) != nil {
+				return envFail("%s cannot be written", p)
+			}
+			return nil
+		}
+		for _, l := range st.Lists {
+			if l.Virtual {
+				continue
+			}
+			for _, p := range l.Paths {
+				if err := cp(p); err != nil {
+					return err
+				}
+			}
+			if err := cp(l.path()); err != nil {
+				return err
+			}
+		}
+		var ids []string
+		for id, e := range st.Events {
+			if e.Kind == "result" {
+				ids = append(ids, id)
+			}
+		}
+		sort.Strings(ids)
+		for _, id := range ids {
+			if err := cp(dirEvents + "/" + id); err != nil {
+				return err
+			}
+		}
+		return os.WriteFile(filepath.Join(tmp, fileClone), []byte("hyp clone: this store takes runs only\n"), 0o644)
+	})
+}
+
+func cmdSpec(k *K, args []string) error {
+	if len(args) != 0 {
+		return badArg("spec takes no argument")
+	}
+	k.out.WriteString(Spec())
+	return nil
+}
+
+func cmdHelp(k *K, args []string) error {
+	for _, c := range commands {
+		k.println(c.Usage)
+	}
+	return nil
+}
+
+func cmdVersion(k *K, args []string) error {
+	if len(args) != 0 {
+		return badArg("version takes no argument")
+	}
+	k.println("hyp " + short(k.Self.Hash))
+	return nil
+}
+
+func cmdTry(k *K, args []string) error {
+	a, err := parseArgs(args, nil, nil)
+	if err != nil {
+		return err
+	}
+	if len(a.pos) != 2 {
+		return usage("try")
+	}
+	exs, err := readExamples(a.pos[0], "")
+	if err != nil {
+		return err
+	}
+	var st *Store
+	getStore := func() (*Store, error) {
+		if st != nil {
+			return st, nil
+		}
+		s, err := k.readStore()
+		st = s
+		return s, err
+	}
+	var kept func() (*Store, error)
+	if k.StoreSet {
+		kept = getStore
+	}
+	set, bh, err := k.resolveBuild(a.pos[1], kept, false)
+	if err != nil {
+		return err
+	}
+	type out struct {
+		met   bool
+		check string
+		out   []byte
+	}
+	cache := map[string]*out{}
+	for _, x := range exs {
+		o := cache[x.Hash]
+		if o == nil {
+			b, err := k.runOne(set, x.Ex, getStore)
+			if err != nil {
+				return err
+			}
+			met, check := example.Compare(b, x.Ex)
+			o = &out{met, check, b}
+			cache[x.Hash] = o
+		}
+		tail := fmt.Sprintf("draft %s example=%s build=%s judge=%s", x.Key, short(x.Hash), short(bh), short(k.Self.Hash))
+		if o.met {
+			k.println("met " + tail)
+			continue
+		}
+		k.println("failed " + tail + ": " + escapeCheck(o.check))
+		for _, ln := range strings.SplitAfter(string(o.out), "\n") {
+			if ln != "" {
+				k.println("  output: " + strings.TrimSuffix(ln, "\n"))
+			}
+		}
+	}
+	return nil
+}
