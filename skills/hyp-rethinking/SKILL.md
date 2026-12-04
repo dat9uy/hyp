@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.9.0
+  version: 2.11.0
 ---
 
 # Rethinking
@@ -77,6 +77,8 @@ rethink below only when a slot has no home, or the owner asks for it.
    requirement tagged "Owner said", with its source, and so does each principle of the
    project that names the concept. One you would rather change goes to the open
    questions; it does not leave the list unseen.
+   The check of an Owner said requirement is a separate Proposed item, never part of the
+   owner's item.
 6. **Give three approaches that differ in kind.** They differ in what the concept *is*
    or where it lives (a node, a derived pattern, a part of an existing thing), not in
    detail. For each, give the rows of the approach table in
@@ -203,7 +205,7 @@ read `references/section-grill.md`.
   item from its "Hard no" list remains.
 - After an update: the checks in `references/living-page.md` pass.
 - In a chain: each page above the one you changed either waits on it or was rewritten
-  from it, and the reply shows the chain.
+  from it, and the reply shows the chain as `scripts/check_chain.py` prints it.
 - The reply to the owner gives the page path, two or three lines per approach, the lean,
   and the open questions. It names what was not verified.
 
@@ -228,6 +230,11 @@ read `references/section-grill.md`.
 - `scripts/draw_page.py <page>.json <page>.html`: draws the whole page from its data
   file, the state diagrams included. Exit 1 when the data has a defect, 2 when a file
   cannot be read or written.
+- `scripts/check_chain.py <folder>`: reads every page file of the folder and prints each
+  chain, top page first. It names each page waiting, settled or carried. It lists each
+  child item that no parent item carries, by tag. Exit 1 when a carried Owner said item
+  differs from its child item. Exit 2 when the folder cannot be read. Read-only. Python 3
+  standard library only.
 - `scripts/check_page.py <page>`: reports headings out of order, references to a missing
   section, duplicate ids, sentences over 25 words (a quotation counts as one word), and
   sections 7 and 8 without the diagrams they need. Exit 1 means findings. Python 3
