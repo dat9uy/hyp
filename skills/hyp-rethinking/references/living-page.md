@@ -92,27 +92,44 @@ back up one page at a time.
   says: that part is the child page's concept.
 - The fact gets a new page with a new id. Its section 1 names the parent page and the
   parent item as its event, in that item's `source`.
+- Only that item links the child to its parent. A section 1 item that only quotes the
+  owner's words from another page is no link.
 - On the parent, the item that raised the fact stays Open, and its source names the new
   page. While the child is open, change the parent only when the owner asks. What the
   child decides waits for the way back up.
+- A Fact of a waiting page that you find wrong needs no decision. Back up the page, fix
+  the Fact, and say so in the reply. Do not change an Owner said item.
 
 ### Hold the chain
 
-- End each reply in a chain with the chain, top page first. Give each page, its concept
-  and what it waits on, and mark the page you work on now.
+- End each reply in a chain with the chain, top page first. Take it from
+  `scripts/check_chain.py`, not from memory. Give each page, its concept and what it
+  waits on, and mark the page you work on now.
 
 ### Coming back up
 
 - Go back up when the owner asks, or when the deepest page has no open question left.
   Rewrite one page at a time, nearest parent first, up to the top page.
-- Each Owner said item of the child enters the parent as a requirement. It keeps the
-  tag and the exact quote, and its source is the child item. The item that records the
-  child's chosen approach is one of them.
-- Each Proposed item of the child enters the parent too, as Proposed, with the child
-  item as its source. Put it in the section it had, or in section 9 when a check of that
-  section refuses it. Every item counts: the owner settles each one, on the page or in
-  a section grill.
-- A carried item gets a new id of the parent page that ends in the child item's id.
+- A child can have more than one parent. Carry it up into each parent in turn, and list
+  the parents in the reply.
+- A page that is not a parent can hold a fact that the child changed. Sweep it as "After
+  each decision, sweep the page" says, and name it in the reply.
+- Each Owner said item of the child enters the parent as a requirement, unless the
+  parent already holds that decision. It keeps the tag and the exact quote, and its
+  source is the child item. The item that records the child's chosen approach is one of them.
+- A carried Owner said item holds the child's words and no more. Write its check as a
+  separate Proposed item. Its id is the carried id with the letter z added, since
+  another letter can name a child item.
+- Each Proposed item of the child enters the parent as Proposed when it belongs to the
+  chosen approach or answers an item of the parent. Its source is the child item. Put it in
+  the section it had, or in section 9 when a check of that section refuses it.
+- A break of the child stays on the child page, and so does a question that is still Open.
+  A question the owner answered is an Owner said item, and it enters the parent.
+- An item of an approach the owner set aside stays on the child page too.
+- Give the count of each tag that stayed, in one item of section 4 and in the reply.
+- After each carry, run `scripts/check_chain.py`. Fix each carried item of that carry
+  that differs from its child item.
+- A carried item gets a new id: the parent page id, a dash, and the child item id in full.
 - A Fact of the child stays on the child page.
 - A source that points at another page of the chain names the item id, never the
   page's file: the pages are local files, and a reader of another record sees only the
