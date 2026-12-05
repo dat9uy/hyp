@@ -2,7 +2,7 @@
 name: hyp-goal-rehearsal
 description: "Rehearse the owner's add of a hyp Goal before it enters the owner's store. A trial build prints the output first. Switched builds, each a copy with one line changed, show what the examples do not decide. A scratch store that no one keeps shows each land line. A picks page shows each choice of real hyp try outputs, with H0's, for the owner to pick from. Use when an agent drafts a hyp Goal's words, lines and examples with the owner, before the add, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides and which never loads this skill. Not for rethinking a concept, which hyp-rethinking owns."
 metadata:
-  version: 0.3.0
+  version: 0.3.1
 ---
 
 # Goal rehearsal
@@ -115,7 +115,12 @@ Follow it, and report what it did.
     - each two picks that touch the same output, such as two failed checks in one example.
 
     Write one example for each, and try it on the folded trial build. An output that no
-    choice showed is a consequence. Make a switched build that prints the other output,
+    choice showed is a consequence. Before you ask, check two things. When the pick's own
+    words already say the output, such as "under each failed line" for two failed checks,
+    record it under that pick. When an owner decision already answers it, on a rethink page
+    or in an accepted later build, cite that decision. Ask only what neither decides.
+    Owner, 2026-12-05, on such a question: "why do you need to ask me, is there anything I
+    don't see yet?" For each consequence you ask about, make a switched build that prints the other output,
     and capture it with `rehearse.py choice --of "PICK"`. The page shows it under
     "Consequences of your picks". Repeat steps 8 to 10 until no new consequence shows.
 11. **Cut, then rehearse again.** Not yet run on a real Goal. The owner cuts a check from
