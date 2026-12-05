@@ -1,0 +1,134 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// TestGoalRequest runs the commands of the /goal request in AGENTS.md, in the
+// request's order, on a toy Goal of two examples, in a store of its own. The
+// request cannot name a command that hyp refuses or that fails.
+func TestGoalRequest(t *testing.T) {
+	text, err := os.ReadFile("../../AGENTS.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var request string
+	for l := range strings.SplitSeq(string(text), "\n") {
+		if strings.HasPrefix(l, "/goal ") {
+			request = l
+			break
+		}
+	}
+	if request == "" {
+		t.Fatal("AGENTS.md has no line that starts with /goal ")
+	}
+	var cmds []string
+	for _, m := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(request, -1) {
+		c := m[1]
+		if !(strings.HasPrefix(c, "hyp") || strings.HasPrefix(c, "./judge/hyp") || strings.HasPrefix(c, "HYP_STORE=")) {
+			continue
+		}
+		if c == "hyp run" { // names the act; the owner's ready line carries its arguments
+			continue
+		}
+		cmds = append(cmds, c)
+	}
+	if len(cmds) == 0 {
+		t.Fatal("the /goal line holds no hyp command")
+	}
+
+	root := t.TempDir()
+	bin := filepath.Join(root, "bin")
+	home := filepath.Join(root, "home")
+	store := filepath.Join(root, "store")
+	fix := filepath.Join(root, "fixture")
+	work := filepath.Join(root, "work")
+	for _, d := range []string{bin, home, work} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(p, s string) {
+		p = filepath.Join(fix, p)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("h0/greeting", "hello\n")
+	write("b1/greeting", "hi there\n")
+	write("ex/line-1/hi.txtar", "-- words --\nThe greeting says hi.\n-- run --\ncat greeting\n-- floor: contains --\nhi\n")
+	write("ex/line-1/there.txtar", "-- words --\nThe greeting greets there.\n-- run --\ncat greeting\n-- floor: contains --\nthere\n")
+
+	build := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-o", filepath.Join(bin, "hyp"), "./cmd/hyp")
+	build.Dir = "../.."
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("go build: %v\n%s", err, out)
+	}
+
+	env := append(os.Environ(), "HOME="+home, "HYP_STORE="+store, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	sh := func(actor, line string) (string, error) {
+		c := exec.Command("/bin/sh", "-c", line)
+		c.Dir = work
+		c.Env = append(env, "HYP_ACTOR="+actor)
+		out, err := c.CombinedOutput()
+		return string(out), err
+	}
+
+	name := "toy"
+	out, err := sh("owner", fmt.Sprintf("hyp add %s --base %s --words 'Say hi.' --line 'gap: the greeting says hi' --examples %s",
+		name, filepath.Join(fix, "h0"), filepath.Join(fix, "ex")))
+	if err != nil {
+		t.Fatalf("add the toy Goal: %v\n%s", err, out)
+	}
+	status, err := sh("builder", "hyp status "+name)
+	if err != nil {
+		t.Fatalf("status of the toy Goal: %v\n%s", err, status)
+	}
+	var ids []string
+	for _, m := range regexp.MustCompile(`example=([0-9a-f]{12})`).FindAllStringSubmatch(status, -1) {
+		ids = append(ids, m[1])
+	}
+	hash := regexp.MustCompile(`hyp=([0-9a-f]{12})`).FindStringSubmatch(status)
+	if len(ids) != 2 || hash == nil {
+		t.Fatalf("status shows %d examples and hyp %v, want 2 and one hash\n%s", len(ids), hash, status)
+	}
+
+	// hyp spec prints the word in its prose, so only a line that starts with it counts.
+	refused := regexp.MustCompile(`(?m)^refused:`)
+	metDraft := regexp.MustCompile(`(?m)^met draft `)
+	failedDraft := regexp.MustCompile(`(?m)^failed draft `)
+	word := func(w string) *regexp.Regexp { return regexp.MustCompile(`\b` + w + `\b`) }
+	for _, c := range cmds {
+		c = strings.ReplaceAll(c, "~/.hyp", store)
+		c = word("NAME").ReplaceAllString(c, name)
+		c = word("H").ReplaceAllString(c, hash[1])
+		c = word("BUILD").ReplaceAllString(c, filepath.Join(fix, "b1"))
+		lines := []string{c}
+		if word("ID").MatchString(c) {
+			lines = nil
+			for _, id := range ids {
+				lines = append(lines, word("ID").ReplaceAllString(c, id))
+			}
+		}
+		for _, line := range lines {
+			out, err := sh("builder", line)
+			if err != nil || refused.MatchString(out) {
+				t.Fatalf("the request's command fails: %s\nerr: %v\n%s", line, err, out)
+			}
+			// A try exits 0 when a draft fails, so read its verdicts: b1 meets both examples.
+			if word("try").MatchString(line) && (!metDraft.MatchString(out) || failedDraft.MatchString(out)) {
+				t.Fatalf("the request's try does not print met for every example: %s\n%s", line, out)
+			}
+		}
+	}
+}
