@@ -12,6 +12,18 @@ hyp v3 is on `main`. Its kernel landed on 2026-12-04 as the Goal `kernel`, in th
 - Your work is done when status prints `state: open has a candidate` and a land line for your build. Then open one pull request. The owner merges it, then lands `main`.
 - Only the owner adds, places, withdraws, lands and closes. hyp refuses these acts by any other actor.
 
+## Run a Goal with `/goal`
+
+The owner starts each build in a fresh session, from a worktree of `main`, with this one request. Only `NAME` changes.
+
+```text
+/goal Build the open hyp Goal NAME as AGENTS.md says, on a branch from main, with your own actor name. Read AGENTS.md, then `HYP_STORE=~/.hyp hyp status NAME`, each example with `hyp show ID`, and `hyp spec`. Judge only with the hyp that status names, from `hyp get H ./judge`. Fetch each example into its own new folder with `hyp get ID ./ex-ID`, and try each folder with `./judge/hyp try ./ex-ID BUILD`. Before any `hyp run`, show that these tries print met for every example of NAME on your build, and that the commands under "Build and test" in AGENTS.md pass. Ask the owner nothing. Log each choice of mechanics in the pull request body. After the tries print met, make one switched build for each line your build changes from H0 that an example depends on: a copy with that one line changed. Try each the same way, and run none. For each switched build met on every example, search generated inputs for one where its output differs from your build's. List each such pair in the pull request body: the input, the try output of your build, of the switched build and of H0, and the one-line change. A search that finds no pair proves nothing: name that switched build, and say so. The goal is met when this conversation shows, after your last commit, the output of `HYP_STORE=~/.hyp hyp status NAME` with `state: open has a candidate` and a land line for the build you ran, and the URL of one open pull request to main. The goal is impossible when an example seems wrong or cannot be met as written: then run nothing, name the example and the reason, and stop. Stop after 80 turns.
+```
+
+- Try before you run. A try writes nothing, so a failed try costs nothing. The examples it prints as failed are your plan.
+- When an example seems wrong, stop and name it. Do not change the example, or bend the build around it.
+- A switched build is never a candidate, so never run one. Its pairs go to the owner, who picks the output they want at merge.
+
 ## What this repository holds
 
 - `cmd/hyp` and `internal/`: the kernel. `internal/kernel` holds the store, the acts and the machine. `internal/example` reads examples and gives verdicts. `internal/files` reads the bytes of a build.
