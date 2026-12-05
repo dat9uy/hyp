@@ -2,7 +2,7 @@
 name: hyp-goal-rehearsal
 description: "Rehearse the owner's add of a hyp Goal before it enters the owner's store. A trial build prints the output first. Switched builds, each a copy with one line changed, show what the examples do not decide. A scratch store that no one keeps shows each land line. A picks page shows each choice of real hyp try outputs, with H0's, for the owner to pick from. Use when an agent drafts a hyp Goal's words, lines and examples with the owner, before the add, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides and which never loads this skill. Not for rethinking a concept, which hyp-rethinking owns."
 metadata:
-  version: 0.3.1
+  version: 0.3.2
 ---
 
 # Goal rehearsal
@@ -112,7 +112,10 @@ Follow it, and report what it did.
     that no choice showed. Look in two places:
     - each command that prints the same kind of line as the pick: a try, run, status,
       show, log or spec line;
-    - each two picks that touch the same output, such as two failed checks in one example.
+    - each two picks that touch the same output, such as two failed checks in one example;
+    - the owner's store: copy `~/.hyp` to a temp folder, and read the copy with the trial
+      build's `hyp status` and `hyp log`. On Goal 1, the trial build could not decode one
+      event of the store, so it showed no Goal and could make no act there.
 
     Write one example for each, and try it on the folded trial build. An output that no
     choice showed is a consequence. Before you ask, check two things. When the pick's own
