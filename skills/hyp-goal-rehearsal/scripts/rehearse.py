@@ -387,7 +387,7 @@ def change(a, b):
     return lines
 
 
-def cmd_pair(a):
+def cmd_choice(a):
     judge = judge_path(a.judge)
     if os.path.lexists(a.out):
         raise Fail(2, f"{a.out} exists; remove it to try the choice again")
@@ -438,9 +438,9 @@ def cmd_pick(a):
 
 # page
 
-STYLE = """:root{--bg:#f7f6f2;--fg:#1d1c1a;--muted:#5f5b53;--line:#d9d5cb;--card:#fffefa;--term:#efede6;--a:#2f5d8a;--b:#8a4b2f;--met:#2e6b3a;--fail:#a3322a}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171614;--fg:#ebe8e1;--muted:#a49f95;--line:#38352f;--card:#1f1e1b;--term:#12110f;--a:#86b1dc;--b:#dca386;--met:#7fc58d;--fail:#ee8a80;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#171614;--fg:#ebe8e1;--muted:#a49f95;--line:#38352f;--card:#1f1e1b;--term:#12110f;--a:#86b1dc;--b:#dca386;--met:#7fc58d;--fail:#ee8a80;color-scheme:dark}
+STYLE = """:root{--bg:#f7f6f2;--fg:#1d1c1a;--muted:#5f5b53;--line:#d9d5cb;--card:#fffefa;--term:#efede6;--a:#2f5d8a;--b:#8a4b2f;--met:#2e6b3a;--fail:#a3322a;--hl:#f3dc8c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171614;--fg:#ebe8e1;--muted:#a49f95;--line:#38352f;--card:#1f1e1b;--term:#12110f;--a:#86b1dc;--b:#dca386;--met:#7fc58d;--fail:#ee8a80;--hl:#5c4a12;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171614;--fg:#ebe8e1;--muted:#a49f95;--line:#38352f;--card:#1f1e1b;--term:#12110f;--a:#86b1dc;--b:#dca386;--met:#7fc58d;--fail:#ee8a80;--hl:#5c4a12;color-scheme:dark}
 body{background:var(--bg);color:var(--fg);font:15px/1.55 "IBM Plex Sans",system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 64px}
 main{max-width:1080px;margin:0 auto}
 h1{font-size:1.7rem;margin:0 0 .3rem;text-wrap:balance}
@@ -463,6 +463,15 @@ section.q{background:var(--card);border:1px solid var(--line);border-radius:8px;
 pre{background:var(--term);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:0;overflow-x:auto;font:12.5px/1.5 "IBM Plex Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .ka{border-left:3px solid var(--a)}.kb{border-left:3px solid var(--b)}
 .met{color:var(--met)}.failed{color:var(--fail)}
+.unchecked{color:var(--muted)}
+mark{background:var(--hl);color:inherit;border-radius:2px;padding:0 .1em}
+.verdicts{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92rem;margin:0 0 .7rem}
+.verdicts .vk{font-weight:600}.verdicts .sep{color:var(--muted);margin:0 .35rem}
+.tw{overflow-x:auto;margin:.8rem 0 0}
+table{border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:.3rem .9rem .3rem 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase}
+td.v{font-family:"IBM Plex Mono",monospace;font-weight:600}
 details{margin-top:.8rem}
 summary{cursor:pointer;color:var(--muted);font-size:.9rem}
 details pre{margin-top:.5rem}
@@ -481,6 +490,97 @@ def term(s):
     s = esc(s)
     s = re.sub(r"^(met draft.*)$", r'<span class="met">\1</span>', s, flags=re.M)
     return re.sub(r"^(failed draft.*)$", r'<span class="failed">\1</span>', s, flags=re.M)
+
+
+LINE_VERDICT = re.compile(r"(met|failed|unchecked) draft (line-\d+/\S+)")
+RUN_HASH = re.compile(r"\b(build|judge)=[0-9a-f]+")
+CHECK_SECTIONS = ("see", "never see", "see only", "ceiling")
+
+
+def verdict_of(line):
+    """The verdict word a try line starts with, or None."""
+    m = LINE_VERDICT.match(line)
+    if m:
+        return m.group(1)
+    return "refused" if line.startswith("refused:") else None
+
+
+def norm(line):
+    """A try line with the parts that differ by design blanked: the command, and each build and judge hash."""
+    return "$" if line.startswith("$ ") else RUN_HASH.sub(r"\1=", line)
+
+
+def paint(line, marks=None):
+    """One try line as HTML: its verdict colour, with <mark> on each token that differs."""
+    body = esc(line) if marks is None else "".join(f"<mark>{esc(s)}</mark>" if m else esc(s) for s, m in marks)
+    v = verdict_of(line)
+    cls = "failed" if v == "refused" else v
+    return f'<span class="{cls}">{body}</span>' if cls else body
+
+
+def marked(xs, ys):
+    """A's and B's try lines as HTML, with each line and word that differs between them marked."""
+    sm = difflib.SequenceMatcher(a=[norm(x) for x in xs], b=[norm(y) for y in ys], autojunk=False)
+    oa, ob = [], []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            oa += [paint(x) for x in xs[i1:i2]]
+            ob += [paint(y) for y in ys[j1:j2]]
+        else:
+            # Lines that differ pair up in order and are marked word by word; the extra lines are marked whole.
+            n = min(i2 - i1, j2 - j1) if tag == "replace" else 0
+            for x, y in zip(xs[i1:i1 + n], ys[j1:j1 + n]):
+                tx = [s for s in re.split(r"(\s+)", x) if s]
+                ty = [s for s in re.split(r"(\s+)", y) if s]
+                mx, my = [False] * len(tx), [False] * len(ty)
+                ws = difflib.SequenceMatcher(a=[norm(s) for s in tx], b=[norm(s) for s in ty], autojunk=False)
+                for tg, a1, a2, b1, b2 in ws.get_opcodes():
+                    if tg != "equal":
+                        for k in range(a1, a2):
+                            mx[k] = not tx[k].isspace()
+                        for k in range(b1, b2):
+                            my[k] = not ty[k].isspace()
+                oa.append(paint(x, list(zip(tx, mx))))
+                ob.append(paint(y, list(zip(ty, my))))
+            oa += [paint(x, [(x, True)]) for x in xs[i1 + n:i2]]
+            ob += [paint(y, [(y, True)]) for y in ys[j1 + n:j2]]
+    return "\n".join(oa), "\n".join(ob)
+
+
+def verdict_row(sides):
+    """One row with each build's verdicts, in the order its try printed them."""
+    parts = []
+    for key in ("A", "B", "H0"):
+        vs = [v for v in map(verdict_of, sides[key]["lines"].splitlines()) if v]
+        words = ", ".join(f'<span class="{"failed" if v == "refused" else v}">{v}</span>' for v in vs) or "no verdict"
+        parts.append(f'<span class="vk">{key}</span> {words}')
+    return '<p class="verdicts">' + '<span class="sep">·</span>'.join(parts) + "</p>"
+
+
+def txtar_sections(text):
+    parts = re.split(r"^-- (.+?) --$", text, flags=re.M)
+    return [(parts[i], parts[i + 1].strip("\n")) for i in range(1, len(parts), 2)]
+
+
+def example_table(draft, sides):
+    """One row per example: its look, its checks, and the verdicts of A, B and H0."""
+    per = {}
+    for key in ("A", "B", "H0"):
+        for line in sides[key]["lines"].splitlines():
+            m = LINE_VERDICT.match(line)
+            if m:
+                per.setdefault(m.group(2), {}).setdefault(key, []).append(m.group(1))
+    rows = []
+    for f in draft:
+        name = re.sub(r"\.txtar$", "", f["path"])
+        secs = txtar_sections(f["text"])
+        look = "; ".join(b for n, b in secs if n in ("look", "run"))
+        checks = "; ".join(f"{n} {b}" for n, b in secs if n in CHECK_SECTIONS or n.startswith("floor"))
+        cells = "".join(f'<td class="v {" ".join(per.get(name, {}).get(k, []))}">{", ".join(per.get(name, {}).get(k, [])) or "none"}</td>'
+                        for k in ("A", "B", "H0"))
+        rows.append(f"<tr><td><code>{esc(name)}</code></td><td><code>{esc(look)}</code></td><td><code>{esc(checks)}</code></td>{cells}</tr>")
+    return ('<div class="tw"><table><thead><tr><th>Example</th><th>Look</th><th>Check</th>'
+            '<th class="la">A</th><th class="lb">B</th><th>H0</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>")
 
 
 def hashes(recs, side, field="hash"):
@@ -506,7 +606,8 @@ def cmd_page(a):
     lede = (f"Questions on what the output of {app} shows, for the Goal {goal}. "
             "Each shows the real <code>hyp try</code> lines of two builds, A and B. "
             "The examples do not decide between their outputs. "
-            "You pick the output you want, and a check cut from it becomes an example.")
+            "You pick the output you want, and a check cut from it becomes an example. "
+            "A row of verdicts heads each choice, and a mark shows each line and word that differs between A and B.")
     if probe:
         lede += (" The agent wrote only each run and its inputs. "
                  f"No output equals the check <code>{PROBE}</code>, so each try prints the whole output.")
@@ -530,8 +631,14 @@ def cmd_page(a):
         w.append(f'<section class="q" id="q{i}"><h2><span class="num">{i}.</span>{code(r["question"])}</h2>')
         if r.get("note"):
             w.append(f'<p class="note">{code(r["note"])}</p>')
-        w.append(f'<div class="choice"><div><p class="label la">A · trial build</p><pre class="ka">{term(s["A"]["lines"])}</pre></div>'
-                 f'<div><p class="label lb">B · switched build</p><pre class="kb">{term(s["B"]["lines"])}</pre></div></div>')
+        probed = all(f"-- floor: equals --\n{PROBE}\n" in f["text"] for f in r["draft"])
+        if not probed:
+            w.append(verdict_row(s))
+        ha, hb = marked(s["A"]["lines"].splitlines(), s["B"]["lines"].splitlines())
+        w.append(f'<div class="choice"><div><p class="label la">A · trial build</p><pre class="ka">{ha}</pre></div>'
+                 f'<div><p class="label lb">B · switched build</p><pre class="kb">{hb}</pre></div></div>')
+        if not probed and len(r["draft"]) > 1:
+            w.append(example_table(r["draft"], s))
         example = "".join(f"--- {f['path']}\n{f['text']}" for f in r["draft"])
         example += "\nThe one-line change, B against A:\n" + "\n".join(r["change"])
         for title, text in (("The example and the one-line change", example), ("H0's output", s["H0"]["lines"])):
@@ -582,7 +689,7 @@ def main(argv=None):
     for f in ("--judge", "--examples", "--trial", "--switched", "--h0", "--question", "--out"):
         p.add_argument(f, required=True)
     p.add_argument("--note", default="")
-    p.set_defaults(func=cmd_pair)
+    p.set_defaults(func=cmd_choice)
 
     p = sub.add_parser("pick")
     p.add_argument("choice"); p.add_argument("--words", required=True)

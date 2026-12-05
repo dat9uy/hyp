@@ -172,8 +172,14 @@ class Rehearse(unittest.TestCase):
         sections = re.findall(r'<section class="q".*?</section>', page, flags=re.S)
         self.assertEqual(len(sections), 2)
         self.assertEqual(len(re.findall(r'<li><a href="#q\d">', page)), 2)
-        a = html.unescape(re.search(r'<pre class="ka">(.*?)</pre>', sections[0], flags=re.S).group(1))
-        b = html.unescape(re.search(r'<pre class="kb">(.*?)</pre>', sections[0], flags=re.S).group(1))
+        ka = re.search(r'<pre class="ka">(.*?)</pre>', sections[0], flags=re.S).group(1)
+        kb = re.search(r'<pre class="kb">(.*?)</pre>', sections[0], flags=re.S).group(1)
+        a, b = (html.unescape(re.sub(r"<[^>]+>", "", k)) for k in (ka, kb))
+        # The one word that differs is marked on each side; the build and judge hashes are not.
+        self.assertIn("output: hi, <mark>nobody</mark>", ka)
+        self.assertNotIn("<mark>build=", ka + kb)
+        # A probe fails by design, so its choice has no row of verdicts.
+        self.assertNotIn('class="verdicts"', sections[0])
         self.assertIn("$ hyp try found trial", a)
         self.assertRegex(a, r"failed draft line-1/probe example=\w{12} build=\w{12} judge=\w{12}: floor 1: equals \(probe\)")
         self.assertIn("  output: hi, nobody\n", a)
@@ -193,6 +199,36 @@ class Rehearse(unittest.TestCase):
         page = read(os.path.join(self.toy, "picks.html"))
         self.assertIn("Your pick: A, hi, nobody.", page)
         self.assertEqual(page.count("Your pick: not given yet."), 1)
+
+    def test_page_verdicts_and_table(self):
+        rule = os.path.join(self.toy, "rule", "line-1")
+        write(os.path.join(rule, "hi.txtar"), HI)
+        write(os.path.join(rule, "ann.txtar"), HI.replace("-- floor: contains --\nhi, Ann", "-- floor: contains --\nAnn"))
+        code, out = self.run_script("choice", "--judge", self.judge, "--examples", "rule", "--trial", "trial",
+                                    "--switched", "s-hey", "--h0", "h0", "--out", "choice-rule.json",
+                                    "--question", "Which word starts the greeting?",
+                                    "--note", "Two examples show the rule.")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("page", "--goal", "greet", "--app", "greet", "--out", "rule.html", "choice-rule.json")
+        self.assertEqual(code, 0, out)
+        page = read(os.path.join(self.toy, "rule.html"))
+        row = re.search(r'<p class="verdicts">(.*?)</p>', page, flags=re.S)
+        self.assertIsNotNone(row, page)
+        self.assertEqual(" ".join(visible(row.group(1)).split()).replace(" ,", ","), "A met, met · B met, failed · H0 failed, failed")
+        table = re.search(r"<table>.*?</table>", page, flags=re.S).group(0)
+        cells = [" ".join(visible(c).split()).replace(" ,", ",") for c in re.findall(r"<tr>(.*?)</tr>", table, flags=re.S)[1:]]
+        self.assertEqual(cells, ["line-1/ann sh greet.sh floor: contains Ann met met failed",
+                                 "line-1/hi sh greet.sh floor: contains hi, Ann met failed failed"])
+        kb = re.search(r'<pre class="kb">(.*?)</pre>', page, flags=re.S).group(1)
+        ka = re.search(r'<pre class="ka">([^~]+?)</pre>', page).group(1)
+        # The verdict word that differs is marked on its own, and B's extra output lines are marked whole.
+        self.assertIn('<span class="met"><mark>met</mark> draft line-1/hi', ka)
+        self.assertIn('<span class="failed"><mark>failed</mark> draft line-1/hi', kb)
+        self.assertIn("<mark>  output: hey, Ann</mark>", kb)
+        same = [ln for ln in (ka + "\n" + kb).split("\n") if "line-1/ann" in ln]
+        self.assertEqual(len(same), 2)
+        self.assertNotIn("<mark>", "".join(same))
+        self.assertIsNone(re.search(r"\b(wrong|right|demo)\b", visible(page), flags=re.I))
 
 
 if __name__ == "__main__":

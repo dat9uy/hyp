@@ -2,7 +2,7 @@
 name: hyp-goal-rehearsal
 description: "Rehearse the owner's add of a hyp Goal before it enters the owner's store. A trial build prints the output first. Switched builds, each a copy with one line changed, show what the examples do not decide. A scratch store that no one keeps shows each land line. A picks page shows each choice of real hyp try outputs, with H0's, for the owner to pick from. Use when an agent drafts a hyp Goal's words, lines and examples with the owner, before the add, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides and which never loads this skill. Not for rethinking a concept, which hyp-rethinking owns."
 metadata:
-  version: 0.1.0
+  version: 0.2.0
 ---
 
 # Goal rehearsal
@@ -81,7 +81,10 @@ Follow it, and report what it did.
 7. **Capture each choice, and show the page.** `rehearse.py choice` tries one probe on the trial
    build, the switched build and H0. Give it the question's probe, or the folder that
    `search` wrote. Then `rehearse.py page` writes the picks page. Publish it, or open it for
-   the owner. The page holds no pick and no lean.
+   the owner. The page holds no pick and no lean. A row of verdicts heads each choice, and a
+   mark shows each line and word that differs between A and B. When a note states a rule,
+   give `choice` a folder with one example per output: the page then shows a table of
+   their verdicts.
 8. **Record each answer.** Not yet run on a real Goal. `rehearse.py pick CHOICE.json --words
    TEXT` keeps the owner's answer in the owner's words. Write the page again, so that its
    "Your pick" line shows the answer.
@@ -99,6 +102,11 @@ The owner makes the add in `~/.hyp`. You never make it.
 - A switched build of H0 fails no guard example. Try that example's probe on H0 and on the
   switched build, and show both outputs. The owner cuts a check that fails on it.
 - An open output question has its choice. Show it on the page.
+- The owner says the page does not show what its note says. That is a fault in the page,
+  not in the owner's reading. Fix the page: put the example that shows the rule in the
+  choice, or add one example per output so the table shows it. Do not answer with more
+  words. Owner, 2026-12-05, on a note about a hyphen: "I don't see how the output you said
+  on the HTML page reflect what you say. I see B just output additional line compare to A".
 
 ## Done when
 
