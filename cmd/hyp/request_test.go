@@ -10,28 +10,51 @@ import (
 	"testing"
 )
 
-// TestGoalRequest runs the commands of the /goal request in AGENTS.md, in the
-// request's order, on a toy Goal of two examples, in a store of its own. The
-// request cannot name a command that hyp refuses or that fails.
+// TestGoalRequest runs the hyp commands of the section of AGENTS.md that holds
+// the /goal request, in the section's order, on a toy Goal of two examples, in
+// a store of its own. The request and its steps cannot name a command that hyp
+// refuses or that fails.
 func TestGoalRequest(t *testing.T) {
 	text, err := os.ReadFile("../../AGENTS.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var request string
+	// The section runs from the heading of the line that starts with /goal to
+	// the next heading of its level.
+	var section []string
+	var request bool
 	for l := range strings.SplitSeq(string(text), "\n") {
+		if strings.HasPrefix(l, "## ") {
+			if request {
+				break
+			}
+			section = nil
+		}
+		section = append(section, l)
 		if strings.HasPrefix(l, "/goal ") {
-			request = l
-			break
+			request = true
 		}
 	}
-	if request == "" {
+	if !request {
 		t.Fatal("AGENTS.md has no line that starts with /goal ")
 	}
+	// Inline code never spans a line, and a line holds no code fence of three
+	// backticks next to inline code, so each line pairs its own backticks.
+	var codes []string
+	for _, l := range section {
+		if strings.HasPrefix(l, "```") {
+			continue
+		}
+		for _, m := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(l, -1) {
+			codes = append(codes, m[1])
+		}
+	}
 	var cmds []string
-	for _, m := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(request, -1) {
-		c := m[1]
+	for _, c := range codes {
 		if !(strings.HasPrefix(c, "hyp") || strings.HasPrefix(c, "./judge/hyp") || strings.HasPrefix(c, "HYP_STORE=")) {
+			continue
+		}
+		if !strings.Contains(c, " ") { // a binary named alone is no command
 			continue
 		}
 		if c == "hyp run" { // names the act; the owner's ready line carries its arguments
@@ -40,7 +63,7 @@ func TestGoalRequest(t *testing.T) {
 		cmds = append(cmds, c)
 	}
 	if len(cmds) == 0 {
-		t.Fatal("the /goal line holds no hyp command")
+		t.Fatal("the section of the /goal request holds no hyp command")
 	}
 
 	root := t.TempDir()
