@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"fmt"
 	"strings"
 )
 
@@ -35,9 +36,9 @@ func init() {
 			"hyp land NAME BUILD [--after ID]... [--new-hyp]", cmdLand},
 		{"close", "owner", []string{"Owner acts", "Known hyp", "name", "Not ended"}, "writes a close event",
 			"hyp close NAME --why TEXT [--after ID]... [--new-hyp]", cmdClose},
-		{"try", "a read", nil, "runs draft examples on a build; prints each verdict, and the output of each failed one; writes nothing",
+		{"try", "a read", nil, "runs draft examples on a build; prints one line for each check, and the output under each failed line; prints an unchecked line and the output under it for a draft with no check; writes nothing",
 			"hyp try DIR BUILD", cmdTry},
-		{"status", "a read", nil, "checks name when given; prints when, then every Goal, or one Goal with its state, events and allowed acts",
+		{"status", "a read", nil, "checks name when given; prints when, then every Goal, or one Goal with its state, examples, events and allowed acts",
 			"hyp status [NAME] [--when ID]", cmdStatus},
 		{"log", "a read", nil, "prints when, then each owner act in order, with its tail",
 			"hyp log [--when ID]", cmdLog},
@@ -80,10 +81,10 @@ func init() {
 		{"Owner acts", guardOwnerActs, "blocks an add, place, withdraw, land or close by a runner, or by anyone in a clone, in every state"},
 		{"Known hyp", guardKnownHyp, "blocks an act by a hyp that no earlier owner act names, unless the act is the store's first or an owner act with --new-hyp"},
 		{"Lines", guardLines, "blocks an add with no gap line, over 10 lines or a line with no example, an example of a line the Goal lacks, and a withdraw that empties a line"},
-		{"Kind", guardKind, "blocks an add or a place where a new gap example is met on H0, or a new guard example fails on H0"},
+		{"Kind", guardKind, "blocks an add or a place where a check of a new gap example is met on H0, or a check of a new guard example fails on H0"},
 		{"Adds only", guardAddsOnly, "blocks a place that changes an example the Goal holds, or that places a withdrawn example again"},
-		{"Stable", guardStable, "blocks a run or a take that gives a second verdict for one example, build and judge"},
-		{"Met", guardMet, "blocks a land on a build that has no verdict, or a failed verdict by any judge, on an example the Goal holds"},
+		{"Stable", guardStable, "blocks a run or a take that gives a second verdict for one check, build and judge"},
+		{"Met", guardMet, "blocks a land on a build that has no verdict, or a failed verdict by any judge, on a check of an example the Goal holds"},
 		{"Not ended", guardNotEnded, "blocks a place, withdraw, run, land or close in landed or closed"},
 	}
 }
@@ -123,7 +124,7 @@ var events = [][2]string{
 	{"add", "the Goal's name, words, lines, H0 and examples, its tail and its hyp hash"},
 	{"place", "the examples a place adds, its tail and its hyp hash"},
 	{"withdraw", "the example a withdraw takes out, why, its tail and its hyp hash"},
-	{"result", "one verdict of one example on one build by one judge"},
+	{"result", "one verdict of one check on one build by one judge; it names its do + look pair and its check by hash"},
 	{"land", "the build a Goal landed on, its tail and its hyp hash"},
 	{"close", "why the owner closed a Goal, its tail and its hyp hash"},
 }
@@ -177,10 +178,13 @@ var rules = [][2]string{
 	{"print", "hyp prints only hashes, counts, its own words and the texts it was given, as given; never a clock value, a random value or a path it made"},
 	{"store", "the folder HYP_STORE names holds events, lists, kept builds and kept hyps; no file changes; take and clone carry results between stores"},
 	{"builds", "a build is a folder, a kept build or a commit, named by the hash of its files and their modes"},
-	{"examples", "an example is met when every floor and every ceiling holds on its output; CHECK names the first that fails, with its text"},
-	{"form", "an example has one words section, one run section, at least one floor and at most one point, and some output could meet it"},
+	{"examples", "each check gets its own verdict on the output; a see holds when its text is in the output as whole words, a never see when it is not, and a see only when the output is its text and one newline"},
+	{"words", "a word is a run of letters, digits, _ and -"},
+	{"output", "a do step that exits 0 adds nothing to the output; a do step that exits other than 0 adds its lines and exit N; the look adds its lines and exit N last"},
+	{"form", "an example has one words section, inputs, at most one point, at most one do, one look of one line, and its checks: see, never see and see only; some output could meet it; an add or a place refuses an example with no check"},
+	{"hashes", "a pair hash names the inputs, the point, the do and the look; a check hash names the check's kind and text; the words stay out of both"},
 	{"names", "an add needs a name no Goal has, open or ended; every other act, and status NAME, needs a Goal of that name"},
-	{"candidates", "a candidate is a build other than H0 with a met verdict on every example the Goal holds, and no failed verdict on any"},
+	{"candidates", "a candidate is a build other than H0 with a met verdict on every check of every example the Goal holds, and no failed verdict on any"},
 	{"actors", "HYP_ACTOR names the actor; the name owner is the owner, and any other name is a runner"},
 	{"refused", "an act that no move allows, or that a guard blocks, is refused; it prints why and writes no event"},
 	{"tails", "an owner act may name earlier events as its tail, with --after ID once for each; show and log print the tail"},
@@ -190,43 +194,56 @@ var rules = [][2]string{
 	{"when", "a read filters the events, computes the state, then filters the lines; --when ID keeps only the events of that act's list"},
 	{"kept", "the store keeps H0 at each add, the landed build at each land, and the hyp of each owner act; get gives each one back"},
 	{"ready", "each ready line names its store as HYP_STORE=S, as given; in a clone, status offers only the run"},
+	{"skip", "hyp skips each owner act that it cannot read, with every act of that act's Goal; a read prints one past line for each act it skips, and exits 0; a skipped act is gone for every read and act"},
 }
 
 // The line forms. The printing functions fill these in.
 const (
-	fmtAdd      = "add ID: added NAME with H0 build=H hyp=H"
-	fmtPlace    = "place ID: placed N in NAME hyp=H"
-	fmtWithdraw = "withdraw ID: withdrew line-N/KEY from NAME hyp=H"
-	fmtResult   = "result ID: met NAME line-N/KEY example=H build=H judge=H"
-	fmtLand     = "land ID: landed NAME on build=H hyp=H"
-	fmtClose    = "close ID: closed NAME hyp=H"
-	fmtTail     = "tail: LINE"
-	fmtExample  = "example ID: NAME line-N/KEY"
-	fmtDraft    = "met draft line-N/KEY example=H build=H judge=H"
-	fmtOutput   = "output: LINE"
-	fmtReady    = "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS"
+	fmtAdd       = "add ID: added NAME with H0 build=H hyp=H"
+	fmtPlace     = "place ID: placed N in NAME hyp=H"
+	fmtWithdraw  = "withdraw ID: withdrew line-N/KEY from NAME hyp=H"
+	fmtResult    = "result ID: met NAME line-N/KEY pair=H check=H build=H judge=H: CHECK"
+	fmtLand      = "land ID: landed NAME on build=H hyp=H"
+	fmtClose     = "close ID: closed NAME hyp=H"
+	fmtTail      = "tail: LINE"
+	fmtExample   = "example ID: NAME line-N/KEY"
+	fmtDraft     = "met draft line-N/KEY pair=H check=H build=H judge=H: CHECK"
+	fmtUnchecked = "unchecked draft line-N/KEY pair=H build=H judge=H"
+	fmtOutput    = "output: LINE"
+	fmtReady     = "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS"
 )
 
 var prints = [][2]string{
 	{"add", fmtAdd},
 	{"place", fmtPlace},
 	{"withdraw", fmtWithdraw},
-	{"result", fmtResult + "; when failed, failed in place of met, and : CHECK at the end"},
+	{"result", fmtResult + "; when failed, failed in place of met"},
 	{"land", fmtLand},
 	{"close", fmtClose},
 	{"tail", fmtTail + ", indented under an owner act in show and log, once for each event its tail names"},
-	{"example", fmtExample + ", once for each key that holds the example, then the example's bytes"},
-	{"draft", fmtDraft + "; when failed, failed in place of met, and : CHECK at the end"},
-	{"output", fmtOutput + ", indented under a failed draft, once for each line of its output"},
+	{"example", fmtExample + ", indented under examples: in status, once for each key the Goal holds; in show, once for each key that holds the example, then the example's bytes"},
+	{"draft", fmtDraft + ", once for each check; when failed, failed in place of met"},
+	{"unchecked", fmtUnchecked + ", for a draft with no check"},
+	{"output", fmtOutput + ", indented under a failed or unchecked draft, once for each line of its output"},
 	{"ready", fmtReady + ", indented under allowed:, once for each act that status offers"},
 	{"when", "when: ID + N results, hyp=H; with --when, when: ID, hyp=H; on a store with no act, when: no acts, hyp=H"},
-	{"past", "past ID: hyp=H: FILE is absent, or past ID: hyp=H: FILE does not decode"},
+	{"past", "past ID: hyp=H: FILE is absent, or past ID: hyp=H: FILE does not decode, after the other lines of a read"},
 }
 
-// Spec is the text hyp spec prints.
+// Spec is the text hyp spec prints. Each row holds one clause: a text of
+// clauses split by "; " gives one row for each, named NAME/N.
 func Spec() string {
 	var b strings.Builder
-	line := func(kind, name, text string) { b.WriteString(kind + " " + name + ": " + text + "\n") }
+	line := func(kind, name, text string) {
+		parts := strings.Split(text, "; ")
+		if len(parts) == 1 {
+			b.WriteString(kind + " " + name + ": " + text + "\n")
+			return
+		}
+		for i, p := range parts {
+			b.WriteString(fmt.Sprintf("%s %s/%d: %s\n", kind, name, i+1, p))
+		}
+	}
 	for _, c := range commands {
 		text := c.Who
 		if len(c.Checks) > 0 {

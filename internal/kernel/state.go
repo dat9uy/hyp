@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/dat9uy/hyp/internal/example"
 )
 
 // Goal is one Goal as a view of the store computes it.
@@ -12,9 +14,10 @@ type Goal struct {
 	Words     string
 	H0        string
 	Lines     []LineDef
-	Held      map[string]string // key -> example hash
-	Data      map[string][]byte // example hash -> bytes
-	Withdrawn map[string]bool   // example hashes
+	Held      map[string]string           // key -> example hash
+	Data      map[string][]byte           // example hash -> bytes
+	Ex        map[string]*example.Example // example hash -> parsed example
+	Withdrawn map[string]bool             // example hashes
 	Acts      []*Event
 	Ended     string // "", "landed" or "closed"
 	Results   []*Event
@@ -41,7 +44,7 @@ func goals(v *View) map[string]*Goal {
 				continue
 			}
 			g = &Goal{Name: e.Name, Words: e.Words, H0: e.H0, Lines: e.Lines, Held: map[string]string{},
-				Data: map[string][]byte{}, Withdrawn: map[string]bool{}}
+				Data: map[string][]byte{}, Ex: map[string]*example.Example{}, Withdrawn: map[string]bool{}}
 			gs[e.Name] = g
 		}
 		if g == nil {
@@ -53,6 +56,9 @@ func goals(v *View) map[string]*Goal {
 			for _, x := range e.Examples {
 				g.Held[x.Key] = x.Hash
 				g.Data[x.Hash] = x.Data
+				if g.Ex[x.Hash] == nil {
+					g.Ex[x.Hash], _ = example.Parse(x.Data)
+				}
 			}
 		case "withdraw":
 			if g.Held[e.Key] == e.Example {
@@ -76,8 +82,25 @@ func goals(v *View) map[string]*Goal {
 	return gs
 }
 
-// holds tells whether a result is on an example the Goal holds.
-func (g *Goal) holds(r *Event) bool { return g.Held[r.Key] == r.Example }
+// holds tells whether a result is on a check of an example the Goal holds:
+// its key, its do + look pair and its check.
+func (g *Goal) holds(r *Event) bool {
+	return r.Kind == "result" && checkIndex(g.Ex[g.Held[r.Key]], r) >= 0
+}
+
+// checkIndex gives the place of a result's check among the checks of ex,
+// or -1 when ex has no such pair and check.
+func checkIndex(ex *example.Example, r *Event) int {
+	if ex == nil || r.old || ex.Pair() != r.Pair {
+		return -1
+	}
+	for i, c := range ex.Checks {
+		if c.Hash() == r.CheckID {
+			return i
+		}
+	}
+	return -1
+}
 
 // heldKeys gives the keys the Goal holds, by line number, then key.
 func (g *Goal) heldKeys() []string {
@@ -98,11 +121,12 @@ func sortKeys(ks []string) {
 	})
 }
 
-// verdicts gives, for one key held and one build, whether any judge gave
-// met and whether any gave failed.
-func (g *Goal) verdicts(key, build string) (met, failed bool) {
+// verdicts gives, for one key held, one of its checks and one build,
+// whether any judge gave met and whether any gave failed.
+func (g *Goal) verdicts(key string, c example.Check, build string) (met, failed bool) {
+	ex := g.Ex[g.Held[key]]
 	for _, r := range g.Results {
-		if r.Key == key && r.Example == g.Held[key] && r.Build == build {
+		if r.Key == key && r.Build == build && r.CheckID == c.Hash() && checkIndex(ex, r) >= 0 {
 			if r.Verdict == "met" {
 				met = true
 			} else {
@@ -113,8 +137,27 @@ func (g *Goal) verdicts(key, build string) (met, failed bool) {
 	return
 }
 
+// gap gives the first key and check held with no met verdict, or a failed
+// verdict, on a build; failed tells which. ok is true when there is none.
+func (g *Goal) gap(build string) (key string, c example.Check, failed, ok bool) {
+	for _, k := range g.heldKeys() {
+		ex := g.Ex[g.Held[k]]
+		if ex == nil {
+			return k, example.Check{}, false, false
+		}
+		for _, c := range ex.Checks {
+			met, f := g.verdicts(k, c, build)
+			if f || !met {
+				return k, c, f, false
+			}
+		}
+	}
+	return "", example.Check{}, false, true
+}
+
 // Candidates gives each build other than H0 with a met verdict on every
-// example the Goal holds and no failed verdict on any, by build hash.
+// check of every example the Goal holds and no failed verdict on any, by
+// build hash.
 func (g *Goal) Candidates() []string {
 	seen := map[string]bool{}
 	var out []string
@@ -123,15 +166,7 @@ func (g *Goal) Candidates() []string {
 			continue
 		}
 		seen[r.Build] = true
-		ok := true
-		for _, k := range g.heldKeys() {
-			met, failed := g.verdicts(k, r.Build)
-			if !met || failed {
-				ok = false
-				break
-			}
-		}
-		if ok {
+		if _, _, _, ok := g.gap(r.Build); ok {
 			out = append(out, r.Build)
 		}
 	}
@@ -162,6 +197,12 @@ func sortResults(rs []*Event, gs map[string]*Goal) {
 		}
 		return 1
 	}
+	place := func(r *Event) int {
+		if g := gs[r.Name]; g != nil {
+			return checkIndex(g.Ex[g.Held[r.Key]], r)
+		}
+		return -1
+	}
 	sort.SliceStable(rs, func(i, j int) bool {
 		a, b := rs[i], rs[j]
 		if x, y := h0(a), h0(b); x != y {
@@ -175,6 +216,9 @@ func sortResults(rs []*Event, gs map[string]*Goal) {
 		}
 		if a.Key != b.Key {
 			return a.Key < b.Key
+		}
+		if x, y := place(a), place(b); x != y {
+			return x < y
 		}
 		if a.Judge != b.Judge {
 			return a.Judge < b.Judge
@@ -207,11 +251,11 @@ func lineOf(e *Event) string {
 	case "withdraw":
 		return fmt.Sprintf("withdraw %s: withdrew %s from %s hyp=%s", id, e.Key, e.Name, short(e.Hyp))
 	case "result":
-		s := fmt.Sprintf("result %s: %s %s %s example=%s build=%s judge=%s", id, e.Verdict, e.Name, e.Key, short(e.Example), short(e.Build), short(e.Judge))
-		if e.Verdict == "failed" {
-			s += ": " + escapeCheck(e.Check)
+		if e.old {
+			return fmt.Sprintf("result %s: %s %s %s example=%s build=%s judge=%s", id, e.Verdict, e.Name, e.Key, short(e.Example), short(e.Build), short(e.Judge))
 		}
-		return s
+		return fmt.Sprintf("result %s: %s %s %s pair=%s check=%s build=%s judge=%s: %s", id, e.Verdict, e.Name, e.Key,
+			short(e.Pair), short(e.CheckID), short(e.Build), short(e.Judge), escapeCheck(e.Check))
 	case "land":
 		return fmt.Sprintf("land %s: landed %s on build=%s hyp=%s", id, e.Name, short(e.Build), short(e.Hyp))
 	case "close":

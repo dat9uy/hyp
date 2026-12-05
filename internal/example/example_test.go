@@ -2,59 +2,80 @@ package example
 
 import "testing"
 
-// The compare cases come from the v2 compare test, moved to the kernel's
-// output rule: an equals floor matches its text plus one newline.
-func TestCompareContainsEqualsCeiling(t *testing.T) {
-	ex := func(checks ...Check) *Example { return &Example{Checks: checks} }
-	floor := func(k Kind, n int, s string) Check { return Check{Kind: k, N: n, Text: s} }
-	ceil := func(n int, s string) Check { return Check{Kind: Ceiling, N: n, Text: s} }
+func TestChecksHold(t *testing.T) {
+	c := func(k Kind, s string) Check { return Check{Kind: k, Text: s} }
 	tests := []struct {
 		name  string
 		out   string
-		ex    *Example
-		met   bool
-		check string
+		check Check
+		holds bool
 	}{
-		{"contains met", "say hi there", ex(floor(Contains, 1, "hi")), true, ""},
-		{"contains failed", "say ho there", ex(floor(Contains, 1, "hi")), false, "floor 1: contains hi"},
-		{"contains is case sensitive", "HI", ex(floor(Contains, 1, "hi")), false, "floor 1: contains hi"},
-		{"equals met", "abc\n", ex(floor(Equals, 1, "abc")), true, ""},
-		{"equals failed on extra", "abc \n", ex(floor(Equals, 1, "abc")), false, "floor 1: equals abc"},
-		{"every floor must hold", "a", ex(floor(Contains, 1, "a"), floor(Contains, 2, "b")), false, "floor 2: contains b"},
-		{"all floors hold", "ab", ex(floor(Contains, 1, "a"), floor(Contains, 2, "b")), true, ""},
-		{"ceiling present fails", "ab", ex(floor(Contains, 1, "a"), ceil(1, "b")), false, "ceiling 1: b"},
-		{"ceiling absent holds", "a", ex(floor(Contains, 1, "a"), ceil(1, "b")), true, ""},
-		{"first check in file order", "x", ex(ceil(1, "x"), floor(Contains, 1, "y")), false, "ceiling 1: x"},
+		{"see a word", "say hi there\n", c(See, "hi"), true},
+		{"see is case sensitive", "HI\n", c(See, "hi"), false},
+		{"see beside a comma", "hi, Ann\n", c(See, "hi"), true},
+		{"see in a hyphen word", "hi-fi\n", c(See, "hi"), false},
+		{"see in an underscore word", "hi_fi\n", c(See, "hi"), false},
+		{"see before a digit", "hi2\n", c(See, "hi"), false},
+		{"see at the end of a word", "oh-hi\n", c(See, "hi"), false},
+		{"see a later whole word", "hi-fi hi\n", c(See, "hi"), true},
+		{"see words with a comma", "hi, Ann\n", c(See, "hi, Ann"), true},
+		{"see text that ends in no word rune", "hi, Ann\n", c(See, "hi,"), true},
+		{"see a letter that is not ASCII", "héllo\n", c(See, "h"), false},
+		{"never see in a longer word", "goodbye\n", c(NeverSee, "bye"), true},
+		{"never see a word", "good bye\n", c(NeverSee, "bye"), false},
+		{"see only the whole output", "hi\nexit 0\n", c(SeeOnly, "hi\nexit 0"), true},
+		{"see only with more after", "hi\nbye\nexit 0\n", c(SeeOnly, "hi\nexit 0"), false},
+		{"see only with more before", "bye\nhi\nexit 0\n", c(SeeOnly, "hi\nexit 0"), false},
 	}
 	for _, tc := range tests {
-		met, check := Compare([]byte(tc.out), tc.ex)
-		if met != tc.met || check != tc.check {
-			t.Errorf("%s: Compare = %v %q, want %v %q", tc.name, met, check, tc.met, tc.check)
+		if got := tc.check.Holds([]byte(tc.out)); got != tc.holds {
+			t.Errorf("%s: Holds = %v, want %v", tc.name, got, tc.holds)
 		}
 	}
 }
 
 func TestParseForm(t *testing.T) {
-	good := "\n-- words --\nw\n-- input/a/b --\nx\n-- run --\ncat a/b\n-- floor: contains --\nx\n-- ceiling --\ny"
+	good := "\n-- words --\nw\n-- input/a/b --\nx\n-- do --\necho one\n\necho two\n-- look --\ncat a/b\n-- see --\nx\n-- never see --\ny\n-- see only --\nx\nexit 0\n"
 	ex, err := Parse([]byte(good))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ex.Words != "w\n" || ex.Run != "cat a/b\n" || len(ex.Inputs) != 1 || ex.Inputs[0].Path != "a/b" || len(ex.Checks) != 2 || ex.Checks[1].Text != "y" {
+	if ex.Words != "w\n" || ex.Look != "cat a/b" || len(ex.Do) != 2 || len(ex.Inputs) != 1 || ex.Inputs[0].Path != "a/b" || len(ex.Checks) != 3 || ex.Checks[2].Text != "x\nexit 0" {
 		t.Fatalf("parsed %+v", ex)
 	}
+	if _, err := Parse([]byte("-- words --\nw\n-- look --\ntrue\n")); err != nil {
+		t.Fatalf("an example with no check: %v", err)
+	}
 	bad := map[string]string{
-		"-- words --\nw\n-- run --\nx\n":                                                   "has no floor",
-		"x\n-- words --\nw\n-- run --\nx\n-- floor: contains --\na\n":                      "has text before its first section",
-		"-- words --\nw\n-- run --\nx\n-- floor: contains --\na\n-- other --\n":            "has an unknown section other",
-		"-- words --\nw\n-- input/../a --\n-- run --\nx\n-- floor: contains --\na\n":       "has a bad input path ../a",
-		"-- words --\nw\n-- run --\nx\n-- floor: equals --\na\n-- floor: equals --\nb\n":   "has two equals floors that differ",
-		"-- words --\nw\n-- run --\nx\n-- floor: equals --\na\n-- floor: contains --\nb\n": "has an equals floor that lacks floor 2",
-		"-- words --\nw\n-- run --\nx\n-- floor: contains --\nab\n-- ceiling --\nb\n":      "has floor 1 that holds ceiling 1",
+		"-- words --\nw\n-- run --\nx\n-- floor: contains --\na\n":                  "has an unknown section run",
+		"-- words --\nw\n-- look --\nx\n-- floor: contains --\na\n":                 "has an unknown section floor: contains",
+		"x\n-- words --\nw\n-- look --\nx\n-- see --\na\n":                          "has text before its first section",
+		"-- words --\nw\n-- see --\na\n":                                            "has no look",
+		"-- look --\nx\n-- see --\na\n":                                             "has no words",
+		"-- words --\nw\n-- do --\na\n-- do --\nb\n-- look --\nx\n-- see --\na\n":   "has two do sections",
+		"-- words --\nw\n-- look --\nx\n-- look --\ny\n-- see --\na\n":              "has two look sections",
+		"-- words --\nw\n-- look --\nx\ny\n-- see --\na\n":                          "has a look that is not one line",
+		"-- words --\nw\n-- input/../a --\n-- look --\nx\n-- see --\na\n":           "has a bad input path ../a",
+		"-- words --\nw\n-- look --\nx\n-- see --\na\n-- see --\na\n":               "has the check see a twice",
+		"-- words --\nw\n-- look --\nx\n-- see only --\na\n-- see only --\nb\n":     "has two see only checks that differ",
+		"-- words --\nw\n-- look --\nx\n-- see only --\na\n-- see --\nb\n":          "has a see only that see b does not hold on",
+		"-- words --\nw\n-- look --\nx\n-- see --\nhi, Ann\n-- never see --\nAnn\n": "has see hi, Ann that holds never see Ann",
 	}
 	for in, want := range bad {
 		if _, err := Parse([]byte(in)); err == nil || err.Error() != want {
 			t.Errorf("Parse(%q) = %v, want %q", in, err, want)
 		}
+	}
+}
+
+func TestPairLeavesOutWordsAndChecks(t *testing.T) {
+	a, _ := Parse([]byte("-- words --\none\n-- do --\nx\n-- look --\ny\n-- see --\nz\n"))
+	b, _ := Parse([]byte("-- words --\ntwo\n-- do --\nx\n-- look --\ny\n-- see --\nq\n"))
+	c, _ := Parse([]byte("-- words --\none\n-- look --\ny\n-- see --\nz\n"))
+	if a.Pair() != b.Pair() || a.Pair() == c.Pair() {
+		t.Fatal("the pair hash reads the words or the checks, or misses the do")
+	}
+	if a.Checks[0].Hash() != c.Checks[0].Hash() || a.Checks[0].Hash() == b.Checks[0].Hash() {
+		t.Fatal("the check hash reads more than the check")
 	}
 }

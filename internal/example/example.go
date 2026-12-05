@@ -1,12 +1,16 @@
-// Package example reads one example file and compares an output with its
-// floors and ceilings.
+// Package example reads one example file and gives the verdict of each of
+// its checks on an output.
 package example
 
 import (
 	"bytes"
 	"errors"
-	"strconv"
+	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/dat9uy/hyp/internal/files"
 )
 
 // Kind is the kind of one check of an example.
@@ -14,16 +18,25 @@ type Kind int
 
 // The kinds of check, in the words of the example form.
 const (
-	Contains Kind = iota
-	Equals
-	Ceiling
+	See Kind = iota
+	NeverSee
+	SeeOnly
 )
 
-// Check is one floor or ceiling. N counts floors among floors and ceilings
-// among ceilings, from 1. Text has its one final newline dropped.
+// Section is the section name of a kind of check.
+func (k Kind) Section() string {
+	switch k {
+	case NeverSee:
+		return "never see"
+	case SeeOnly:
+		return "see only"
+	}
+	return "see"
+}
+
+// Check is one check. Text has its one final newline dropped.
 type Check struct {
 	Kind Kind
-	N    int
 	Text string
 }
 
@@ -44,27 +57,28 @@ type Example struct {
 	Words  string
 	Inputs []Input
 	Point  *Point
-	Run    string
+	Do     []string // the steps, one line each
+	Look   string   // one line
 	Checks []Check
 }
 
 // Parse reads the bytes of one example file. Its error is the words that
-// follow "line-N/KEY" in a form refusal.
+// follow "line-N/KEY" in a form refusal. An example with no check parses;
+// an add or a place refuses it.
 func Parse(data []byte) (*Example, error) {
 	if len(data) > 0 && data[len(data)-1] != '\n' {
 		data = append(append([]byte{}, data...), '\n')
 	}
 	ex := &Example{}
 	var (
-		cur      *bytes.Buffer
-		finish   func(string)
-		sections int
-		runs     int
-		words    int
-		floors   int
-		ceilings int
-		inputs   = map[string]bool{}
-		errOut   error
+		cur    *bytes.Buffer
+		finish func(string)
+		words  int
+		dos    int
+		looks  int
+		inputs = map[string]bool{}
+		checks = map[string]bool{}
+		errOut error
 	)
 	fail := func(msg string) {
 		if errOut == nil {
@@ -77,8 +91,7 @@ func Parse(data []byte) (*Example, error) {
 		}
 		finish = nil
 	}
-	lines := strings.SplitAfter(string(data), "\n")
-	for _, ln := range lines {
+	for _, ln := range strings.SplitAfter(string(data), "\n") {
 		if ln == "" {
 			continue
 		}
@@ -86,20 +99,65 @@ func Parse(data []byte) (*Example, error) {
 		if len(body) >= 6 && strings.HasPrefix(body, "-- ") && strings.HasSuffix(body, " --") {
 			flush()
 			name := body[3 : len(body)-3]
-			sections++
 			cur = &bytes.Buffer{}
 			switch {
 			case name == "words":
 				words++
+				if words > 1 {
+					fail("has two words sections")
+				}
 				finish = func(t string) {
 					if t == "" {
 						fail("has empty words")
 					}
 					ex.Words = t
 				}
-			case name == "run":
-				runs++
-				finish = func(t string) { ex.Run = t }
+			case name == "do":
+				dos++
+				if dos > 1 {
+					fail("has two do sections")
+				}
+				finish = func(t string) {
+					for _, s := range strings.Split(t, "\n") {
+						if strings.TrimSpace(s) != "" {
+							ex.Do = append(ex.Do, s)
+						}
+					}
+					if len(ex.Do) == 0 {
+						fail("has an empty do")
+					}
+				}
+			case name == "look":
+				looks++
+				if looks > 1 {
+					fail("has two look sections")
+				}
+				finish = func(t string) {
+					t = strings.TrimSuffix(t, "\n")
+					if strings.TrimSpace(t) == "" || strings.Contains(t, "\n") {
+						fail("has a look that is not one line")
+					}
+					ex.Look = t
+				}
+			case name == "see" || name == "never see" || name == "see only":
+				c := Check{Kind: See}
+				if name == "never see" {
+					c.Kind = NeverSee
+				}
+				if name == "see only" {
+					c.Kind = SeeOnly
+				}
+				finish = func(t string) {
+					c.Text = strings.TrimSuffix(t, "\n")
+					if c.Text == "" {
+						fail("has an empty " + c.Kind.Section())
+					}
+					if checks[c.String()] {
+						fail("has the check " + escape(c.String()) + " twice")
+					}
+					checks[c.String()] = true
+					ex.Checks = append(ex.Checks, c)
+				}
 			case strings.HasPrefix(name, "input/"):
 				p := name[len("input/"):]
 				if !goodPath(p) {
@@ -127,26 +185,6 @@ func Parse(data []byte) (*Example, error) {
 					}
 					pt.Text = t
 				}
-			case name == "floor: contains" || name == "floor: equals" || name == "ceiling":
-				c := Check{Kind: Contains}
-				if name == "floor: equals" {
-					c.Kind = Equals
-				}
-				if name == "ceiling" {
-					ceilings++
-					c.Kind = Ceiling
-					c.N = ceilings
-				} else {
-					floors++
-					c.N = floors
-				}
-				finish = func(t string) {
-					c.Text = strings.TrimSuffix(t, "\n")
-					if c.Text == "" {
-						fail("has an empty " + c.Name())
-					}
-					ex.Checks = append(ex.Checks, c)
-				}
 			default:
 				fail("has an unknown section " + name)
 			}
@@ -161,19 +199,12 @@ func Parse(data []byte) (*Example, error) {
 		cur.WriteString(ln)
 	}
 	flush()
-	_ = sections
 	switch {
 	case errOut != nil:
 	case words == 0:
 		fail("has no words")
-	case words > 1:
-		fail("has two words sections")
-	case runs == 0:
-		fail("has no run")
-	case runs > 1:
-		fail("has two run sections")
-	case floors == 0:
-		fail("has no floor")
+	case looks == 0:
+		fail("has no look")
 	}
 	if errOut == nil && ex.Point != nil && inputs[ex.Point.Path] {
 		fail("has an input at its point path " + ex.Point.Path)
@@ -205,93 +236,117 @@ func goodPath(p string) bool {
 	return true
 }
 
-// Name is how a check text names the check: "floor N" or "ceiling N".
-func (c Check) Name() string {
-	if c.Kind == Ceiling {
-		return "ceiling " + strconv.Itoa(c.N)
+func escape(s string) string { return strings.ReplaceAll(s, "\n", `\n`) }
+
+// String is the check text: its section name, a space, then its text.
+func (c Check) String() string { return c.Kind.Section() + " " + c.Text }
+
+// Hash names the check by its kind and text alone.
+func (c Check) Hash() string { return files.Sum([]byte("hyp check\n" + c.String() + "\n")) }
+
+// Pair names the do + look pair by hash: the inputs and the point it runs
+// on, its do steps and its look. The words and the checks stay out.
+func (ex *Example) Pair() string {
+	var b strings.Builder
+	b.WriteString("hyp pair\n")
+	ins := append([]Input{}, ex.Inputs...)
+	sort.Slice(ins, func(i, j int) bool { return ins[i].Path < ins[j].Path })
+	for _, in := range ins {
+		b.WriteString("input " + in.Path + " " + files.Sum(in.Data) + "\n")
 	}
-	return "floor " + strconv.Itoa(c.N)
+	if ex.Point != nil {
+		b.WriteString("point " + ex.Point.Path + " " + ex.Point.Text + "\n")
+	}
+	for _, s := range ex.Do {
+		b.WriteString("do " + s + "\n")
+	}
+	b.WriteString("look " + ex.Look + "\n")
+	return files.Sum([]byte(b.String()))
 }
 
-// Text of the check as a failed verdict names it, before any newline is
-// escaped: "floor N: contains TEXT", "floor N: equals TEXT" or "ceiling N: TEXT".
-func (c Check) CheckText() string {
-	switch c.Kind {
-	case Contains:
-		return c.Name() + ": contains " + c.Text
-	case Equals:
-		return c.Name() + ": equals " + c.Text
+// isWord tells whether r belongs to a word: a letter, a digit, _ or -.
+func isWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '-' }
+
+// wholeWords tells whether text occurs in s with no word running on past
+// either end: the rune before it and the rune after it are no word runes,
+// unless the text itself ends there in a rune that is no word rune.
+func wholeWords(s, text string) bool {
+	first, _ := utf8.DecodeRuneInString(text)
+	last, _ := utf8.DecodeLastRuneInString(text)
+	for i := 0; i+len(text) <= len(s); {
+		j := strings.Index(s[i:], text)
+		if j < 0 {
+			return false
+		}
+		at := i + j
+		end := at + len(text)
+		before, _ := utf8.DecodeLastRuneInString(s[:at])
+		after, _ := utf8.DecodeRuneInString(s[end:])
+		okBefore := at == 0 || !isWord(before) || !isWord(first)
+		okAfter := end == len(s) || !isWord(after) || !isWord(last)
+		if okBefore && okAfter {
+			return true
+		}
+		_, n := utf8.DecodeRuneInString(s[at:])
+		i = at + n
 	}
-	return c.Name() + ": " + c.Text
+	return false
+}
+
+// Holds tells whether one check holds on an output. see holds when its text
+// is in the output as whole words, never see when it is not, and see only
+// when the output is its text and one newline.
+func (c Check) Holds(output []byte) bool {
+	switch c.Kind {
+	case See:
+		return wholeWords(string(output), c.Text)
+	case NeverSee:
+		return !wholeWords(string(output), c.Text)
+	}
+	return string(output) == c.Text+"\n"
 }
 
 // meetable refuses an example that no output could meet.
 func meetable(ex *Example) error {
-	var equals *Check
+	var only *Check
 	for i := range ex.Checks {
 		c := &ex.Checks[i]
-		if c.Kind != Equals {
+		if c.Kind != SeeOnly {
 			continue
 		}
-		if equals != nil && equals.Text != c.Text {
-			return errors.New("has two equals floors that differ")
+		if only != nil {
+			return errors.New("has two see only checks that differ")
 		}
-		equals = c
+		only = c
 	}
-	for _, f := range ex.Checks {
-		if f.Kind == Ceiling {
+	for _, c := range ex.Checks {
+		if only != nil && c.Kind != SeeOnly && !c.Holds([]byte(only.Text+"\n")) {
+			return errors.New("has a see only that " + c.Kind.Section() + " " + escape(c.Text) + " does not hold on")
+		}
+		if c.Kind != See {
 			continue
 		}
-		out := f.Text
-		if f.Kind == Equals {
-			out += "\n"
-		}
-		if equals != nil && f.Kind == Contains && !strings.Contains(equals.Text+"\n", f.Text) {
-			return errors.New("has an equals floor that lacks " + f.Name())
-		}
-		for _, c := range ex.Checks {
-			if c.Kind == Ceiling && strings.Contains(out, c.Text) {
-				return errors.New("has " + f.Name() + " that holds " + c.Name())
+		for _, n := range ex.Checks {
+			if n.Kind == NeverSee && wholeWords(c.Text, n.Text) {
+				return errors.New("has " + escape(c.String()) + " that holds " + escape(n.String()))
 			}
 		}
 	}
 	return nil
 }
 
-// Mark tells whether one check holds on an output.
+// Mark is one check and whether it holds on an output.
 type Mark struct {
 	Check Check
 	Holds bool
 }
 
 // Marks gives each check of the example, in file order, and whether it
-// holds on the output. A contains floor holds when the output holds its
-// text; an equals floor holds when the output is its text and one newline;
-// a ceiling holds when the output does not hold its text.
+// holds on the output.
 func Marks(output []byte, ex *Example) []Mark {
 	var out []Mark
 	for _, c := range ex.Checks {
-		holds := false
-		switch c.Kind {
-		case Contains:
-			holds = bytes.Contains(output, []byte(c.Text))
-		case Equals:
-			holds = bytes.Equal(output, []byte(c.Text+"\n"))
-		case Ceiling:
-			holds = !bytes.Contains(output, []byte(c.Text))
-		}
-		out = append(out, Mark{Check: c, Holds: holds})
+		out = append(out, Mark{Check: c, Holds: c.Holds(output)})
 	}
 	return out
-}
-
-// Compare gives the verdict of the example on the output: met, or failed
-// with the check text of the first check that does not hold.
-func Compare(output []byte, ex *Example) (met bool, check string) {
-	for _, m := range Marks(output, ex) {
-		if !m.Holds {
-			return false, m.Check.CheckText()
-		}
-	}
-	return true, ""
 }

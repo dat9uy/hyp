@@ -2,6 +2,7 @@ package kernel
 
 import (
 	"bytes"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -28,8 +29,8 @@ const (
 	gB2 = "oh hi\n"
 )
 
-func exText(run, floor string) string {
-	return "-- words --\nw\n-- run --\n" + run + "\n-- floor: contains --\n" + floor + "\n"
+func exText(look, see string) string {
+	return "-- words --\nw\n-- look --\n" + look + "\n-- see --\n" + see + "\n"
 }
 
 // fixture writes the builds and the example folders the tests name.
@@ -53,7 +54,7 @@ func fixture(t *testing.T) string {
 	w("ex1/line-2/u.txtar", exText("unstable", "one"))
 	w("ex2/line-1/b.txtar", exText("cat greeting", "oh"))
 	w("exc/line-1/a.txtar", exText("cat greeting", "hi t"))
-	w("exk/line-1/c.txtar", exText("cat greeting", "hel"))
+	w("exk/line-1/c.txtar", exText("cat greeting", "hello"))
 	w("ext/line-1/t.txtar", exText("cat greeting", "there"))
 	w("exg/line-1/g.txtar", exText("cat greeting", "h"))
 	return d
@@ -70,7 +71,7 @@ func fakeRun(world string) Runner {
 			}
 		}
 		out := g
-		if strings.TrimSpace(ex.Run) == "unstable" {
+		if strings.TrimSpace(ex.Look) == "unstable" {
 			out = "one\n"
 			if g == gB1 {
 				m := filepath.Join(world, "mark")
@@ -139,6 +140,7 @@ type snap struct {
 	exists, clone bool
 	ended         string
 	held          map[string]string
+	pair          map[string]string // key -> do + look pair of the example held
 	results       []*Event
 	hyps          map[string]bool
 	ownerActs     int
@@ -165,7 +167,7 @@ func read(t *testing.T, world string) *snap {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &snap{held: map[string]string{}, hyps: map[string]bool{}, files: map[string]bool{}, cands: map[string]bool{}, clone: st.Clone}
+	s := &snap{held: map[string]string{}, pair: map[string]string{}, hyps: map[string]bool{}, files: map[string]bool{}, cands: map[string]bool{}, clone: st.Clone}
 	for p := range st.Files {
 		s.files[p] = true
 	}
@@ -184,6 +186,11 @@ func read(t *testing.T, world string) *snap {
 		case "place":
 			for _, x := range e.Examples {
 				s.held[x.Key] = x.Hash
+				ex, err := example.Parse(x.Data)
+				if err != nil {
+					t.Fatal(err)
+				}
+				s.pair[x.Key] = ex.Pair()
 			}
 		case "withdraw":
 			withdrawn[e.Key] = true
@@ -208,10 +215,10 @@ func read(t *testing.T, world string) *snap {
 			continue
 		}
 		ok := len(s.held) > 0
-		for k, h := range s.held {
+		for k := range s.held {
 			met, failed := false, false
 			for _, r := range s.results {
-				if r.Key == k && r.Example == h && r.Build == b {
+				if r.Key == k && r.Pair == s.pair[k] && r.Build == b {
 					met = met || r.Verdict == "met"
 					failed = failed || r.Verdict == "failed"
 				}
@@ -259,13 +266,13 @@ func refuses(o op, pre *snap, clonePre *snap) bool {
 			return true
 		}
 		b := buildHash(o.build)
-		for k, h := range pre.held {
+		for k := range pre.held {
 			got := "failed"
 			if expectMet(k, o.build, pre.mark) {
 				got = "met"
 			}
 			for _, r := range pre.results {
-				if r.Key == k && r.Example == h && r.Build == b && r.Judge == o.h.Hash && r.Verdict != got {
+				if r.Key == k && r.Pair == pre.pair[k] && r.Build == b && r.Judge == o.h.Hash && r.Verdict != got {
 					return true
 				}
 			}
@@ -276,11 +283,11 @@ func refuses(o op, pre *snap, clonePre *snap) bool {
 			return true
 		}
 		for _, c := range clonePre.results {
-			if !open || pre.held[c.Key] != c.Example {
+			if !open || pre.pair[c.Key] != c.Pair {
 				continue
 			}
 			for _, r := range pre.results {
-				if r.Key == c.Key && r.Example == c.Example && r.Build == c.Build && r.Judge == c.Judge && r.Verdict != c.Verdict {
+				if r.Key == c.Key && r.Pair == c.Pair && r.CheckID == c.CheckID && r.Build == c.Build && r.Judge == c.Judge && r.Verdict != c.Verdict {
 					return true
 				}
 			}
@@ -533,7 +540,7 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 	// Invariant 8: one example, one build, one judge give one verdict.
 	seen := map[string]string{}
 	for _, r := range post.results {
-		k := r.Key + r.Example + r.Build + r.Judge
+		k := r.Key + r.Pair + r.CheckID + r.Build + r.Judge
 		if v, ok := seen[k]; ok && v != r.Verdict {
 			fail("two verdicts for %s on one build and judge", r.Key)
 		}
@@ -611,16 +618,16 @@ func TestGuardRefusals(t *testing.T) {
 			strings.Split(strings.Repeat("--line|gap: x|", 11), "|")[:22]...), "refused: Lines: greet has 11 lines; the most is 10"},
 		{"line with no example", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--line", "gap: y", "--examples", "ext"}, "refused: Lines: line-2 of greet has no example"},
 		{"withdraw empties a line", [][]string{add}, "owner", hyp1, []string{"withdraw", "greet", "line-2/u", "--why", "x"}, "refused: Lines: line-2 of greet would have no example"},
-		{"gap met on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--examples", "exk"}, "refused: Kind: greet line-1/c is met on H0"},
+		{"gap met on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--examples", "exk"}, "refused: Kind: greet line-1/c check="},
 		{"guard failed on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "b2", "--words", "w", "--line", "guard: x", "--line", "gap: y", "--examples", "exg"}, "refused: Lines: line-2 of greet has no example"},
-		{"place met on H0", [][]string{add}, "owner", hyp1, []string{"place", "greet", "--examples", "exk"}, "refused: Kind: greet line-1/c is met on H0"},
+		{"place met on H0", [][]string{add}, "owner", hyp1, []string{"place", "greet", "--examples", "exk"}, "refused: Kind: greet line-1/c check="},
 		{"changed example", [][]string{add}, "owner", hyp1, []string{"place", "greet", "--examples", "exc"}, "refused: Adds only: greet line-1/a differs from its placed version"},
 		{"withdrawn placed again", [][]string{add, {"withdraw", "greet", "line-1/t", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ext"}, "refused: Adds only: greet line-1/t was withdrawn"},
 		{"runner adds", nil, "bot", hyp1, add, "refused: Owner acts: only the owner can add"},
 		{"unknown hyp", [][]string{add}, "owner", hyp2, []string{"place", "greet", "--examples", "ex2"}, "refused: Known hyp: hyp="},
-		{"land with no verdict", [][]string{add}, "owner", hyp1, []string{"land", "greet", "b1"}, "refused: Met: greet line-1/a has no verdict on build="},
+		{"land with no verdict", [][]string{add}, "owner", hyp1, []string{"land", "greet", "b1"}, "refused: Met: greet line-1/a check="},
 		{"act after close", [][]string{add, {"close", "greet", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ex2"}, "refused: Not ended: greet is closed"},
-		{"second verdict", [][]string{add, {"run", "greet", "b1"}}, "bot", hyp1, []string{"run", "greet", "b1"}, "refused: Stable: greet line-2/u was met and is now failed"},
+		{"second verdict", [][]string{add, {"run", "greet", "b1"}}, "bot", hyp1, []string{"run", "greet", "b1"}, "refused: Stable: greet line-2/u check="},
 	}
 	for _, c := range cases {
 		world := t.TempDir()
@@ -749,18 +756,63 @@ func TestPair(t *testing.T) {
 	}
 }
 
-// TestSpecIsTheExample checks spec against the example that pins its bytes.
-func TestSpecIsTheExample(t *testing.T) {
-	b, err := os.ReadFile("../../bootstrap/examples/line-10/spec-prints-the-machine.txtar")
-	if err != nil {
-		t.Skip("no bootstrap examples here")
+// TestSpecRowsHoldOneClause checks that each row of spec holds one clause,
+// and that a row split by clause names its parts NAME/1, NAME/2 and so on.
+func TestSpecRowsHoldOneClause(t *testing.T) {
+	n := map[string]int{}
+	for _, row := range strings.Split(strings.TrimSuffix(Spec(), "\n"), "\n") {
+		head, text, ok := strings.Cut(row, ": ")
+		if !ok || strings.Contains(text, "; ") {
+			t.Fatalf("row %q holds more than one clause", row)
+		}
+		if base, part, split := strings.Cut(head, "/"); split {
+			n[base]++
+			if part != fmt.Sprint(n[base]) {
+				t.Fatalf("row %q is part %s, want %d", row, part, n[base])
+			}
+		}
 	}
-	ex, err := example.Parse(b)
-	if err != nil {
+	if !strings.Contains(Spec(), "command add/2: checks Owner acts, Known hyp, name, form, Lines, Kind\n") {
+		t.Fatal("spec lacks the checks of add as its own row")
+	}
+}
+
+// TestSkipUnreadableActs puts an add whose example is in a form hyp cannot
+// read into a store: reads skip it, with a past line, and exit 0; an add
+// may then take its name.
+func TestSkipUnreadableActs(t *testing.T) {
+	fx := fixture(t)
+	world := t.TempDir()
+	if r := do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1"); r.code != 0 {
+		t.Fatal(r.err)
+	}
+	store := filepath.Join(world, "store")
+	old := []byte("-- words --\nw\n-- run --\ncat greeting\n-- floor: contains --\nhi\n")
+	ev := newEvent(&Event{Kind: "add", Name: "kernel", Words: "w", Lines: []LineDef{{Kind: "gap", Text: "x"}}, H0: buildHash(gH0),
+		Examples: []ExampleRef{{Key: "line-1/a", Hash: files.Sum(old), Data: old}}, Hyp: hyp2.Hash})
+	k := &K{Store: store, NoSync: true}
+	if err := k.writeFile(store, ev.path(), ev.encode()); err != nil {
 		t.Fatal(err)
 	}
-	want := strings.TrimSuffix(ex.Checks[0].Text, "\nexit 0")
-	if got := strings.TrimSuffix(Spec(), "\n"); got != want {
-		t.Fatalf("spec differs from line-10/spec-prints-the-machine")
+	if err := k.writeFile(store, dirHyps+"/"+hyp2.Hash, []byte("hyp two")); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.writeList(store, ev.ID, hyp2.Hash); err != nil {
+		t.Fatal(err)
+	}
+	r := do(fx, world, "store", "", hyp1, "status")
+	want := "past " + short(ev.ID) + ": hyp=" + short(hyp2.Hash) + ": events/" + ev.ID + " does not decode\n"
+	if r.code != 0 || !strings.Contains(r.out, "greet: open no candidate\n") || strings.Contains(r.out, "kernel:") || !strings.HasSuffix(r.out, want) {
+		t.Fatalf("status: %d %q %q, want it to end %q", r.code, r.out, r.err, want)
+	}
+	if g := do(fx, world, "store", "", hyp1, "get", hyp2.Hash, filepath.Join(world, "g")); g.code != 2 {
+		t.Fatalf("get of a hyp only a skipped act names: %d %q", g.code, g.err)
+	}
+	if a := do(fx, world, "store", "owner", hyp1, "add", "kernel", "--base", "h0", "--words", "w", "--line", "gap: hi", "--examples", "ext"); a.code != 0 {
+		t.Fatalf("add of a skipped name: %d %q", a.code, a.err)
+	}
+	r = do(fx, world, "store", "", hyp1, "status")
+	if r.code != 0 || !strings.Contains(r.out, "kernel: open no candidate\n") || !strings.HasSuffix(r.out, want) {
+		t.Fatalf("status after the add: %d %q %q", r.code, r.out, r.err)
 	}
 }

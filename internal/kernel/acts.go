@@ -39,7 +39,7 @@ type actx struct {
 	build    string
 	buildSet bool
 	from     *Store
-	cache    map[string]*Event // verdict by example hash, on a.build
+	cache    map[string][]byte // output by do + look pair, on a.build
 	gave     []*Event          // the results the act gives
 }
 
@@ -101,26 +101,32 @@ func (a *actx) check() error {
 	return nil
 }
 
-// verdict runs one example on a.set once, and gives its result for a key.
-func (a *actx) verdict(goal string, x exFile) (*Event, error) {
+// verdicts runs one example on a.set once for its do + look pair, and
+// gives one result for each of its checks, for a key.
+func (a *actx) verdicts(goal string, x exFile) ([]*Event, error) {
 	if a.cache == nil {
-		a.cache = map[string]*Event{}
+		a.cache = map[string][]byte{}
 	}
-	r := a.cache[x.Hash]
-	if r == nil {
-		out, err := a.k.runOne(a.set, x.Ex, func() (*Store, error) { return a.st, nil })
+	pair := x.Ex.Pair()
+	out, ok := a.cache[pair]
+	if !ok {
+		var err error
+		out, err = a.k.runOne(a.set, x.Ex, func() (*Store, error) { return a.st, nil })
 		if err != nil {
 			return nil, err
 		}
-		met, check := example.Compare(out, x.Ex)
-		r = &Event{Kind: "result", Verdict: "met"}
-		if !met {
-			r.Verdict, r.Check = "failed", check
-		}
-		a.cache[x.Hash] = r
+		a.cache[pair] = out
 	}
-	return newEvent(&Event{Kind: "result", Name: goal, Key: x.Key, Example: x.Hash, Build: a.build,
-		Judge: a.k.Self.Hash, Verdict: r.Verdict, Check: r.Check}), nil
+	var rs []*Event
+	for _, m := range example.Marks(out, x.Ex) {
+		v := "met"
+		if !m.Holds {
+			v = "failed"
+		}
+		rs = append(rs, newEvent(&Event{Kind: "result", Name: goal, Key: x.Key, Pair: pair, CheckID: m.Check.Hash(),
+			Build: a.build, Judge: a.k.Self.Hash, Verdict: v, Check: m.Check.String()}))
+	}
+	return rs, nil
 }
 
 // useBuild reads the act's build once.
@@ -171,11 +177,11 @@ func (a *actx) produce() error {
 			return err
 		}
 		for _, x := range a.fresh {
-			r, err := a.verdict(a.name, x)
+			rs, err := a.verdicts(a.name, x)
 			if err != nil {
 				return err
 			}
-			a.gave = append(a.gave, r)
+			a.gave = append(a.gave, rs...)
 		}
 	case "run":
 		if err := a.useBuild(); err != nil {
@@ -188,11 +194,11 @@ func (a *actx) produce() error {
 			if err != nil {
 				return envFail("an example of %s does not decode", a.name)
 			}
-			r, err := a.verdict(a.name, exFile{Key: key, Hash: h, Data: b, Ex: ex})
+			rs, err := a.verdicts(a.name, exFile{Key: key, Hash: h, Data: b, Ex: ex})
 			if err != nil {
 				return err
 			}
-			a.gave = append(a.gave, r)
+			a.gave = append(a.gave, rs...)
 		}
 	case "take":
 		var ids []string
@@ -221,12 +227,18 @@ func (a *actx) stored(r *Event) bool {
 		return true
 	}
 	for _, s := range a.st.Events {
-		if s.Kind == "result" && s.Name == r.Name && s.Key == r.Key && s.Example == r.Example &&
-			s.Build == r.Build && s.Judge == r.Judge && s.Verdict == r.Verdict {
+		if sameVerdict(s, r) && s.Verdict == r.Verdict {
 			return true
 		}
 	}
 	return false
+}
+
+// sameVerdict tells whether two results give a verdict on one check of one
+// key, on one build, by one judge.
+func sameVerdict(s, r *Event) bool {
+	return s.Kind == "result" && !s.old && s.Name == r.Name && s.Key == r.Key && s.Pair == r.Pair &&
+		s.CheckID == r.CheckID && s.Build == r.Build && s.Judge == r.Judge
 }
 
 // events gives the events the act writes, its own event first.
@@ -466,9 +478,9 @@ func guardKind(a *actx) error {
 		}
 		switch {
 		case lines[n-1].Kind == "gap" && r.Verdict == "met":
-			return refused("Kind: %s %s is met on H0", a.name, r.Key)
+			return refused("Kind: %s %s check=%s is met on H0: %s", a.name, r.Key, short(r.CheckID), escapeCheck(r.Check))
 		case lines[n-1].Kind == "guard" && r.Verdict == "failed":
-			return refused("Kind: %s %s fails on H0", a.name, r.Key)
+			return refused("Kind: %s %s check=%s fails on H0: %s", a.name, r.Key, short(r.CheckID), escapeCheck(r.Check))
 		}
 	}
 	return nil
@@ -490,9 +502,8 @@ func guardAddsOnly(a *actx) error {
 func guardStable(a *actx) error {
 	for _, r := range a.gave {
 		for _, s := range a.st.Events {
-			if s.Kind == "result" && s.Name == r.Name && s.Key == r.Key && s.Example == r.Example &&
-				s.Build == r.Build && s.Judge == r.Judge && s.Verdict != r.Verdict {
-				return refused("Stable: %s %s was %s and is now %s on build=%s", r.Name, r.Key, s.Verdict, r.Verdict, short(r.Build))
+			if sameVerdict(s, r) && s.Verdict != r.Verdict {
+				return refused("Stable: %s %s check=%s was %s and is now %s on build=%s", r.Name, r.Key, short(r.CheckID), s.Verdict, r.Verdict, short(r.Build))
 			}
 		}
 	}
@@ -503,16 +514,14 @@ func guardMet(a *actx) error {
 	if err := a.useBuild(); err != nil {
 		return err
 	}
-	for _, key := range a.g.heldKeys() {
-		met, failed := a.g.verdicts(key, a.build)
-		if failed {
-			return refused("Met: %s %s is failed on build=%s", a.name, key, short(a.build))
-		}
-		if !met {
-			return refused("Met: %s %s has no verdict on build=%s", a.name, key, short(a.build))
-		}
+	key, c, failed, ok := a.g.gap(a.build)
+	switch {
+	case ok:
+		return nil
+	case failed:
+		return refused("Met: %s %s check=%s is failed on build=%s", a.name, key, short(c.Hash()), short(a.build))
 	}
-	return nil
+	return refused("Met: %s %s check=%s has no verdict on build=%s", a.name, key, short(c.Hash()), short(a.build))
 }
 
 func guardNotEnded(a *actx) error {
