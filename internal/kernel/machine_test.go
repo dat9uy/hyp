@@ -816,3 +816,26 @@ func TestSkipUnreadableActs(t *testing.T) {
 		t.Fatalf("status after the add: %d %q %q", r.code, r.out, r.err)
 	}
 }
+
+// TestActPrintsChecksInOrder adds an example of several checks: the add
+// prints its results in the order of the checks.
+func TestActPrintsChecksInOrder(t *testing.T) {
+	fx := fixture(t)
+	world := t.TempDir()
+	ex := filepath.Join(world, "ex", "line-1", "many.txtar")
+	os.MkdirAll(filepath.Dir(ex), 0o755)
+	os.WriteFile(ex, []byte("-- words --\nw\n-- look --\ncat greeting\n-- see --\nhi\n-- see --\nthere\n-- see --\nhi there\n-- see --\noh\n-- see --\nyes\n"), 0o644)
+	r := do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--examples", filepath.Join(world, "ex"))
+	if r.code != 0 {
+		t.Fatal(r.err)
+	}
+	var got []string
+	for _, l := range strings.Split(strings.TrimSuffix(r.out, "\n"), "\n") {
+		if _, c, ok := strings.Cut(l, "judge="+short(hyp1.Hash)+": "); ok {
+			got = append(got, c)
+		}
+	}
+	if strings.Join(got, "|") != "see hi|see there|see hi there|see oh|see yes" {
+		t.Fatalf("the add printed its checks in the order %q", got)
+	}
+}

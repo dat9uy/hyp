@@ -216,8 +216,10 @@ func (a *actx) produce() error {
 			}
 			a.gave = append(a.gave, r)
 		}
+		// A take copies results in no order; the other acts give them in
+		// key order, then in the order of the checks.
+		sortResults(a.gave, a.gs)
 	}
-	sortResults(a.gave, a.gs)
 	return nil
 }
 
