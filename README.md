@@ -68,17 +68,20 @@ export HYP_STORE=~/.hyp     # the store; hyp has no default store
 # 1. Write the examples into ex/, then see each verdict on H0. try writes nothing.
 hyp try ex H0
 
-# 2. Add the Goal. hyp runs the examples on H0 and keeps H0's bytes.
+# 2. Rehearse: make the same add with HYP_STORE set to a scratch store that no
+#    one keeps, and read its status. See "Before the add" below.
+
+# 3. Add the Goal. hyp runs the examples on H0 and keeps H0's bytes.
 HYP_ACTOR=owner hyp add greet --base H0 --words "Say hi." \
   --line "gap: the greeting says hi" --examples ex
 
-# 3. A builder offers a build, a folder or a commit, and runs it.
+# 4. A builder offers a build, a folder or a commit, and runs it.
 HYP_ACTOR=bot hyp run greet b1
 
-# 4. Status prints the state, every event, and each act it allows as a command line.
+# 5. Status prints the state, every event, and each act it allows as a command line.
 hyp status greet            # state: open has a candidate
 
-# 5. Land the candidate. The land runs nothing, and it keeps the build's bytes.
+# 6. Land the candidate. The land runs nothing, and it keeps the build's bytes.
 HYP_ACTOR=owner hyp land greet b1
 ```
 
@@ -86,6 +89,19 @@ When you see a gap in a candidate, you have two ways on:
 
 - **The gap falls under a line of the Goal.** Place a new example that tests it. No build is a candidate again until a run meets it.
 - **The gap needs a new line.** Lines are fixed at the add. Land the candidate, then add a new Goal with `--base` on the landed build.
+
+### Before the add
+
+A rehearsal shows what your examples do not decide, before they enter your store.
+
+- When no build prints the output you want yet, an agent writes a trial build. You cut each check from its output.
+- The agent makes switched builds: copies of H0 or of the trial build, each with one line changed.
+- It makes one switched build of H0 for each guard line. A guard check must fail on it, or nothing shows that the check can fail.
+- In the scratch store, the agent runs the trial build and each switched build. A land line other than the trial build's is a build your examples do not separate.
+- For such a build, the agent searches for one input where its output differs from the trial build's. It shows you both outputs as `hyp try` lines, with the one-line change.
+- You pick the output you want, and a check cut from it becomes an example. Then you make the add in your store.
+
+Switched builds run only at a try or in a scratch store, never in your store. The app's own tests never count for a Goal line: they are the builder's check before any run.
 
 Each owner act may name, with `--after ID`, the earlier events that taught it. `hyp log` prints your acts in order, each with the events it names.
 
