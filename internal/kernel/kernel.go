@@ -42,6 +42,7 @@ type K struct {
 
 	out    bytes.Buffer
 	writes int
+	past   []string // the past lines of the store a read views
 }
 
 // FromOS makes a K from the process: its environment and its executable.
@@ -87,6 +88,7 @@ func envFail(format string, a ...any) error {
 func (k *K) Main(args []string) int {
 	k.out.Reset()
 	k.writes = 0
+	k.past = nil
 	var err error
 	switch {
 	case len(args) == 0:
@@ -114,15 +116,30 @@ func (k *K) Main(args []string) int {
 			ee = &exitError{code: 3, msg: "hyp: " + err.Error()}
 		}
 	}
+	// Each line after the output starts a line of its own, even when the
+	// output does not end in a newline.
+	open := false
 	if code == 0 || code == 3 {
 		k.Out.Write(k.out.Bytes())
+		open = k.out.Len() > 0 && !bytes.HasSuffix(k.out.Bytes(), []byte("\n"))
+	}
+	toOut := func(s string) {
+		if open {
+			fmt.Fprintln(k.Out)
+			open = false
+		}
+		fmt.Fprintln(k.Out, s)
+	}
+	// A read prints the past line of each act it skips, whatever it ends with.
+	for _, p := range k.past {
+		toOut(p)
 	}
 	if ee != nil && ee.msg != "" {
-		w := k.Err
 		if ee.stdout {
-			w = k.Out
+			toOut(ee.msg)
+		} else {
+			fmt.Fprintln(k.Err, ee.msg)
 		}
-		fmt.Fprintln(w, ee.msg)
 	}
 	return code
 }
@@ -201,8 +218,11 @@ func (k *K) needActor() error {
 }
 
 // RunSh runs one example as the spec states: a new folder with the build's
-// files and the inputs, the run text through /bin/sh, an empty stdin, one
-// stream for stdout and stderr, and no HYP_ variable.
+// files and the inputs, then each do step and the look, each through
+// /bin/sh -c, with an empty stdin, one stream for stdout and stderr, and no
+// HYP_ variable. A do step that exits 0 adds nothing to the output; one that
+// exits other than 0 adds its lines and its exit code. The look adds its
+// lines and its exit code last.
 func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]byte, error) {
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		return nil, envFail("sh is missing")
@@ -230,20 +250,40 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 			return nil, err
 		}
 	}
-	script := filepath.Join(t, "run")
-	if err := os.WriteFile(script, []byte(ex.Run), 0o644); err != nil {
-		return nil, envFail("a temporary file cannot be written")
-	}
-	cmd := exec.Command("/bin/sh", script)
-	cmd.Dir = w
+	var env []string
 	for _, e := range os.Environ() {
 		if !strings.HasPrefix(e, "HYP_") {
-			cmd.Env = append(cmd.Env, e)
+			env = append(env, e)
 		}
 	}
-	if cmd.Env == nil {
-		cmd.Env = []string{}
+	if env == nil {
+		env = []string{}
 	}
+	var out []byte
+	for _, s := range ex.Do {
+		b, code, err := runStep(w, env, s)
+		if err != nil {
+			return nil, err
+		}
+		if code != 0 {
+			out = append(out, b...)
+			out = append(out, fmt.Sprintf("exit %d\n", code)...)
+		}
+	}
+	b, code, err := runStep(w, env, ex.Look)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, b...)
+	return append(out, fmt.Sprintf("exit %d\n", code)...), nil
+}
+
+// runStep runs one line through /bin/sh -c in dir, and gives its output,
+// ended by a newline when it has any, and its exit code.
+func runStep(dir string, env []string, line string) ([]byte, int, error) {
+	cmd := exec.Command("/bin/sh", "-c", line)
+	cmd.Dir = dir
+	cmd.Env = env
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf
@@ -251,7 +291,7 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 	if err := cmd.Run(); err != nil {
 		var xe *exec.ExitError
 		if !errors.As(err, &xe) {
-			return nil, envFail("sh cannot be run")
+			return nil, 0, envFail("sh cannot be run")
 		}
 		code = xe.ExitCode()
 		if ws, ok := xe.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
@@ -262,7 +302,7 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 	if len(out) > 0 && out[len(out)-1] != '\n' {
 		out = append(out, '\n')
 	}
-	return append(out, fmt.Sprintf("exit %d\n", code)...), nil
+	return out, code, nil
 }
 
 // exFile is one example file of an examples folder.
@@ -303,6 +343,9 @@ func readExamples(dir, goal string) ([]exFile, error) {
 		ex, perr := example.Parse(b)
 		if perr != nil {
 			return refused("form: %s%s %s", pre, key, perr.Error())
+		}
+		if goal != "" && len(ex.Checks) == 0 {
+			return refused("form: %s%s has no check", pre, key)
 		}
 		out = append(out, exFile{Key: key, Hash: files.Sum(b), Data: b, Ex: ex})
 		return nil
@@ -451,6 +494,7 @@ func (k *K) readStore() (*Store, error) {
 // error the read ends with after it prints: a past line or a file that does
 // not decode.
 func (k *K) readView(st *Store, when string) (*View, error, error) {
+	k.past = st.Past
 	if when != "" {
 		var acts []string
 		for _, l := range st.Lists {
@@ -466,8 +510,14 @@ func (k *K) readView(st *Store, when string) (*View, error, error) {
 		return st.view(st.indexOf(id), true), nil, nil
 	}
 	if i, why := st.whole(); i >= 0 {
-		l := st.Lists[i]
-		trail := &exitError{code: 3, stdout: true, msg: fmt.Sprintf("past %s: hyp=%s: %s", short(l.Act), short(l.Hyp), why)}
+		var past []string
+		for _, l := range st.Lists[i:] {
+			if w := st.broken(l); w != "" {
+				why = w
+			}
+			past = append(past, fmt.Sprintf("past %s: hyp=%s: %s", short(l.Act), short(l.Hyp), why))
+		}
+		var trail error = &exitError{code: 3, stdout: true, msg: strings.Join(past, "\n")}
 		return st.view(i-1, true), trail, nil
 	}
 	v := st.view(len(st.Lists)-1, false)
@@ -545,6 +595,10 @@ func (k *K) printGoal(st *Store, v *View, g *Goal) {
 	k.println("H0: build=" + short(g.H0))
 	for i, l := range g.Lines {
 		k.println(fmt.Sprintf("line-%d %s: %s", i+1, l.Kind, l.Text))
+	}
+	k.println("examples:")
+	for _, key := range g.heldKeys() {
+		k.println(fmt.Sprintf("  example %s: %s %s", short(g.Held[key]), g.Name, key))
 	}
 	k.println("events:")
 	for _, e := range g.Acts {
@@ -631,6 +685,7 @@ func cmdShow(k *K, args []string) error {
 	if err != nil {
 		return err
 	}
+	k.past = st.Past // a show that names nothing still prints its past lines
 	exs := st.exampleBytes()
 	var cands []string
 	for id := range st.Events {
@@ -677,8 +732,12 @@ func cmdShow(k *K, args []string) error {
 		if e.Kind == "withdraw" {
 			k.println(fmt.Sprintf("example %s: %s %s", short(e.Example), e.Name, e.Key))
 			var rs []*Event
+			var ex *example.Example
+			if g := gs[e.Name]; g != nil {
+				ex = g.Ex[e.Example]
+			}
 			for _, r := range v.Events {
-				if r.Kind == "result" && r.Name == e.Name && r.Key == e.Key && r.Example == e.Example {
+				if r.Kind == "result" && r.Name == e.Name && r.Key == e.Key && checkIndex(ex, r) >= 0 {
 					rs = append(rs, r)
 				}
 			}
@@ -905,32 +964,38 @@ func cmdTry(k *K, args []string) error {
 	if err != nil {
 		return err
 	}
-	type out struct {
-		met   bool
-		check string
-		out   []byte
-	}
-	cache := map[string]*out{}
+	outs := map[string][]byte{} // by pair
 	for _, x := range exs {
-		o := cache[x.Hash]
-		if o == nil {
-			b, err := k.runOne(set, x.Ex, getStore)
+		pair := x.Ex.Pair()
+		b := outs[pair]
+		if b == nil {
+			b, err = k.runOne(set, x.Ex, getStore)
 			if err != nil {
 				return err
 			}
-			met, check := example.Compare(b, x.Ex)
-			o = &out{met, check, b}
-			cache[x.Hash] = o
+			outs[pair] = b
 		}
-		tail := fmt.Sprintf("draft %s example=%s build=%s judge=%s", x.Key, short(x.Hash), short(bh), short(k.Self.Hash))
-		if o.met {
-			k.println("met " + tail)
+		output := func() {
+			for _, ln := range strings.SplitAfter(string(b), "\n") {
+				if ln != "" {
+					k.println("  output: " + strings.TrimSuffix(ln, "\n"))
+				}
+			}
+		}
+		if len(x.Ex.Checks) == 0 {
+			k.println(fmt.Sprintf("unchecked draft %s pair=%s build=%s judge=%s", x.Key, short(pair), short(bh), short(k.Self.Hash)))
+			output()
 			continue
 		}
-		k.println("failed " + tail + ": " + escapeCheck(o.check))
-		for _, ln := range strings.SplitAfter(string(o.out), "\n") {
-			if ln != "" {
-				k.println("  output: " + strings.TrimSuffix(ln, "\n"))
+		for _, m := range example.Marks(b, x.Ex) {
+			verdict := "met"
+			if !m.Holds {
+				verdict = "failed"
+			}
+			k.println(fmt.Sprintf("%s draft %s pair=%s check=%s build=%s judge=%s: %s", verdict, x.Key, short(pair),
+				short(m.Check.Hash()), short(bh), short(k.Self.Hash), escapeCheck(m.Check.String())))
+			if !m.Holds {
+				output()
 			}
 		}
 	}

@@ -65,8 +65,8 @@ func TestGoalRequest(t *testing.T) {
 	}
 	write("h0/greeting", "hello\n")
 	write("b1/greeting", "hi there\n")
-	write("ex/line-1/hi.txtar", "-- words --\nThe greeting says hi.\n-- run --\ncat greeting\n-- floor: contains --\nhi\n")
-	write("ex/line-1/there.txtar", "-- words --\nThe greeting greets there.\n-- run --\ncat greeting\n-- floor: contains --\nthere\n")
+	write("ex/line-1/hi.txtar", "-- words --\nThe greeting says hi.\n-- look --\ncat greeting\n-- see --\nhi\n")
+	write("ex/line-1/there.txtar", "-- words --\nThe greeting greets there.\n-- look --\ncat greeting\n-- see --\nthere\n")
 
 	build := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-o", filepath.Join(bin, "hyp"), "./cmd/hyp")
 	build.Dir = "../.."
@@ -95,7 +95,7 @@ func TestGoalRequest(t *testing.T) {
 		t.Fatalf("status of the toy Goal: %v\n%s", err, status)
 	}
 	var ids []string
-	for _, m := range regexp.MustCompile(`example=([0-9a-f]{12})`).FindAllStringSubmatch(status, -1) {
+	for _, m := range regexp.MustCompile(`(?m)^  example ([0-9a-f]{12}): `).FindAllStringSubmatch(status, -1) {
 		ids = append(ids, m[1])
 	}
 	hash := regexp.MustCompile(`hyp=([0-9a-f]{12})`).FindStringSubmatch(status)

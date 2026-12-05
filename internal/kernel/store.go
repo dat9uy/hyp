@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/dat9uy/hyp/internal/example"
 	"github.com/dat9uy/hyp/internal/files"
 )
 
@@ -55,13 +57,16 @@ type Event struct {
 	Example  string       `json:"example,omitempty"`
 	Build    string       `json:"build,omitempty"`
 	Judge    string       `json:"judge,omitempty"`
+	Pair     string       `json:"pair,omitempty"`
+	CheckID  string       `json:"checkid,omitempty"`
 	Verdict  string       `json:"verdict,omitempty"`
 	Check    string       `json:"check,omitempty"`
 	Why      string       `json:"why,omitempty"`
 	Tail     []string     `json:"tail,omitempty"`
 	Hyp      string       `json:"hyp,omitempty"`
 
-	ID string `json:"-"`
+	ID  string `json:"-"`
+	old bool   // a result in the form before one verdict per check
 }
 
 func (e *Event) encode() []byte {
@@ -119,7 +124,14 @@ func decodeEvent(b []byte) (*Event, bool) {
 			}
 		}
 	case "result":
-		if !isHex64(e.Example) || !isHex64(e.Build) || !isHex64(e.Judge) || (e.Verdict != "met" && e.Verdict != "failed") {
+		if !isHex64(e.Build) || !isHex64(e.Judge) || (e.Verdict != "met" && e.Verdict != "failed") {
+			return nil, false
+		}
+		switch {
+		case isHex64(e.Pair) && isHex64(e.CheckID) && e.Example == "" && e.Check != "":
+		case isHex64(e.Example) && e.Pair == "" && e.CheckID == "":
+			e.old = true
+		default:
 			return nil, false
 		}
 	default:
@@ -215,6 +227,7 @@ type Store struct {
 	ListOf map[string]*List
 	Builds map[string]bool
 	Hyps   map[string]bool
+	Past   []string // one past line for each owner act the read skips
 }
 
 // loadStore reads every file of the store. A folder that does not exist
@@ -312,9 +325,119 @@ func loadStore(dir string) (*Store, error) {
 		l := &List{Act: id, Hyp: s.Events[id].Hyp, Paths: s.sortedFiles(), Virtual: true}
 		l.index()
 		s.ListOf[id] = l
-		s.Lists = append(s.Lists, l)
+		// Each act repairs a cut act before its own list, so a list that
+		// names a cut act's event comes after it only when hyp skips the cut
+		// act. The cut act then takes its place before that list, in the
+		// Goal it was part of.
+		at := len(s.Lists)
+		for i, r := range s.Lists {
+			if !r.Virtual && r.set[dirEvents+"/"+id] {
+				at = i
+				break
+			}
+		}
+		s.Lists = append(s.Lists[:at], append([]*List{l}, s.Lists[at:]...)...)
 	}
+	s.skip()
 	return s, nil
+}
+
+// readable tells whether hyp can read an owner act: each example an add or
+// a place holds parses in the example form.
+func readable(e *Event) bool {
+	for _, x := range e.Examples {
+		if _, err := example.Parse(x.Data); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
+// skip takes out each owner act that hyp cannot read, with every act of
+// that act's Goal: from the add of its name to the next add of that name.
+// It takes out the results in the form before one verdict per check of
+// each name it skips, and the kept builds and hyps that only skipped acts
+// name. Each skipped act gives one past line.
+func (s *Store) skip() {
+	type goal struct {
+		acts []*List
+		bad  string // the first event of the Goal that hyp cannot read
+	}
+	var all []*goal
+	cur := map[string]*goal{}
+	for _, l := range s.Lists {
+		e := s.Events[l.Act]
+		if e == nil {
+			continue
+		}
+		g := cur[e.Name]
+		if e.Kind == "add" || g == nil {
+			g = &goal{}
+			cur[e.Name] = g
+			all = append(all, g)
+		}
+		g.acts = append(g.acts, l)
+		if g.bad == "" && !readable(e) {
+			g.bad = e.ID
+		}
+	}
+	gone := map[string]bool{}
+	names := map[string]bool{}
+	for _, g := range all {
+		if g.bad == "" {
+			continue
+		}
+		for _, l := range g.acts {
+			gone[l.Act] = true
+			names[s.Events[l.Act].Name] = true
+			s.Past = append(s.Past, fmt.Sprintf("past %s: hyp=%s: %s/%s does not decode", short(l.Act), short(l.Hyp), dirEvents, g.bad))
+		}
+	}
+	if len(gone) == 0 {
+		return
+	}
+	named := func(keep bool) map[string]bool {
+		m := map[string]bool{}
+		for id, e := range s.Events {
+			if !e.owner() || gone[id] == keep {
+				continue
+			}
+			m[dirHyps+"/"+e.Hyp] = true
+			if e.Kind == "add" {
+				m[dirBuilds+"/"+e.H0] = true
+			}
+			if e.Kind == "land" {
+				m[dirBuilds+"/"+e.Build] = true
+			}
+		}
+		return m
+	}
+	live, dead := named(true), named(false)
+	for p := range dead {
+		if live[p] {
+			continue
+		}
+		d, h, _ := strings.Cut(p, "/")
+		if d == dirBuilds {
+			delete(s.Builds, h)
+		} else {
+			delete(s.Hyps, h)
+		}
+	}
+	for id, e := range s.Events {
+		if gone[id] || (e.Kind == "result" && e.old && names[e.Name]) {
+			delete(s.Events, id)
+		}
+	}
+	var lists []*List
+	for _, l := range s.Lists {
+		if gone[l.Act] {
+			delete(s.ListOf, l.Act)
+			continue
+		}
+		lists = append(lists, l)
+	}
+	s.Lists = lists
 }
 
 func (s *Store) sortedFiles() []string {
@@ -364,16 +487,25 @@ func (s *Store) ownerActs() int {
 // not decode. It gives -1 when every list is whole.
 func (s *Store) whole() (int, string) {
 	for i, l := range s.Lists {
-		for _, p := range l.Paths {
-			if !s.Files[p] {
-				return i, p + " is absent"
-			}
-			if s.Bad[p] {
-				return i, p + " does not decode"
-			}
+		if why := s.broken(l); why != "" {
+			return i, why
 		}
 	}
 	return -1, ""
+}
+
+// broken gives the first file a list names that is absent or does not
+// decode, with why, or "" when the list is whole.
+func (s *Store) broken(l *List) string {
+	for _, p := range l.Paths {
+		if !s.Files[p] {
+			return p + " is absent"
+		}
+		if s.Bad[p] {
+			return p + " does not decode"
+		}
+	}
+	return ""
 }
 
 // unlistedBad is the first file that no list names and that does not decode.

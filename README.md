@@ -15,9 +15,9 @@ hyp takes the word "done" from the agent and gives it to your examples. It keeps
 ## The rules hyp follows
 
 - **You state what must be true before any build.** A Goal has one to ten lines. A `gap` line is false on the starting build, H0, and a build must make it true. A `guard` line is true on H0, and a build must keep it true.
-- **An example counts only if it can fail.** hyp runs each new example on H0 first. It refuses a gap example that H0 already meets, and a guard example that H0 fails.
-- **A verdict is a fixed compare.** An example is met when its output holds every floor and no ceiling. Nobody reads the output to decide.
-- **One example, on one build, by one judge, gives one verdict.** hyp stores it for good. A second, different verdict for the same three is refused.
+- **An example counts only if it can fail.** hyp runs each new example on H0 first. It refuses a gap example when H0 meets any of its checks, and a guard example when H0 fails any of its checks.
+- **A verdict is a fixed compare.** Each check of an example gets its own verdict on the output. Nobody reads the output to decide.
+- **One check, on one build, by one judge, gives one verdict.** hyp stores it for good. A second, different verdict for the same three is refused.
 - **hyp calculates every state.** A Goal's state comes from its stored verdicts. No command sets a state.
 - **Only you change the want.** Only the owner adds, places, withdraws, lands and closes. A builder runs builds.
 - **hyp writes no git state.** It may read the bytes of a commit, and nothing more.
@@ -36,7 +36,7 @@ flowchart LR
   C -- "owner: close" --> X
 ```
 
-A candidate is a build other than H0 that is met on every example the Goal holds, with no failed verdict from any judge. `hyp spec` prints every state, move, guard and rule, as the code acts on them.
+A candidate is a build other than H0 that is met on every check of every example the Goal holds, with no failed verdict from any judge. `hyp spec` prints every state, move, guard and rule, as the code acts on them.
 
 ## An example
 
@@ -44,21 +44,29 @@ An example is one text file. This one tests the line "the greeting says hi":
 
 ```text
 -- words --
-The greeting says hi.
--- run --
-cat greeting
--- floor: contains --
-hi
+After a name is set, greet says hi to that name.
+-- do --
+sh greet set Ann
+-- look --
+sh greet
+-- see --
+hi, Ann
+-- never see --
+debug
 ```
 
 - `-- words --`: what the example shows, in your words.
 - `-- input/PATH --`: a file to add to the build before the run. An example may have several.
-- `-- run --`: a script. hyp runs it with `/bin/sh` in a fresh copy of the build's files, with the inputs added.
-- `-- floor: contains --` or `-- floor: equals --`: a text that the output must hold, or must equal. An example has at least one floor.
-- `-- ceiling --`: a text that the output must not hold.
 - `-- point: PATH --`: at most one. It names one of your acts, and the run then finds the store right after that act at PATH.
+- `-- do --`: at most one. Each line is a step that hyp runs with `/bin/sh -c` in a fresh copy of the build's files, with the inputs added.
+- `-- look --`: exactly one, of one line. hyp runs it after the steps, in the same folder.
+- `-- see --`: a text that the output must hold as whole words. A word is a run of letters, digits, `_` and `-`, so `hi` is not in `hi-fi`.
+- `-- never see --`: a text that the output must not hold as whole words.
+- `-- see only --`: the whole output.
 
-The output is everything the run prints, then a line `exit N` with its exit code. An examples folder holds one folder for each line: `line-1/greeting-says-hi.txtar`.
+The output is what the look prints, then a line `exit N` with its exit code. A step that exits 0 adds nothing. A step that exits other than 0 adds its lines and its `exit N` first. Each check gets its own verdict, named by the hash of the do + look pair and the hash of the check. The words stay out of both hashes, so new words keep each verdict.
+
+`hyp try` prints a line for each check, and the output under each failed line. It prints a draft with no check as an `unchecked` line, with its output. An add or a place refuses an example with no check. An examples folder holds one folder for each line: `line-1/greeting-says-hi.txtar`.
 
 ## How a Goal runs
 
@@ -107,7 +115,7 @@ The skill `skills/hyp-goal-rehearsal` runs these steps with one script. It write
 
 Each owner act may name, with `--after ID`, the earlier events that taught it. `hyp log` prints your acts in order, each with the events it names.
 
-hyp v3 itself landed this way on 2026-12-04, as the Goal `kernel`. It has 10 gap lines and 56 examples, in [bootstrap/examples](bootstrap/examples).
+hyp v3 itself landed this way on 2026-12-04, as the Goal `kernel`. It has 10 gap lines and 56 examples, in [bootstrap/examples](bootstrap/examples). They use the form before `do`, `look` and the checks, so hyp now cannot read them. hyp skips each owner act that it cannot read, with every act of that act's Goal, and each read prints one `past` line for each act it skips.
 
 ## Commands
 
