@@ -4,19 +4,39 @@
 Each step runs the judge and prints its real output. Python 3 standard
 library only; macOS and Linux (hyp runs each example with /bin/sh).
 
-  switch SRC DST --file PATH --old LINE --new LINE
+  switch SRC DST --file PATH --old TEXT --new TEXT
       Copy the build folder SRC to the new folder DST and change one line.
+      --old is a whole line, or a part that the file holds only once.
+  switch --list FILE
+      Make each switched build of the list file (below). When its folder
+      exists and an earlier switch --list made it, make each build again.
   probe DIR --run TEXT [--input PATH=FILE]... [--words TEXT]
       Write the draft DIR/line-1/probe.txtar. Its only check is the equals
       floor "(probe)". No output equals it, so a try prints each whole output.
   try --judge HYP --examples DIR BUILD...
       Run `hyp try DIR BUILD` on each build, then print a table of verdicts.
+  cut --judge HYP --examples DIR --trial BUILD --h0 BUILD --keep BUILD...
+      --break line-N=BUILD... [--guard line-N]... [--store DIR] --out DIR
+      [--report FILE] [--jobs N]
+      Compute each line's checks from real output, by one rule. A check is
+      output that the trial build and each --keep build print, and that some
+      --break build of its line does not print. On a gap line H0 does not
+      print it; on a --guard line H0 prints it. Write the probes of DIR with
+      those checks to --out, then try --out on every build and print the
+      verdicts. With --store, each try reads a temp copy of DIR's store.
+      --jobs tries that many builds at once (default 1). --list FILE gives
+      --trial, --h0, --keep and --break.
   scratch --judge HYP --name NAME --base H0 --words TEXT --line KIND:TEXT...
           --examples DIR --trial BUILD [--switch BUILD]...
-          [--h0-switch line-N=BUILD]... [--keep DIR]
+          [--h0-switch line-N=BUILD]... [--store DIR] [--keep DIR]
       Add the Goal in a new scratch store, run each build, read status and
-      name the build of each land line. The store is deleted unless --keep
-      names a new folder.
+      name the build of each land line. With --store, the scratch store
+      starts as a copy of DIR, for an example with a point; DIR is only
+      read. The store is deleted unless --keep names a new folder. It also
+      prints the Goal's name by the owner's rule: blank the name in the add
+      event, take its sha256, and spell its first 4 bytes as a proquint. That
+      name holds only for the same add on the same store, base and hyp.
+      --list FILE gives --trial, --base, --switch and --h0-switch.
   search --judge HYP --run TEXT --input-path PATH --inputs DIR
          --trial BUILD --switched BUILD --out DIR
       Try one probe for each file of --inputs on both builds. Write the first
@@ -28,13 +48,33 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       Keep the owner's answer, as given, in the choice file.
   page --goal NAME [--app NAME] --out PAGE.html CHOICE.json...
       Write the owner's picks page from the choice files.
+  checks-page --report CUT.json --list FILE --goal NAME --words TEXT
+              --line KIND:TEXT... [--answers FILE] --out PAGE.html
+      Write the owner's checks page from a cut report: each line, its
+      checks, the breaking builds that each check fails on with their
+      change, and each part that no breaking build changes. --answers is a
+      JSON list of {"id", "what", "said", "became"}: the owner's answers.
 
-No HYP_ variable of the environment reaches the judge. Only `scratch` sets
-HYP_STORE, to its own new store. Exit 0 when done; 1 when hyp refuses an act,
-a switch matches no single line, or a search finds no input; 2 for bad
+The list file is JSON. Its paths are relative to its own folder:
+  {"trial": DIR, "h0": DIR, "dir": DIR,
+   "keep": [{"name", "file", "old", "new"}],
+   "break": [{"name", "line": "line-N", "part", "file", "old", "new"}],
+   "h0_break": [{"name", "line": "line-N", "part", "file", "old", "new"}],
+   "free": [{"line": "line-N", "part", "why"}],
+   "unchecked": [{"line": "line-N", "part"}]}
+Each build is DIR/NAME. A keep or break build is a copy of trial; an
+h0_break build is a copy of h0, for a guard line. A free part is one whose
+line gives the rule and leaves its shape to the builder. An unchecked part
+has no breaking build yet.
+
+No HYP_ variable of the environment reaches the judge. Only `scratch` and
+`cut --store` set HYP_STORE, to a new store or a temp copy. Exit 0 when done;
+1 when hyp refuses an act, a switch matches no single line, a search finds no
+input, or a cut leaves a --break build that no check fails on; 2 for bad
 arguments; 3 when the judge cannot run.
 """
 import argparse, difflib, html, json, os, re, shlex, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 PROBE = "(probe)"
 PROBE_WORDS = "A probe. No output equals its check, so a try prints the whole output."
@@ -43,6 +83,7 @@ RESULT = re.compile(r"^result \w+: (met|failed) \S+ (line-\d+/[a-z0-9-]+) exampl
 LAND = re.compile(r"hyp land \S+ \S+ # build=(\w+)")
 STATE = re.compile(r"^state: (.+)$", re.M)
 ADDED = re.compile(r"added \S+ with H0 build=(\w+)")
+ADD_ID = re.compile(r"^add (\w+): added ", re.M)
 HEADER = re.compile(r"^-- .* --$", re.M)
 
 
@@ -92,27 +133,101 @@ def new_folder(path, what):
 
 # switch
 
-def cmd_switch(a):
-    if not os.path.isdir(a.src):
-        raise Fail(2, f"{a.src} is not a folder")
-    if "\n" in a.old or "\n" in a.new or a.old == a.new:
+def switch_one(src, dst, file, old, new):
+    """Copy src to dst and change one line of file; give its number, and the line before and after."""
+    if not os.path.isdir(src):
+        raise Fail(2, f"{src} is not a folder")
+    if not old or "\n" in old or "\n" in new or old == new:
         raise Fail(2, "--old and --new must be two different single lines")
-    new_folder(a.dst, "a switched build")
-    shutil.copytree(a.src, a.dst, symlinks=True)
-    p = os.path.join(a.dst, a.file)
+    new_folder(dst, "a switched build")
     try:
-        lines = read_bytes(p).split(b"\n")
+        lines = read_bytes(os.path.join(src, file)).split(b"\n")
     except OSError:
-        shutil.rmtree(a.dst)
-        raise Fail(2, f"{a.file} is not a file of {a.src}")
-    hits = [i for i, ln in enumerate(lines) if ln == a.old.encode()]
-    if len(hits) != 1:
-        shutil.rmtree(a.dst)
-        raise Fail(1, f"{len(hits)} lines of {a.file} equal --old; a switch changes exactly one line")
-    lines[hits[0]] = a.new.encode()
-    with open(p, "wb") as f:
+        raise Fail(2, f"{file} is not a file of {src}")
+    o, n = old.encode(), new.encode()
+    hits = [i for i, ln in enumerate(lines) if ln == o]
+    parts = [i for i, ln in enumerate(lines) for _ in range(ln.count(o))]
+    if len(hits) == 1:
+        i, after = hits[0], n
+    elif not hits and len(parts) == 1:
+        i = parts[0]
+        after = lines[i].replace(o, n)
+    else:
+        raise Fail(1, f"{len(hits)} lines of {file} equal --old, and {len(parts)} places hold it; "
+                      "a switch changes exactly one line")
+    before = lines[i]
+    shutil.copytree(src, dst, symlinks=True)
+    lines[i] = after
+    with open(os.path.join(dst, file), "wb") as f:
         f.write(b"\n".join(lines))
-    print(f"switched {a.dst}: {a.file}:{hits[0] + 1}\n< {a.old}\n> {a.new}")
+    return i + 1, before.decode(errors="replace"), after.decode(errors="replace")
+
+
+NAME = re.compile(r"[a-z0-9][a-z0-9._-]*")
+MARK = ".rehearse-list"
+
+
+def load_list(path):
+    """Read a list file; give its folders and builds, with each path relative to the working folder."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, ValueError) as err:
+        raise Fail(2, f"--list {path}: {err}")
+    at = lambda p: os.path.join(os.path.dirname(path), p)
+    for k in ("trial", "h0", "dir"):
+        if not isinstance(raw.get(k), str) or not raw[k]:
+            raise Fail(2, f"--list {path}: {k} must name a folder")
+    names, builds = set(), []
+    for kind, src in (("keep", "trial"), ("break", "trial"), ("h0_break", "h0")):
+        for e in raw.get(kind, []):
+            name = e.get("name", "")
+            if not NAME.fullmatch(name) or name in names:
+                raise Fail(2, f"--list {path}: {kind} entry {name!r} needs a name of its own, of a-z, 0-9, '.', '_' and '-'")
+            if kind != "keep" and not re.fullmatch(r"line-\d+", e.get("line", "")):
+                raise Fail(2, f"--list {path}: {kind} entry {name} needs \"line\": \"line-N\"")
+            for f in ("file", "old", "new"):
+                if not isinstance(e.get(f), str):
+                    raise Fail(2, f"--list {path}: {kind} entry {name} needs {f}")
+            names.add(name)
+            builds.append(dict(e, kind=kind, src=at(raw[src]), path=os.path.join(at(raw["dir"]), name)))
+    for kind in ("free", "unchecked"):
+        for e in raw.get(kind, []):
+            if not re.fullmatch(r"line-\d+", e.get("line", "")) or not e.get("part"):
+                raise Fail(2, f"--list {path}: each {kind} entry needs \"line\": \"line-N\" and a part")
+    return {"trial": at(raw["trial"]), "h0": at(raw["h0"]), "dir": at(raw["dir"]), "builds": builds,
+            "free": raw.get("free", []), "unchecked": raw.get("unchecked", [])}
+
+
+def switch_list(path):
+    lst = load_list(path)
+    d = lst["dir"]
+    if os.path.lexists(d):
+        if not os.path.isfile(os.path.join(d, MARK)):
+            raise Fail(2, f"{d} exists, and no switch --list made it")
+        shutil.rmtree(d)
+        print(f"{d}: made again")
+    os.makedirs(d)
+    with open(os.path.join(d, MARK), "w") as f:
+        f.write(f"switch --list {path} made each folder here. The next switch --list makes them again.\n")
+    for b in lst["builds"]:
+        try:
+            i, _, _ = switch_one(b["src"], b["path"], b["file"], b["old"], b["new"])
+        except Fail as err:
+            raise Fail(err.code, f"{b['name']}: {err}")
+        print(f"switched {b['path']}: {b['file']}:{i}")
+    print(f"{len(lst['builds'])} switched builds in {d}")
+
+
+def cmd_switch(a):
+    if a.list:
+        if a.src or a.dst or a.file or a.old is not None or a.new is not None:
+            raise Fail(2, "switch takes --list FILE alone, or SRC DST --file PATH --old TEXT --new TEXT")
+        return switch_list(a.list)
+    if not (a.src and a.dst and a.file and a.old is not None and a.new is not None):
+        raise Fail(2, "switch needs SRC DST --file PATH --old TEXT --new TEXT, or --list FILE")
+    i, before, after = switch_one(a.src, a.dst, a.file, a.old, a.new)
+    print(f"switched {a.dst}: {a.file}:{i}\n< {before}\n> {after}")
 
 
 # probe
@@ -186,6 +301,217 @@ def cmd_try(a):
     return 1 if refused else 0
 
 
+# cut
+
+TRY_HEAD = re.compile(r"^(met|failed) draft (line-(\d+)/[a-z0-9-]+) ")
+WORD = r"[A-Za-z0-9_-]"
+FLOOR = re.compile(r"\n-- (floor: (equals|contains)|ceiling) --\n")
+
+
+def try_blocks(judge, examples, build, store):
+    """Try the probes of examples on build; give {key: output lines} and {key: verdict}."""
+    with tempfile.TemporaryDirectory() as tmp:
+        s = None
+        if store:
+            s = os.path.join(tmp, "store")
+            shutil.copytree(store, s, symlinks=True)
+        out, code = hyp(judge, ["try", examples, build], store=s)
+        out = out.replace(tmp, "TMP")
+    if code not in (0, 1):
+        raise Fail(3, f"hyp try {examples} {build} exits {code}:\n{out}")
+    lines, verdicts, key = {}, {}, None
+    for ln in out.splitlines():
+        m = TRY_HEAD.match(ln)
+        if m:
+            key = m.group(2)
+            lines[key], verdicts[key] = [], m.group(1)
+        elif key and ln.startswith("  output: "):
+            lines[key].append(ln[len("  output: "):])
+    return lines, verdicts
+
+
+def toks(s):
+    return [x for x in re.split(r"(\s+|=|:|,)", s) if x]
+
+
+def seen(text, lines):
+    """Whether lines hold text, with no word letter just before or after it."""
+    return re.search(rf"(?<!{WORD}){re.escape(text)}(?!{WORD})", "\n".join(lines)) is not None
+
+
+def masked(keys, lines):
+    for k in sorted(keys):
+        lines = [re.sub(rf"\b{k}=[0-9a-f]{{12}}", f"{k}=H", ln) for ln in lines]
+    return lines
+
+
+def mask_keys(trial, keep):
+    """Each KEY whose 12-hex value after KEY= a keeping build changes."""
+    keys = set()
+    for key, t in trial.items():
+        k = keep.get(key, [])
+        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=t, b=k, autojunk=False).get_opcodes():
+            if op == "replace":
+                for x, y in zip(t[i1:i2], k[j1:j2]):
+                    keys |= {m.group(1) for m in re.finditer(r"([a-z]+)=([0-9a-f]{12})", x) if m.group(0) not in y}
+    return keys
+
+
+def common_run(text, lines):
+    """The longest run of text's tokens that one of lines holds."""
+    best, tt = "", toks(text)
+    for ln in lines:
+        tl = toks(ln)
+        m = difflib.SequenceMatcher(a=tt, b=tl, autojunk=False).find_longest_match(0, len(tt), 0, len(tl))
+        run = "".join(tt[m.a:m.a + m.size]).strip(" ,:")
+        if len(run) > len(best) and seen(run, [ln]):
+            best = run
+    return best
+
+
+def line_cut(probes, guard):
+    """probes: [(key, trial, keeps, h0, {break: lines})], each masked. Give checks and the uncaught breaks."""
+    cands, kills = [], {}
+
+    def keep(c, key, h0, bs):
+        if not c or not re.search(WORD, c) or (key, c) in kills or seen(c, h0) != guard:
+            return
+        k = {b for b, bl in bs.items() if not seen(c, bl)}
+        if k:
+            cands.append((key, c)); kills[(key, c)] = k
+
+    def cover(pool, left, picked):
+        while left:
+            best = max(pool, key=lambda x: len(kills[x] & left), default=None)
+            if best is None or not kills[best] & left:
+                return
+            picked.append(best); left -= kills[best]
+
+    left = set().union(*(set(bs) for *_, bs in probes)) if probes else set()
+    for key, t, ks, h0, bs in probes:
+        for ln in t:
+            c = ln
+            for kl in ks:
+                if c and not seen(c, kl):
+                    c = common_run(c, kl)
+            keep(c, key, h0, bs)
+    picked = []
+    cover(list(cands), left, picked)
+    if left:
+        start = len(cands)
+        for key, t, ks, h0, bs in probes:
+            for a, b in zip(t, t[1:]):
+                ta, tb = toks(a), toks(b)
+                ws = sorted(("".join(ta[i:]).lstrip() + "\n" + "".join(tb[:j]).rstrip()
+                             for i in range(len(ta)) for j in range(1, len(tb) + 1)), key=len, reverse=True)
+                for c in ws:
+                    if all(seen(c, kl) for kl in ks):
+                        keep(c, key, h0, bs)
+                        break
+        cover(cands[start:], left, picked)
+    for x in list(picked):
+        if kills[x] <= set().union(*(kills[y] for y in picked if y != x)):
+            picked.remove(x)
+    return [(key, c, sorted(kills[(key, c)])) for key, c in picked], sorted(left)
+
+
+def cut_probe(text, checks, keys):
+    """The probe text with its run masked and its floor replaced by the checks."""
+    head, sep, run = text.rpartition("\n-- run --\n")
+    if not sep:
+        raise Fail(2, "a probe has no run section")
+    run = FLOOR.split(run, maxsplit=1)[0]
+    if keys:
+        run = "{\n" + run + ("" if run.endswith("\n") else "\n") + "} 2>&1 | sed -E 's/(" + "|".join(sorted(keys)) + ")=[0-9a-f]{12}/\\1=H/g'"
+    return head + sep + run.rstrip("\n") + "\n" + "".join(f"-- floor: contains --\n{c}\n" for c in checks)
+
+
+def cmd_cut(a):
+    judge = judge_path(a.judge)
+    if a.list:
+        lst = load_list(a.list)
+        a.trial, a.h0 = a.trial or lst["trial"], a.h0 or lst["h0"]
+        a.keep += [b["path"] for b in lst["builds"] if b["kind"] == "keep"]
+        a.breaks += [f"{b['line']}={b['path']}" for b in lst["builds"] if b["kind"] == "break"]
+    if not a.trial or not a.h0 or not a.breaks:
+        raise Fail(2, "cut needs --trial, --h0 and --break, or --list")
+    breaks = {}
+    for spec in a.breaks:
+        n, sep, b = spec.partition("=")
+        if not sep or not re.fullmatch(r"line-\d+", n):
+            raise Fail(2, f"--break {spec}: write line-N=BUILD")
+        breaks.setdefault(b, set()).add(int(n[5:]))
+    guards = {int(g[5:]) for g in a.guard if re.fullmatch(r"line-\d+", g)}
+    if len(guards) != len(a.guard):
+        raise Fail(2, "--guard takes line-N")
+    new_folder(a.out, "a cut")
+    builds = [a.trial, a.h0] + a.keep + list(breaks)
+    every = list(dict.fromkeys(builds))
+    with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
+        outs = dict(zip(every, pool.map(lambda b: try_blocks(judge, a.examples, b, a.store), every)))
+    trial = outs[a.trial][0]
+    keys = set()
+    for k in a.keep:
+        keys |= mask_keys(trial, outs[k][0])
+    print("mask: " + (" ".join(f"{k}=H" for k in sorted(keys)) or "none"))
+    m = lambda b, key: masked(keys, outs[b][0].get(key, []))
+    report, uncaught = {}, []
+    for n in sorted({int(k.split("/")[0][5:]) for k in trial}):
+        probes = [(key, m(a.trial, key), [m(k, key) for k in a.keep], m(a.h0, key),
+                   {b: m(b, key) for b, ns in breaks.items() if n in ns})
+                  for key in sorted(trial) if key.startswith(f"line-{n}/")]
+        checks, left = line_cut(probes, n in guards)
+        report[f"line-{n}"] = {"checks": [{"probe": k, "text": c, "fails_on": f} for k, c, f in checks], "uncaught": left}
+        print(f"\nline-{n}: {len(checks)} checks")
+        for key, c, f in checks:
+            print(f"  {key}: " + c.replace("\n", "\n    | ") + f"\n    fails on: {', '.join(f)}")
+        for b in left:
+            same = all(outs[b][0].get(k) == trial.get(k) for k, *_ in probes)
+            why = "its output is the same as the trial build's" if same else "no output line holds what it changes"
+            print(f"  no check fails on {b}: {why}")
+            uncaught.append(f"line-{n} {b}")
+    for root, _, files in os.walk(a.examples):
+        for f in files:
+            src = os.path.join(root, f)
+            key = os.path.relpath(src, a.examples)[:-len(".txtar")] if f.endswith(".txtar") else None
+            mine = [c["text"] for c in report.get(key.split("/")[0], {}).get("checks", []) if c["probe"] == key] if key else []
+            if not mine:
+                if key:
+                    print(f"no check: {key} is left out of {a.out}")
+                continue
+            dst = os.path.join(a.out, os.path.relpath(src, a.examples))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with open(dst, "w", encoding="utf-8") as fh:
+                fh.write(cut_probe(read_text(src), mine, keys))
+    print("\nverdicts of the cut:")
+    rows, bad = [["build"] + sorted(report)], []
+    with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
+        tried = dict(zip(every, pool.map(lambda b: try_blocks(judge, a.out, b, a.store)[1], every)))
+    for b in every:
+        v = tried[b]
+        row = [b]
+        for ln in sorted(report):
+            got = {x for k, x in v.items() if k.startswith(ln + "/")}
+            cell = "failed" if "failed" in got else "met" if got else "-"
+            n = int(ln[5:])
+            must = ("met" if b in [a.trial] + a.keep else
+                    ("met" if n in guards else "failed") if b == a.h0 else
+                    "failed" if n in breaks.get(b, set()) else None)
+            if must and cell != must:
+                bad.append(f"{b} {ln}: {cell}, must be {must}")
+                cell += "!"
+            row.append(cell)
+        rows.append(row)
+    table(rows)
+    print("mismatches: " + ("; ".join(bad) or "none"))
+    if a.report:
+        with open(a.report, "w") as fh:
+            json.dump({"judge": hyp(judge, ["version"])[0].strip(), "trial": a.trial, "h0": a.h0,
+                       "builds": len(every), "mask": sorted(keys), "keep": a.keep, "lines": report,
+                       "verdicts": rows, "mismatches": bad}, fh, indent=1)
+    return 1 if uncaught or bad else 0
+
+
 # scratch
 
 def owner_stores():
@@ -197,6 +523,13 @@ def owner_stores():
 
 def cmd_scratch(a):
     judge = judge_path(a.judge)
+    if a.list:
+        lst = load_list(a.list)
+        a.trial, a.base = a.trial or lst["trial"], a.base or lst["h0"]
+        a.switch += [b["path"] for b in lst["builds"] if b["kind"] in ("keep", "break")]
+        a.h0_switch += [f"{b['line']}={b['path']}" for b in lst["builds"] if b["kind"] == "h0_break"]
+    if not a.trial or not a.base:
+        raise Fail(2, "scratch needs --trial and --base, or --list")
     kinds = {f"line-{i}": ln.split(":", 1)[0].strip() for i, ln in enumerate(a.line, 1)}
     h0_switches = []
     for spec in a.h0_switch:
@@ -213,6 +546,11 @@ def cmd_scratch(a):
     else:
         tmp = tempfile.mkdtemp(prefix="hyp-rehearsal-")
         store = os.path.join(tmp, "store")
+    if a.store:
+        if not os.path.isdir(a.store):
+            raise Fail(2, f"--store {a.store} is not a folder")
+        shutil.copytree(a.store, store, symlinks=True)
+        print(f"The scratch store starts as a copy of {a.store}.")
     try:
         return scratch(a, judge, store, kinds, h0_switches)
     finally:
@@ -221,6 +559,27 @@ def cmd_scratch(a):
             print("\nThe scratch store is deleted.")
         else:
             print(f"\nThe scratch store is kept at {a.keep}. No one keeps it as a want.")
+
+
+def proquint(b):
+    """Spell 4 bytes as two proquint groups of 5 letters, such as lusab-babad for 127.0.0.1."""
+    c, v = "bdfghjklmnprstvz", "aiou"
+    q = lambda n: c[n >> 12 & 15] + v[n >> 10 & 3] + c[n >> 6 & 15] + v[n >> 4 & 3] + c[n & 15]
+    return q(int.from_bytes(b[0:2], "big")) + "-" + q(int.from_bytes(b[2:4], "big"))
+
+
+def goal_name(store, add_id, name):
+    """The owner's name rule: the proquint of the add event's sha256, with the event's name blanked."""
+    import glob
+    paths = glob.glob(os.path.join(store, "events", add_id + "*"))
+    if len(paths) != 1:
+        return None
+    raw = read_bytes(paths[0])
+    blank = raw.replace(f'"name":"{name}"'.encode(), b'"name":""', 1)
+    if blank == raw:
+        return None
+    import hashlib
+    return proquint(hashlib.sha256(blank).digest())
 
 
 def scratch(a, judge, store, kinds, h0_switches):
@@ -235,6 +594,8 @@ def scratch(a, judge, store, kinds, h0_switches):
         return code
     m = ADDED.search(out)
     h0 = m.group(1) if m else None
+    aid = ADD_ID.search(out)
+    named = goal_name(store, aid.group(1), a.name) if aid else None
     builds = [("trial build", a.trial, None)] + [("switched build", s, None) for s in a.switch]
     builds += [("switched build of H0", p, line) for line, p in h0_switches]
     ran = []
@@ -254,6 +615,7 @@ def scratch(a, judge, store, kinds, h0_switches):
     print("== the rehearsal")
     print(f"state: {state.group(1) if state else 'not printed'}")
     print(f"H0: build={h0}")
+    print(f"name: {named or 'not found'}" + (" (the owner's rule; it holds only for this add, on this store, base and hyp)" if named else ""))
     name = lambda r: f"{r['role']} {r['path']}, build={r['hash']}"
     print("land lines:")
     for r in ran:
@@ -477,7 +839,9 @@ summary{cursor:pointer;color:var(--muted);font-size:.9rem}
 details pre{margin-top:.5rem}
 .answer{margin:.9rem 0 0;font-size:.92rem;color:var(--muted)}
 h2.part{font-size:1.35rem;margin:2.2rem 0 .3rem}
-.of{font-size:.9rem;margin:0 0 .5rem;color:var(--muted)}"""
+.of{font-size:.9rem;margin:0 0 .5rem;color:var(--muted)}
+ul.fails{margin:.35rem 0 1rem;padding-left:1.2rem;font-size:.9rem}
+ul.fails li{overflow-wrap:anywhere}"""
 
 
 def esc(s):
@@ -594,17 +958,21 @@ def hashes(recs, side, field="hash"):
     return ", ".join(seen)
 
 
+def page_head(title):
+    return [f'<meta charset="utf-8">\n<title>{esc(title)}</title>',
+            '<meta name="viewport" content="width=device-width, initial-scale=1">',
+            '<meta name="claude:viewport-fit-sides" content="cover">',
+            '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap">',
+            f"<style>\n{STYLE}\n</style>", "<main>"]
+
+
 def cmd_page(a):
     recs = [load_choice(p) for p in a.choices]
     goal, app = esc(a.goal), esc(a.app)
     probe = any(f"-- floor: equals --\n{PROBE}\n" in f["text"] for r in recs for f in r["draft"])
     judges = ", ".join(dict.fromkeys(filter(None, [hashes(recs, s, "judge") for s in ("A", "B", "H0")])))
     a_hash, h0_hash = hashes(recs, "A"), hashes(recs, "H0")
-    w = [f'<meta charset="utf-8">\n<title>{goal} output picks</title>',
-         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-         '<meta name="claude:viewport-fit-sides" content="cover">',
-         '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap">',
-         f"<style>\n{STYLE}\n</style>", "<main>", f"<h1>{goal} output picks</h1>"]
+    w = page_head(f"{a.goal} output picks") + [f"<h1>{goal} output picks</h1>"]
     lede = (f"Questions on what the output of {app} shows, for the Goal {goal}. "
             "Each shows the real <code>hyp try</code> lines of two builds, A and B. "
             "The examples do not decide between their outputs. "
@@ -661,14 +1029,89 @@ def cmd_page(a):
     print(f"wrote {a.out}")
 
 
+def load_json(path, flag):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError) as err:
+        raise Fail(2, f"{flag} {path}: {err}")
+
+
+def cmd_checks_page(a):
+    rep = load_json(a.report, "--report")
+    lst = load_list(a.list)
+    answers = load_json(a.answers, "--answers") if a.answers else []
+    by_name = {b["name"]: b for b in lst["builds"]}
+    keys = [f"line-{i}" for i in range(1, len(a.line) + 1)]
+    extra = sorted(set(rep.get("lines", {})) - set(keys))
+    if extra:
+        raise Fail(2, f"the report has {', '.join(extra)}, and no --line gives it")
+
+    def fails(path):
+        n = os.path.basename(path)
+        b = by_name.get(n)
+        if not b:
+            return f"<li><b>{esc(n)}</b></li>"
+        part = f" breaks “{esc(b['part'])}”." if b.get("part") else ""
+        return (f"<li><b>{esc(n)}</b>{part} {esc(b['file'])}: <code>{esc(b['old'])}</code> "
+                f"becomes <code>{esc(b['new'])}</code></li>")
+
+    mis = rep.get("mismatches", [])
+    keep = ", ".join(os.path.basename(k) for k in rep.get("keep", [])) or "none"
+    w = page_head(f"{a.goal} checks") + [f"<h1>{esc(a.goal)}: the checks</h1>"]
+    w.append('<p class="lede">Each section is one line of the Goal. Its checks are lines that the trial build printed. '
+             "One rule picked them, and you can edit or remove any of them before the add.</p>")
+    w.append('<p class="lede">The rule: a check is output that the trial build and each keeping build print. '
+             "On a gap line, H0 does not print it. On a guard line, H0 prints it. "
+             "At least one build that breaks the line does not print it. "
+             "Each line keeps the fewest checks that fail on every build that breaks it.</p>")
+    w.append(f'<p class="lede">Keeping builds: {esc(keep)}. They change a place that no line decides. '
+             f"The judge, {esc(rep.get('judge', 'not named'))}, tried every line on {rep.get('builds', '?')} builds. "
+             f"Mismatches: {esc('; '.join(mis) or 'none')}.</p>")
+    if rep.get("mask"):
+        w.append('<p class="lede">A check prints ' + ", ".join(f"<code>{esc(k)}=H</code>" for k in rep["mask"])
+                 + " in place of the hash values that a keeping build changes.</p>")
+    w.append(f'<p class="of">Words: {esc(a.words)}</p>')
+    for key, ln in zip(keys, a.line):
+        kind, _, text = ln.partition(":")
+        r = rep.get("lines", {}).get(key, {"checks": [], "uncaught": []})
+        w.append(f'<section class="q" id="{key}"><h2><span class="num">{key}</span>{esc(kind.strip())}: {esc(text.strip())}</h2>')
+        if not r["checks"]:
+            w.append('<p class="note">No check yet.</p>')
+        for c in r["checks"]:
+            w.append(f'<p class="of">{esc(c["probe"])}</p><pre>{esc(c["text"])}</pre>'
+                     f'<ul class="fails">{"".join(fails(b) for b in c["fails_on"])}</ul>')
+        for b in r.get("uncaught", []):
+            w.append(f'<p class="note">No check fails on {esc(os.path.basename(b))}.</p>')
+        for e in lst["unchecked"]:
+            if e["line"] == key:
+                w.append(f'<p class="note">Not checked yet: {esc(e["part"])}. No breaking build changes it.</p>')
+        for e in lst["free"]:
+            if e["line"] == key:
+                why = f" {esc(e['why'])}" if e.get("why") else ""
+                w.append(f'<p class="note">Free for the builder: {esc(e["part"])}.{why}</p>')
+        w.append("</section>")
+    if answers:
+        w.append('<h2 class="part" id="answers">Your answers</h2><div class="tw"><table>'
+                 "<tr><th>Choice</th><th>What</th><th>You said</th><th>What it became</th></tr>")
+        for x in answers:
+            w.append(f"<tr><td>{esc(x.get('id'))}</td><td>{esc(x.get('what'))}</td>"
+                     f"<td>“{esc(x.get('said'))}”</td><td>{esc(x.get('became'))}</td></tr>")
+        w.append("</table></div>")
+    w.append("</main>")
+    with open(a.out, "w", encoding="utf-8") as f:
+        f.write("\n".join(w) + "\n")
+    print(f"wrote {a.out}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="rehearse.py", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("switch")
-    p.add_argument("src"); p.add_argument("dst")
-    p.add_argument("--file", required=True); p.add_argument("--old", required=True); p.add_argument("--new", required=True)
+    p.add_argument("src", nargs="?"); p.add_argument("dst", nargs="?")
+    p.add_argument("--file"); p.add_argument("--old"); p.add_argument("--new"); p.add_argument("--list")
     p.set_defaults(func=cmd_switch)
 
     p = sub.add_parser("probe")
@@ -681,14 +1124,33 @@ def main(argv=None):
     p.add_argument("builds", nargs="+")
     p.set_defaults(func=cmd_try)
 
-    p = sub.add_parser("scratch")
-    for f in ("--judge", "--name", "--base", "--words", "--examples", "--trial"):
+    p = sub.add_parser("cut")
+    for f in ("--judge", "--examples", "--out"):
         p.add_argument(f, required=True)
+    p.add_argument("--trial"); p.add_argument("--h0"); p.add_argument("--list")
+    p.add_argument("--keep", action="append", default=[])
+    p.add_argument("--break", dest="breaks", action="append", default=[])
+    p.add_argument("--guard", action="append", default=[])
+    p.add_argument("--store"); p.add_argument("--report")
+    p.add_argument("--jobs", type=int, default=1)
+    p.set_defaults(func=cmd_cut)
+
+    p = sub.add_parser("scratch")
+    for f in ("--judge", "--name", "--words", "--examples"):
+        p.add_argument(f, required=True)
+    p.add_argument("--base"); p.add_argument("--trial"); p.add_argument("--list")
     p.add_argument("--line", action="append", required=True)
     p.add_argument("--switch", action="append", default=[])
     p.add_argument("--h0-switch", action="append", default=[])
-    p.add_argument("--keep")
+    p.add_argument("--store"); p.add_argument("--keep")
     p.set_defaults(func=cmd_scratch)
+
+    p = sub.add_parser("checks-page")
+    for f in ("--report", "--list", "--goal", "--words", "--out"):
+        p.add_argument(f, required=True)
+    p.add_argument("--line", action="append", required=True)
+    p.add_argument("--answers")
+    p.set_defaults(func=cmd_checks_page)
 
     p = sub.add_parser("search")
     for f in ("--judge", "--run", "--input-path", "--inputs", "--trial", "--switched", "--out"):

@@ -83,6 +83,13 @@ class Rehearse(unittest.TestCase):
     def tearDown(self):
         self.assertFalse(os.path.exists(self.decoy), "a step wrote to the store HYP_STORE names")
 
+    def test_proquint_spells_the_papers_example(self):
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, os.path.dirname(SCRIPT))
+        import rehearse
+        self.assertEqual(rehearse.proquint(bytes([127, 0, 0, 1])), "lusab-babad")
+        self.assertEqual(rehearse.proquint(bytes([63, 84, 220, 193])), "gutih-tugad")
+
     def test_switch_changes_exactly_one_line(self):
         code, out = self.run_script("switch", "trial", "s-one", "--file", "greet.sh",
                                     "--old", 'echo "hi, $name"', "--new", 'echo "yo, $name"')
@@ -111,6 +118,7 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(code, 0, out)
         summary = out.split("== the rehearsal\n", 1)[1]
         self.assertIn("state: open has a candidate", summary)
+        self.assertRegex(summary, r"\nname: [bdfghjklmnprstvz][aiou][bdfghjklmnprstvz][aiou][bdfghjklmnprstvz]-[a-z]{5} \(the owner's rule")
         lands = summary.split("land lines:\n", 1)[1].split("no land line:\n", 1)[0]
         self.assertRegex(lands, r"trial build trial, build=\w{12}\n")
         self.assertRegex(lands, r"switched build s-nobody, build=\w{12}: the examples do not separate it")
@@ -119,6 +127,23 @@ class Rehearse(unittest.TestCase):
         self.assertRegex(summary, r"line-2: switched build of H0 h0-debug, build=\w{12}: failed line-2/quiet")
         self.assertRegex(summary, r"h0-shout, build=\w{12}: no example of line-2 failed")
         self.assertIn("The scratch store is deleted.", out)
+
+    def test_scratch_store_starts_as_a_copy_and_leaves_the_source(self):
+        code, out = self.run_script("scratch", "--judge", self.judge, "--name", "greet", "--base", "h0",
+                                    "--words", "greet says hi.", *LINES, "--examples", "ex", "--trial", "trial",
+                                    "--keep", "first")
+        self.assertEqual(code, 0, out)
+        src = os.path.join(self.toy, "first")
+        before = sorted(os.path.relpath(os.path.join(r, f), src) for r, _, fs in os.walk(src) for f in fs)
+        code, out = self.run_script("scratch", "--judge", self.judge, "--name", "greet", "--base", "h0",
+                                    "--words", "greet says hi.", *LINES, "--examples", "ex", "--trial", "trial",
+                                    "--store", "first")
+        self.assertEqual(code, 1, out)
+        self.assertIn("The scratch store starts as a copy of first.", out)
+        self.assertIn("refused:", out)
+        self.assertIn("The scratch store is deleted.", out)
+        after = sorted(os.path.relpath(os.path.join(r, f), src) for r, _, fs in os.walk(src) for f in fs)
+        self.assertEqual(before, after)
 
     def test_scratch_shows_a_refused_add_and_runs_nothing(self):
         code, out = self.run_script("scratch", "--judge", self.judge, "--name", "greet", "--base", "h0",
@@ -199,6 +224,106 @@ class Rehearse(unittest.TestCase):
         page = read(os.path.join(self.toy, "picks.html"))
         self.assertIn("Your pick: A, hi, nobody.", page)
         self.assertEqual(page.count("Your pick: not given yet."), 1)
+
+    def test_cut_keeps_what_every_keeping_build_prints_and_a_break_does_not(self):
+        tagged = TRIAL + 'echo "run=0123456789ab"\n'
+        write(os.path.join(self.toy, "c-trial", "greet.sh"), tagged)
+        for dst, old, new in (("c-keep", 'echo "run=0123456789ab"', 'echo "run=ba9876543210"'),
+                              ("c-hey", 'echo "hi, $name"', 'echo "hey, $name"'),
+                              ("c-same", '[ -n "$name" ] || name=nobody', ":")):
+            code, out = self.run_script("switch", "c-trial", dst, "--file", "greet.sh", "--old", old, "--new", new)
+            self.assertEqual(code, 0, out)
+        code, out = self.run_script("probe", "c-probe", "--run", "sh greet.sh", "--input", "name=inputs/1")
+        self.assertEqual(code, 0, out)
+        args = ["cut", "--judge", self.judge, "--examples", "c-probe", "--trial", "c-trial", "--h0", "h0",
+                "--keep", "c-keep", "--break", "line-1=c-hey", "--out", "c-out", "--report", "c-report.json"]
+        code, out = self.run_script(*args)
+        self.assertEqual(code, 0, out)
+        self.assertIn("mask: run=H", out)
+        self.assertIn("line-1/probe: hi, Ann\n    fails on: c-hey", out)
+        self.assertIn("mismatches: none", out)
+        cut = read(os.path.join(self.toy, "c-out", "line-1", "probe.txtar"))
+        self.assertIn("-- floor: contains --\nhi, Ann\n", cut)
+        self.assertNotIn("(probe)", cut)
+        self.assertIn("sed -E 's/(run)=[0-9a-f]{12}/\\1=H/g'", cut)
+        rep = json.loads(read(os.path.join(self.toy, "c-report.json")))
+        self.assertEqual(rep["lines"]["line-1"]["checks"][0]["fails_on"], ["c-hey"])
+        code, out = self.run_script(*[x if x not in ("c-out", "c-report.json") else x + "2" for x in args],
+                                    "--break", "line-1=c-same")
+        self.assertEqual(code, 1, out)
+        self.assertIn("no check fails on c-same: its output is the same as the trial build's", out)
+
+    def test_switch_list_makes_each_build_then_scratch_runs_them(self):
+        lst = {"trial": "trial", "h0": "h0", "dir": "l-sw",
+               "keep": [{"name": "hey", "file": "greet.sh", "old": 'echo "hi, $name"', "new": 'echo "hey, $name"'}],
+               "break": [{"name": "somebody", "line": "line-1", "part": "nobody", "file": "greet.sh",
+                          "old": "name=nobody", "new": "name=somebody"}],
+               "h0_break": [{"name": "debug", "line": "line-2", "part": "no debug text", "file": "greet.sh",
+                             "old": "echo hello", "new": "echo debug: hello"}]}
+        write(os.path.join(self.toy, "l-builds.json"), json.dumps(lst))
+        code, out = self.run_script("switch", "--list", "l-builds.json")
+        self.assertEqual(code, 0, out)
+        self.assertIn("3 switched builds in l-sw", out)
+        self.assertIn('echo "hey, $name"', read(os.path.join(self.toy, "l-sw", "hey", "greet.sh")))
+        self.assertIn("[ -n \"$name\" ] || name=somebody", read(os.path.join(self.toy, "l-sw", "somebody", "greet.sh")))
+        self.assertIn("echo debug: hello", read(os.path.join(self.toy, "l-sw", "debug", "greet.sh")))
+        code, out = self.run_script("switch", "--list", "l-builds.json")
+        self.assertEqual(code, 0, out)
+        self.assertIn("l-sw: made again", out)
+        os.makedirs(os.path.join(self.toy, "l-mine"))
+        write(os.path.join(self.toy, "l-mine.json"), json.dumps(dict(lst, dir="l-mine")))
+        code, out = self.run_script("switch", "--list", "l-mine.json")
+        self.assertEqual(code, 2, out)
+        self.assertIn("no switch --list made it", out)
+        code, out = self.run_script("switch", "trial", "l-two", "--file", "greet.sh", "--old", "name", "--new", "x")
+        self.assertEqual(code, 1, out)
+        self.assertIn("places hold it", out)
+        code, out = self.run_script("scratch", "--judge", self.judge, "--name", "greet", "--words", "greet says hi.",
+                                    *LINES, "--examples", "ex", "--list", "l-builds.json")
+        self.assertEqual(code, 0, out)
+        summary = out.split("== the rehearsal\n", 1)[1]
+        self.assertRegex(summary, r"trial build trial, build=\w{12}\n")
+        self.assertRegex(summary, r"switched build l-sw/somebody, build=\w{12}: the examples do not separate it")
+        self.assertRegex(summary, r"switched build l-sw/hey, build=\w{12}: failed line-1/hi")
+        self.assertRegex(summary, r"line-2: switched build of H0 l-sw/debug, build=\w{12}: failed line-2/quiet")
+
+    def test_cut_list_and_checks_page(self):
+        lst = {"trial": "trial", "h0": "h0", "dir": "cl-sw",
+               "break": [{"name": "hey", "line": "line-1", "part": "says hi", "file": "greet.sh",
+                          "old": 'echo "hi, $name"', "new": 'echo "hey, $name"'}],
+               "free": [{"line": "line-1", "part": "the comma", "why": "Your line leaves it to the builder."}],
+               "unchecked": [{"line": "line-1", "part": "an empty name"}]}
+        write(os.path.join(self.toy, "cl.json"), json.dumps(lst))
+        write(os.path.join(self.toy, "cl-answers.json"),
+              json.dumps([{"id": "C1", "what": "The greeting", "said": "hi", "became": "Line-1's check."}]))
+        code, out = self.run_script("switch", "--list", "cl.json")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("probe", "cl-probe", "--run", "sh greet.sh", "--input", "name=inputs/1")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("cut", "--judge", self.judge, "--examples", "cl-probe", "--list", "cl.json",
+                                    "--out", "cl-out", "--report", "cl-report.json")
+        self.assertEqual(code, 0, out)
+        self.assertIn("line-1/probe: hi, Ann\n    fails on: cl-sw/hey", out)
+        rep = json.loads(read(os.path.join(self.toy, "cl-report.json")))
+        self.assertEqual(rep["mismatches"], [])
+        self.assertTrue(rep["judge"].startswith("hyp "))
+        code, out = self.run_script("checks-page", "--report", "cl-report.json", "--list", "cl.json",
+                                    "--goal", "greet", "--words", "greet says hi.",
+                                    "--line", "gap: greet says hi to the name it reads",
+                                    "--answers", "cl-answers.json", "--out", "cl-page.html")
+        self.assertEqual(code, 0, out)
+        page = " ".join(visible(read(os.path.join(self.toy, "cl-page.html"))).split())
+        self.assertIn("line-1 gap: greet says hi to the name it reads", page)
+        self.assertIn('hey breaks “says hi”. greet.sh: echo "hi, $name" becomes echo "hey, $name"', page)
+        self.assertIn("Free for the builder: the comma. Your line leaves it to the builder.", page)
+        self.assertIn("Not checked yet: an empty name.", page)
+        self.assertIn("Mismatches: none.", page)
+        self.assertIn("C1 The greeting “hi” Line-1's check.", page)
+        code, out = self.run_script("checks-page", "--report", "cl-report.json", "--list", "cl.json",
+                                    "--goal", "greet", "--words", "w", "--line", "gap: x", "--line", "gap: y",
+                                    "--out", "cl-page2.html")
+        self.assertEqual(code, 0, out)
+        self.assertIn("No check yet.", visible(read(os.path.join(self.toy, "cl-page2.html"))))
 
     def test_page_verdicts_and_table(self):
         rule = os.path.join(self.toy, "rule", "line-1")
