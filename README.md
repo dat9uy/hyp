@@ -103,6 +103,8 @@ A rehearsal shows what your examples do not decide, before they enter your store
 
 Switched builds run only at a try or in a scratch store, never in your store. The app's own tests never count for a Goal line: they are the builder's check before any run.
 
+The skill `skills/hyp-goal-rehearsal` runs these steps with one script. It writes a page of the choices you pick from: two builds' outputs for one input, with H0's.
+
 Each owner act may name, with `--after ID`, the earlier events that taught it. `hyp log` prints your acts in order, each with the events it names.
 
 hyp v3 itself landed this way on 2026-12-04, as the Goal `kernel`. It has 10 gap lines and 56 examples, in [bootstrap/examples](bootstrap/examples).
