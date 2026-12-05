@@ -230,6 +230,21 @@ class Rehearse(unittest.TestCase):
         self.assertNotIn("<mark>", "".join(same))
         self.assertIsNone(re.search(r"\b(wrong|right|demo)\b", visible(page), flags=re.I))
 
+        # A consequence of an earlier pick goes after the open questions, under its own heading.
+        code, out = self.run_script("choice", "--judge", self.judge, "--examples", "rule", "--trial", "trial",
+                                    "--switched", "s-nobody", "--h0", "h0", "--out", "choice-of.json",
+                                    "--question", "Does an empty name still greet?", "--of", "Which word starts the greeting?")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("page", "--goal", "greet", "--app", "greet", "--out", "of.html",
+                                    "choice-of.json", "choice-rule.json")
+        self.assertEqual(code, 0, out)
+        page = read(os.path.join(self.toy, "of.html"))
+        heads = re.findall(r'<h2><span class="num">(\d+)\.</span>([^<]+)', page)
+        self.assertEqual(heads, [("1", "Which word starts the greeting?"), ("2", "Does an empty name still greet?")])
+        self.assertLess(page.index("Which word starts"), page.index("Consequences of your picks"))
+        self.assertLess(page.index("Consequences of your picks"), page.index("Does an empty name still greet?</h2>"))
+        self.assertIn("Follows from: Which word starts the greeting?", visible(page))
+
 
 if __name__ == "__main__":
     unittest.main()

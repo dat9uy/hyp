@@ -403,7 +403,7 @@ def cmd_choice(a):
         m = VERDICT.search(out)
         sides[key] = {"build": build, "hash": m.group(3) if m else None, "judge": m.group(4) if m else None,
                       "lines": block(args, out, code)}
-    rec = {"question": a.question, "note": a.note, "pick": None,
+    rec = {"question": a.question, "note": a.note, "of": a.of or None, "pick": None,
            "judge": version[1] if len(version) > 1 else None,
            "draft": draft_files(a.examples), "change": change(a.trial, a.switched), "sides": sides}
     with open(a.out, "w", encoding="utf-8") as f:
@@ -475,7 +475,9 @@ td.v{font-family:"IBM Plex Mono",monospace;font-weight:600}
 details{margin-top:.8rem}
 summary{cursor:pointer;color:var(--muted);font-size:.9rem}
 details pre{margin-top:.5rem}
-.answer{margin:.9rem 0 0;font-size:.92rem;color:var(--muted)}"""
+.answer{margin:.9rem 0 0;font-size:.92rem;color:var(--muted)}
+h2.part{font-size:1.35rem;margin:2.2rem 0 .3rem}
+.of{font-size:.9rem;margin:0 0 .5rem;color:var(--muted)}"""
 
 
 def esc(s):
@@ -622,13 +624,21 @@ def cmd_page(a):
     w.append(f"<dt>{app}</dt><dd>The app the examples run on. In each line, <code>build=</code> names a build of {app}, "
              "and <code>judge=</code> names the hyp that ran the try" + (f", {esc(judges)}" if judges else "") + ".</dd>")
     w.append("</dl>")
+    # Consequences of earlier picks come after the open questions, under their own heading.
+    recs = [r for r in recs if not r.get("of")] + [r for r in recs if r.get("of")]
+    first_of = next((i for i, r in enumerate(recs, 1) if r.get("of")), None)
     w.append('<ol class="index">')
     for i, r in enumerate(recs, 1):
         w.append(f'<li><a href="#q{i}">{code(r["question"])}</a></li>')
     w.append("</ol>")
     for i, r in enumerate(recs, 1):
         s = r["sides"]
+        if i == first_of:
+            w.append('<h2 class="part">Consequences of your picks</h2><p class="lede">Each choice below follows from a pick '
+                     "you already made. It shows an output that no earlier choice showed.</p>")
         w.append(f'<section class="q" id="q{i}"><h2><span class="num">{i}.</span>{code(r["question"])}</h2>')
+        if r.get("of"):
+            w.append(f'<p class="of">Follows from: {code(r["of"])}</p>')
         if r.get("note"):
             w.append(f'<p class="note">{code(r["note"])}</p>')
         probed = all(f"-- floor: equals --\n{PROBE}\n" in f["text"] for f in r["draft"])
@@ -689,6 +699,7 @@ def main(argv=None):
     for f in ("--judge", "--examples", "--trial", "--switched", "--h0", "--question", "--out"):
         p.add_argument(f, required=True)
     p.add_argument("--note", default="")
+    p.add_argument("--of", default="", help="the pick this choice follows from, when it is a consequence of one")
     p.set_defaults(func=cmd_choice)
 
     p = sub.add_parser("pick")

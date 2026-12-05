@@ -2,7 +2,7 @@
 name: hyp-goal-rehearsal
 description: "Rehearse the owner's add of a hyp Goal before it enters the owner's store. A trial build prints the output first. Switched builds, each a copy with one line changed, show what the examples do not decide. A scratch store that no one keeps shows each land line. A picks page shows each choice of real hyp try outputs, with H0's, for the owner to pick from. Use when an agent drafts a hyp Goal's words, lines and examples with the owner, before the add, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides and which never loads this skill. Not for rethinking a concept, which hyp-rethinking owns."
 metadata:
-  version: 0.2.0
+  version: 0.3.0
 ---
 
 # Goal rehearsal
@@ -44,6 +44,22 @@ Each rule is the owner's, 2026-12-05.
 - **Words.** Never call a build "wrong" or "right". Say "switched build", a copy with one
   line changed, and "choice": one input with the outputs of two builds. "Pair" means only
   the do + look pair, as `pair=H` prints it. Do not use "demo".
+
+## The trial build
+
+A trial build is a throwaway copy of the app, changed until it prints what the Goal
+wants. You write it before the add, for three reasons:
+
+- The owner cuts each check from real output. With no build that prints it, a check is
+  text that someone imagined.
+- It shows that each check can be met. A check that no build meets makes the Goal
+  impossible, and only the unwatched `/goal` run would find that.
+- Its switched builds find what the examples do not decide, while the owner can still
+  pick. The `/goal` request says "Ask the owner nothing".
+
+It is never a candidate, and it never runs in the owner's store. The `/goal` builder
+never sees it and writes its own code. Its code is thrown away: only its output counts.
+Keep it in the scratch folder, with its source.
 
 ## Steps
 
@@ -88,9 +104,23 @@ Follow it, and report what it did.
 8. **Record each answer.** Not yet run on a real Goal. `rehearse.py pick CHOICE.json --words
    TEXT` keeps the owner's answer in the owner's words. Write the page again, so that its
    "Your pick" line shows the answer.
-9. **Cut, then rehearse again.** Not yet run on a real Goal. The owner cuts a check from
-   the picked output. Try it on the trial build, the switched build and H0. Then go back
-   to step 5.
+9. **Fold the picks into the trial build.** Ran once, on Goal 1. Change the trial build so
+   that it prints every pick, and remove each switch that a pick decides. Try each choice's
+   examples on it again. Each output must match its picked switched build, apart from the
+   judge hash. Keep the trial build as it was before, beside it.
+10. **Show the consequences of the picks.** Ran once, on Goal 1. A pick can reach outputs
+    that no choice showed. Look in two places:
+    - each command that prints the same kind of line as the pick: a try, run, status,
+      show, log or spec line;
+    - each two picks that touch the same output, such as two failed checks in one example.
+
+    Write one example for each, and try it on the folded trial build. An output that no
+    choice showed is a consequence. Make a switched build that prints the other output,
+    and capture it with `rehearse.py choice --of "PICK"`. The page shows it under
+    "Consequences of your picks". Repeat steps 8 to 10 until no new consequence shows.
+11. **Cut, then rehearse again.** Not yet run on a real Goal. The owner cuts a check from
+    the picked output. Try it on the trial build, the switched build and H0. Then go back
+    to step 5.
 
 The owner makes the add in `~/.hyp`. You never make it.
 
@@ -102,6 +132,7 @@ The owner makes the add in `~/.hyp`. You never make it.
 - A switched build of H0 fails no guard example. Try that example's probe on H0 and on the
   switched build, and show both outputs. The owner cuts a check that fails on it.
 - An open output question has its choice. Show it on the page.
+- A pick reaches an output that no choice showed. Show it as a consequence of that pick.
 - The owner says the page does not show what its note says. That is a fault in the page,
   not in the owner's reading. Fix the page: put the example that shows the rule in the
   choice, or add one example per output so the table shows it. Do not answer with more
@@ -114,6 +145,7 @@ The owner makes the add in `~/.hyp`. You never make it.
   Each other land line has a choice on the page, or a search that the reply names as proving nothing.
 - Each guard line has a switched build of H0 that a guard example fails, or the owner saw
   both outputs.
+- Each consequence that step 10 found has the owner's pick, or waits on the page.
 - Each choice on the page holds real `hyp try` lines. Each answer is in a "Your pick" line,
   in the owner's words.
 - No command wrote to `~/.hyp`.
