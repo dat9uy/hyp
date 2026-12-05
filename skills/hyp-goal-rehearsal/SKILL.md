@@ -1,8 +1,8 @@
 ---
 name: hyp-goal-rehearsal
-description: "Rehearse the owner's add of a hyp Goal before it enters the owner's store. A trial build prints the output first. Switched builds, each a copy with one line changed, either keep every line or break one. One rule cuts each check from real output: what the trial build and every keeping build print, and a breaking build does not. A scratch store that no one keeps shows each land line. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when an agent drafts a hyp Goal's words, lines and examples with the owner, before the add, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides and which never loads this skill. Not for rethinking a concept, which hyp-rethinking owns."
+description: "Rehearse the owner's add of a hyp Goal before it enters the owner's store, and the place of more examples before its land. A trial build prints the output first. Switched builds, each a copy with one line changed, either keep every line or break one. One rule cuts each check from real output: what the trial build and every keeping build print, and a breaking build does not. A scratch store that no one keeps shows each land line. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when an agent drafts a hyp Goal's words, lines and examples with the owner, before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides and which never loads this skill. Not for rethinking a concept, which hyp-rethinking owns."
 metadata:
-  version: 0.4.0
+  version: 0.5.0
 ---
 
 # Goal rehearsal
@@ -18,6 +18,7 @@ The source is `README.md`, "Before the add". This skill ends where the `/goal` r
 ## When to use
 
 - The owner and an agent draft a new Goal, before the add.
+- An agent drafts examples to place on an open Goal, before its land. See "Before a place".
 - The owner asks to rehearse an add, or to see what the examples do not separate.
 - The owner asks for output choices to pick from.
 - Not for: the `/goal` builder of an added Goal. It never loads this skill.
@@ -46,6 +47,15 @@ Each rule is the owner's, 2026-12-05.
   switched build, and say that the search proves nothing.
 - **The app's own tests never count for a Goal line.** They are the builder's check before
   any run.
+- **Each "each" or "every" word of a line gets a relation example.** Write it at the
+  rehearsal, before any build, so the builder does not pick its own test. Its look runs a
+  fixed list of inputs and prints whether the relation holds, for example how many checks
+  share one hash. A relation is only as wide as its list. Owner, on where a line's "every"
+  word is tried: "agree with your lean", which was examples written at the rehearsal.
+- **Each pick and each hit becomes a placed example before the land.** A hit is an input
+  where a relation breaks on a build. See "Before a place". Owner, on Goal 1: "go with
+  route P". No reviewer reads the code in a normal Goal run: a defect that no example
+  catches comes back as a new Goal.
 - **Words.** Never call a build "wrong" or "right". Say "switched build", a copy with one
   line changed, and "choice": one input with the outputs of two builds. "Pair" means only
   the do + look pair, as `pair=H` prints it. Do not use "demo".
@@ -91,14 +101,22 @@ made. Show the owner the lines it prints, never a summary of them.
 A step marked **Not yet run on a real Goal** comes from `README.md` and a toy run only.
 Follow it, and report what it did. Goal 1 of hyp v3 ran each other step once.
 
-1. **Get the judge.** `HYP_STORE=~/.hyp hyp log` prints each owner act with `hyp=H`. Take
-   the latest H, and run `HYP_STORE=~/.hyp hyp get H ./judge`. Every step runs
-   `./judge/hyp`.
+1. **Get the judge.** Build a hyp from `main` with the first command under "Build and
+   test" in `AGENTS.md`. Run `HYP_STORE=~/.hyp hyp log` with it. When it prints an owner
+   act, take that act's `hyp=H`, never one from a `past` line. Then run
+   `HYP_STORE=~/.hyp hyp get H ./judge`. When `hyp log` prints `when: no acts`, with only
+   `past` lines under it, this hyp reads no act of the store. The hyp you built is then the judge:
+   copy it to `./judge/hyp`. The owner adds with that same binary. Every step runs
+   `./judge/hyp`. An add by a hyp that no owner act names needs `--new-hyp`, unless it is
+   the store's first act. When the owner's add needs it, give `scratch --new-hyp` too.
 2. **Draft the words and lines with the owner.** Write each line from an owner decision,
    and cite it. The owner keeps or edits each one. Then write one probe for each line with
-   `rehearse.py probe`: how to look, with the check `(probe)`. No output equals it, so a
-   try prints each whole output. A probe looks at each thing its line names: an exit code,
-   a refusal, two hashes that must be equal.
+   `rehearse.py probe`: its inputs, its `do` steps and one `look`, and no check. A `do` step
+   sets up a state, such as an add before a status. The `look` prints each thing the line
+   names: an exit code, a refusal, two hashes that must be equal. A probe needs no `do`
+   when its `look` shows the line alone. A try prints a probe as an `unchecked` line, with
+   the whole output under it. For each "each" or "every" word of a line, write one more
+   probe: its relation example.
 3. **Write a trial build** when no build prints the wanted output yet. Try each probe on
    it and on H0 with `rehearse.py try`.
 4. **Make switched builds.** A switched build is a copy with exactly one line changed. Write
@@ -118,8 +136,9 @@ Follow it, and report what it did. Goal 1 of hyp v3 ran each other step once.
    - Not yet run on a real Goal: make one switched build of H0 for each guard line, under
      `h0_break`. A guard check must fail on it, or nothing shows that the check can fail.
 5. **Cut the checks.** `rehearse.py cut --list FILE` tries each probe on every build, and
-   applies rule A. It writes the probes with their checks, then tries them on every build
-   again. It names each breaking build that no check fails on, and why:
+   applies rule A on whole words, as a `see` holds. It writes the probes, each check as a
+   `see`, then tries them on every build again. It names each breaking build that no check
+   fails on, and why:
    - "its output is the same as the trial build's": the probe does not look where the build
      changes. Change the probe's look, for example to print an exit code.
    - "no output line holds what it changes": the change hides in a masked value or in an
@@ -129,7 +148,8 @@ Follow it, and report what it did. Goal 1 of hyp v3 ran each other step once.
 6. **Rehearse the add in a scratch store.** `rehearse.py scratch --list FILE` adds the Goal
    in a new store as `owner`, since only the owner adds. It runs the trial build and each
    switched build, then reads status. It deletes the store at the end. When an example has a
-   point, give `--store ~/.hyp`: the scratch store starts as a copy. It also prints the
+   point, give `--store ~/.hyp`: the scratch store starts as a copy. Its reads print a
+   `past` line for each act the judge skips. It also prints the
    Goal's name, by the owner's rule: blank the name in the add event, take its sha256, and
    spell its first 4 bytes as a proquint. The name holds only for that exact add, on the
    same store, base and hyp. So rehearse with the base that the owner adds from, as a
@@ -172,6 +192,24 @@ wrong scope question?"
 
 The owner makes the add in `~/.hyp`. You never make it.
 
+## Before a place
+
+Not yet run through `rehearse.py`: Goal 1's place of four examples ran these steps once
+by hand.
+
+1. Write each example from one pick or one hit, under its line, with the owner's words.
+   Write its look with `rehearse.py probe`. Cut its checks with `rehearse.py cut`: a build
+   that prints the pick is `--trial`, and a build that does not is a `--break` of its line.
+2. Try each example on H0. A gap example must fail there, and a guard example must be met.
+3. Try each one on the candidate. Show the owner each line that hyp prints.
+4. When one fails on the candidate, try it on a copy of the candidate with the fix. This
+   shows that the example can be met. The builder writes the real fix.
+5. Copy `~/.hyp` to a temp folder COPY. Run
+   `HYP_STORE=COPY HYP_ACTOR=owner ./judge/hyp place NAME --examples DIR`. Never copy the
+   place line that status prints: it names `~/.hyp`. Show the place line or the refusal,
+   then the status of the copy.
+6. The owner places the examples in `~/.hyp`. You never place them.
+
 ## When to stop and show the owner
 
 - The scratch add is refused. Show the refusal line as hyp prints it.
@@ -200,6 +238,10 @@ The owner makes the add in `~/.hyp`. You never make it.
   both outputs.
 - Each choice and each consequence has the owner's pick, or waits on the page, in the
   owner's words.
+- Each "each" or "every" word of a line has a relation example, or the checks page lists
+  it as not checked.
+- Before a place: each example failed or was met on H0 as its kind says, and the place on
+  the copy printed no refusal.
 - No command wrote to `~/.hyp`.
 - The reply gives the pages and the last scratch summary. It names each step marked "Not
   yet run on a real Goal" that ran, and what was not verified.
@@ -216,8 +258,9 @@ them.
   `cut`, `scratch`, `search`, `choice`, `pick`, `page` and `checks-page`. Its header gives
   each usage line, the form of the list file, and each exit code. No HYP_ variable of your
   environment reaches the judge. Python 3 standard library; macOS and Linux.
-- `probe` and `cut` write the form of today's judge (`run`, `floor`). When the judge's form
-  changes, `try` refuses the probe, and both must change with it.
+- `probe`, `search` and `cut` write the example form of the judge built from `main`:
+  `words`, `input/PATH`, `point`, `do`, `look` and `see`. When the judge's form changes,
+  `try` refuses the probe with `unknown section`, and the script must change with it.
 - `cut --store DIR` and `scratch --store DIR` work on a temp copy of DIR, for an example
   with a point. They never write DIR.
 - `switch --list FILE` makes each build again when an earlier `switch --list` made its

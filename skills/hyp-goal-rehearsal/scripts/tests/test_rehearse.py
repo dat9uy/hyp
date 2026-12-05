@@ -14,9 +14,9 @@ REPO = os.path.realpath(os.path.join(HERE, "..", "..", "..", ".."))
 H0 = "#!/bin/sh\necho hello\n"
 TRIAL = '#!/bin/sh\nname=$(cat name 2>/dev/null)\n[ -n "$name" ] || name=nobody\necho "hi, $name"\n'
 HI = ("-- words --\ngreet says hi to the name it reads.\n-- input/name --\nAnn\n"
-      "-- run --\nsh greet.sh\n-- floor: contains --\nhi, Ann\n")
+      "-- look --\nsh greet.sh\n-- see --\nhi, Ann\n")
 QUIET = ("-- words --\ngreet prints no debug text.\n-- input/name --\nAnn\n"
-         "-- run --\nsh greet.sh\n-- floor: contains --\nexit 0\n-- ceiling --\ndebug\n")
+         "-- look --\nsh greet.sh\n-- see --\nexit 0\n-- never see --\ndebug\n")
 LINES = ["--line", "gap: greet says hi to the name it reads", "--line", "guard: greet prints no debug text"]
 
 
@@ -90,6 +90,20 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(rehearse.proquint(bytes([127, 0, 0, 1])), "lusab-babad")
         self.assertEqual(rehearse.proquint(bytes([63, 84, 220, 193])), "gutih-tugad")
 
+    def test_whole_words_match_a_see_as_hyp_holds_it(self):
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, os.path.dirname(SCRIPT))
+        import rehearse
+        w = rehearse.whole_words
+        self.assertTrue(w("hi, Ann\nexit 0\n", "Ann"))
+        self.assertFalse(w("hi, Anna\n", "Ann"))
+        self.assertTrue(w("hi, Anna\nAnn\n", "Ann"))
+        self.assertTrue(w("hi, Ann\n", ", Ann"))  # a text that ends in punctuation needs nothing next to it
+        self.assertFalse(w("x-y\n", "x"))  # - and _ are word runes
+        self.assertFalse(w("h\u00e9llo\n", "h"))  # so is each letter
+        self.assertTrue(w("hi, Ann\nexit 0\n", "Ann\nexit 0"))
+        self.assertTrue(rehearse.seen("exit 0", ["hi", "exit 0"]))
+
     def test_switch_changes_exactly_one_line(self):
         code, out = self.run_script("switch", "trial", "s-one", "--file", "greet.sh",
                                     "--old", 'echo "hi, $name"', "--new", 'echo "yo, $name"')
@@ -100,6 +114,25 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("0 lines of greet.sh equal --old", out)
         self.assertFalse(os.path.exists(os.path.join(self.toy, "s-none")))
+
+    def test_probe_writes_do_steps_and_a_try_prints_the_whole_output(self):
+        code, out = self.run_script("probe", "p-do", "--do", "echo Bo > name", "--do", "true",
+                                    "--look", "sh greet.sh", "--point", "s=0123abcd")
+        self.assertEqual(code, 0, out)
+        text = read(os.path.join(self.toy, "p-do", "line-1", "probe.txtar"))
+        self.assertEqual(text, "-- words --\nA probe. It has no check, so a try prints the whole output.\n"
+                               "-- point: s --\n0123abcd\n-- do --\necho Bo > name\ntrue\n-- look --\nsh greet.sh\n")
+        code, out = self.run_script("probe", "p-run", "--do", "echo Bo > name", "--look", "sh greet.sh")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("try", "--judge", self.judge, "--examples", "p-run", "trial")
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"unchecked draft line-1/probe pair=\w{12} build=\w{12} judge=\w{12}\n"
+                              r"  output: hi, Bo\n  output: exit 0\n")
+        self.assertEqual(out.split("verdicts:\n", 1)[1].splitlines()[1].split(), ["line-1/probe", "unchecked"])
+        code, out = self.run_script("probe", "p-two", "--look", "sh greet.sh\necho x")
+        self.assertEqual(code, 2, out)
+        self.assertIn("--look must be one line", out)
+        self.assertFalse(os.path.exists(os.path.join(self.toy, "p-two")))
 
     def test_try_prints_each_verdict_by_build(self):
         code, out = self.run_script("try", "--judge", self.judge, "--examples", "ex",
@@ -161,7 +194,7 @@ class Rehearse(unittest.TestCase):
         self.assertIn("is the owner's store", out)
 
     def test_search_finds_no_input_and_says_it_proves_nothing(self):
-        code, out = self.run_script("search", "--judge", self.judge, "--run", "sh greet.sh",
+        code, out = self.run_script("search", "--judge", self.judge, "--look", "sh greet.sh",
                                     "--input-path", "name", "--inputs", "inputs-ann",
                                     "--trial", "trial", "--switched", "s-nobody", "--out", "found-none")
         self.assertEqual(code, 1, out)
@@ -169,7 +202,7 @@ class Rehearse(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.toy, "found-none")))
 
     def test_search_pair_pick_and_page(self):
-        code, out = self.run_script("search", "--judge", self.judge, "--run", "sh greet.sh",
+        code, out = self.run_script("search", "--judge", self.judge, "--look", "sh greet.sh",
                                     "--input-path", "name", "--inputs", "inputs",
                                     "--trial", "trial", "--switched", "s-nobody", "--out", "found")
         self.assertEqual(code, 0, out)
@@ -179,7 +212,7 @@ class Rehearse(unittest.TestCase):
                                     "--question", "What does greet say when the name is empty?",
                                     "--note", "The `name` file is empty.")
         self.assertEqual(code, 0, out)
-        code, out = self.run_script("probe", "probe-ann", "--run", "sh greet.sh", "--input", "name=inputs/1")
+        code, out = self.run_script("probe", "probe-ann", "--look", "sh greet.sh", "--input", "name=inputs/1")
         self.assertEqual(code, 0, out)
         code, out = self.run_script("choice", "--judge", self.judge, "--examples", "probe-ann", "--trial", "trial",
                                     "--switched", "s-hey", "--h0", "h0", "--out", "choice-word.json",
@@ -206,7 +239,7 @@ class Rehearse(unittest.TestCase):
         # A probe fails by design, so its choice has no row of verdicts.
         self.assertNotIn('class="verdicts"', sections[0])
         self.assertIn("$ hyp try found trial", a)
-        self.assertRegex(a, r"failed draft line-1/probe example=\w{12} build=\w{12} judge=\w{12}: floor 1: equals \(probe\)")
+        self.assertRegex(a, r"unchecked draft line-1/probe pair=\w{12} build=\w{12} judge=\w{12}\n")
         self.assertIn("  output: hi, nobody\n", a)
         self.assertIn("  output: hi, \n", b)
         self.assertNotIn("output: hi, nobody", b)
@@ -233,7 +266,7 @@ class Rehearse(unittest.TestCase):
                               ("c-same", '[ -n "$name" ] || name=nobody', ":")):
             code, out = self.run_script("switch", "c-trial", dst, "--file", "greet.sh", "--old", old, "--new", new)
             self.assertEqual(code, 0, out)
-        code, out = self.run_script("probe", "c-probe", "--run", "sh greet.sh", "--input", "name=inputs/1")
+        code, out = self.run_script("probe", "c-probe", "--look", "sh greet.sh", "--input", "name=inputs/1")
         self.assertEqual(code, 0, out)
         args = ["cut", "--judge", self.judge, "--examples", "c-probe", "--trial", "c-trial", "--h0", "h0",
                 "--keep", "c-keep", "--break", "line-1=c-hey", "--out", "c-out", "--report", "c-report.json"]
@@ -243,9 +276,9 @@ class Rehearse(unittest.TestCase):
         self.assertIn("line-1/probe: hi, Ann\n    fails on: c-hey", out)
         self.assertIn("mismatches: none", out)
         cut = read(os.path.join(self.toy, "c-out", "line-1", "probe.txtar"))
-        self.assertIn("-- floor: contains --\nhi, Ann\n", cut)
-        self.assertNotIn("(probe)", cut)
-        self.assertIn("sed -E 's/(run)=[0-9a-f]{12}/\\1=H/g'", cut)
+        self.assertIn("-- see --\nhi, Ann\n", cut)
+        self.assertIn("-- look --\n{ sh greet.sh; } >.rehearse-out 2>&1; c=$?; "
+                      "sed -E 's/(run)=[0-9a-f]{12}/\\1=H/g' .rehearse-out; exit $c\n", cut)
         rep = json.loads(read(os.path.join(self.toy, "c-report.json")))
         self.assertEqual(rep["lines"]["line-1"]["checks"][0]["fails_on"], ["c-hey"])
         code, out = self.run_script(*[x if x not in ("c-out", "c-report.json") else x + "2" for x in args],
@@ -298,7 +331,7 @@ class Rehearse(unittest.TestCase):
               json.dumps([{"id": "C1", "what": "The greeting", "said": "hi", "became": "Line-1's check."}]))
         code, out = self.run_script("switch", "--list", "cl.json")
         self.assertEqual(code, 0, out)
-        code, out = self.run_script("probe", "cl-probe", "--run", "sh greet.sh", "--input", "name=inputs/1")
+        code, out = self.run_script("probe", "cl-probe", "--look", "sh greet.sh", "--input", "name=inputs/1")
         self.assertEqual(code, 0, out)
         code, out = self.run_script("cut", "--judge", self.judge, "--examples", "cl-probe", "--list", "cl.json",
                                     "--out", "cl-out", "--report", "cl-report.json")
@@ -328,7 +361,7 @@ class Rehearse(unittest.TestCase):
     def test_page_verdicts_and_table(self):
         rule = os.path.join(self.toy, "rule", "line-1")
         write(os.path.join(rule, "hi.txtar"), HI)
-        write(os.path.join(rule, "ann.txtar"), HI.replace("-- floor: contains --\nhi, Ann", "-- floor: contains --\nAnn"))
+        write(os.path.join(rule, "ann.txtar"), HI.replace("-- see --\nhi, Ann", "-- see --\nAnn"))
         code, out = self.run_script("choice", "--judge", self.judge, "--examples", "rule", "--trial", "trial",
                                     "--switched", "s-hey", "--h0", "h0", "--out", "choice-rule.json",
                                     "--question", "Which word starts the greeting?",
@@ -342,8 +375,8 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(" ".join(visible(row.group(1)).split()).replace(" ,", ","), "A met, met · B met, failed · H0 failed, failed")
         table = re.search(r"<table>.*?</table>", page, flags=re.S).group(0)
         cells = [" ".join(visible(c).split()).replace(" ,", ",") for c in re.findall(r"<tr>(.*?)</tr>", table, flags=re.S)[1:]]
-        self.assertEqual(cells, ["line-1/ann sh greet.sh floor: contains Ann met met failed",
-                                 "line-1/hi sh greet.sh floor: contains hi, Ann met failed failed"])
+        self.assertEqual(cells, ["line-1/ann sh greet.sh see Ann met met failed",
+                                 "line-1/hi sh greet.sh see hi, Ann met failed failed"])
         kb = re.search(r'<pre class="kb">(.*?)</pre>', page, flags=re.S).group(1)
         ka = re.search(r'<pre class="ka">([^~]+?)</pre>', page).group(1)
         # The verdict word that differs is marked on its own, and B's extra output lines are marked whole.

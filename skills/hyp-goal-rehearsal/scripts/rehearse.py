@@ -10,34 +10,39 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
   switch --list FILE
       Make each switched build of the list file (below). When its folder
       exists and an earlier switch --list made it, make each build again.
-  probe DIR --run TEXT [--input PATH=FILE]... [--words TEXT]
-      Write the draft DIR/line-1/probe.txtar. Its only check is the equals
-      floor "(probe)". No output equals it, so a try prints each whole output.
+  probe DIR --look TEXT [--do STEP]... [--input PATH=FILE]... [--point PATH=ID]
+        [--words TEXT]
+      Write the draft DIR/line-1/probe.txtar in the example form: its
+      inputs, at most one point, its do steps, one look, and no check. A try
+      prints it as an unchecked line, with the whole output under it.
   try --judge HYP --examples DIR BUILD...
       Run `hyp try DIR BUILD` on each build, then print a table of verdicts.
+      An example's cell is failed when one of its checks fails.
   cut --judge HYP --examples DIR --trial BUILD --h0 BUILD --keep BUILD...
       --break line-N=BUILD... [--guard line-N]... [--store DIR] --out DIR
       [--report FILE] [--jobs N]
       Compute each line's checks from real output, by one rule. A check is
       output that the trial build and each --keep build print, and that some
-      --break build of its line does not print. On a gap line H0 does not
-      print it; on a --guard line H0 prints it. Write the probes of DIR with
-      those checks to --out, then try --out on every build and print the
-      verdicts. With --store, each try reads a temp copy of DIR's store.
+      --break build of its line does not print, on whole words as a see
+      holds. On a gap line H0 does not print it; on a --guard line H0 prints
+      it. Write the probes of DIR with those checks, each a see, to --out,
+      then try --out on every build and print the verdicts. With --store,
+      each try reads a temp copy of DIR's store.
       --jobs tries that many builds at once (default 1). --list FILE gives
       --trial, --h0, --keep and --break.
   scratch --judge HYP --name NAME --base H0 --words TEXT --line KIND:TEXT...
           --examples DIR --trial BUILD [--switch BUILD]...
-          [--h0-switch line-N=BUILD]... [--store DIR] [--keep DIR]
+          [--h0-switch line-N=BUILD]... [--store DIR] [--keep DIR] [--new-hyp]
       Add the Goal in a new scratch store, run each build, read status and
       name the build of each land line. With --store, the scratch store
       starts as a copy of DIR, for an example with a point; DIR is only
-      read. The store is deleted unless --keep names a new folder. It also
+      read. The store is deleted unless --keep names a new folder. --new-hyp
+      goes to the add, for a judge that no earlier owner act names. It also
       prints the Goal's name by the owner's rule: blank the name in the add
       event, take its sha256, and spell its first 4 bytes as a proquint. That
       name holds only for the same add on the same store, base and hyp.
       --list FILE gives --trial, --base, --switch and --h0-switch.
-  search --judge HYP --run TEXT --input-path PATH --inputs DIR
+  search --judge HYP --look TEXT [--do STEP]... --input-path PATH --inputs DIR
          --trial BUILD --switched BUILD --out DIR
       Try one probe for each file of --inputs on both builds. Write the first
       probe whose output differs to --out.
@@ -73,13 +78,15 @@ No HYP_ variable of the environment reaches the judge. Only `scratch` and
 input, or a cut leaves a --break build that no check fails on; 2 for bad
 arguments; 3 when the judge cannot run.
 """
-import argparse, difflib, html, json, os, re, shlex, shutil, subprocess, sys, tempfile
+import argparse, difflib, html, json, os, re, shlex, shutil, subprocess, sys, tempfile, unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
-PROBE = "(probe)"
-PROBE_WORDS = "A probe. No output equals its check, so a try prints the whole output."
-VERDICT = re.compile(r"^(met|failed) draft (line-\d+/[a-z0-9-]+) example=\w+ build=(\w+) judge=(\w+)", re.M)
-RESULT = re.compile(r"^result \w+: (met|failed) \S+ (line-\d+/[a-z0-9-]+) example=\w+ build=(\w+) judge=\w+", re.M)
+PROBE_WORDS = "A probe. It has no check, so a try prints the whole output."
+# A try prints one line for each check, and an unchecked line for a draft with no check.
+VERDICT = re.compile(r"^(met|failed|unchecked) draft (line-\d+/[a-z0-9-]+) pair=\w+ (?:check=\w+ )?build=(\w+) judge=(\w+)", re.M)
+# A run prints one result line for each check.
+RESULT = re.compile(r"^result \w+: (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=\w+ build=(\w+) judge=\w+", re.M)
+CHECK_SECTIONS = ("see", "never see", "see only")
 LAND = re.compile(r"hyp land \S+ \S+ # build=(\w+)")
 STATE = re.compile(r"^state: (.+)$", re.M)
 ADDED = re.compile(r"added \S+ with H0 build=(\w+)")
@@ -232,7 +239,14 @@ def cmd_switch(a):
 
 # probe
 
-def probe_text(run, inputs, words):
+def one_line(what, text):
+    if not text.strip() or "\n" in text:
+        raise Fail(2, f"{what} must be one line")
+    return text
+
+
+def probe_text(look, do, inputs, words, point=None):
+    """A draft in the example form with no check, so a try prints its whole output."""
     text = f"-- words --\n{words}\n"
     for path, data in inputs:
         if HEADER.search(data):
@@ -240,13 +254,23 @@ def probe_text(run, inputs, words):
         if data and not data.endswith("\n"):
             data += "\n"  # a section ends at a line end
         text += f"-- input/{path} --\n{data}"
-    if not run.endswith("\n"):
-        run += "\n"
-    return text + f"-- run --\n{run}-- floor: equals --\n{PROBE}\n"
+    if point:
+        path, sep, at = point.partition("=")
+        if not sep or not path:
+            raise Fail(2, f"--point {point}: write PATH=ID")
+        text += f"-- point: {path} --\n{one_line('--point ID', at)}\n"
+    if do:
+        text += "-- do --\n" + "".join(one_line("a --do step", s) + "\n" for s in do)
+    return text + f"-- look --\n{one_line('--look', look)}\n"
 
 
-def write_probe(folder, run, inputs, words=PROBE_WORDS):
-    text = probe_text(run, inputs, words)
+def is_probe(text):
+    """Whether a draft has no check."""
+    return not any(n in CHECK_SECTIONS for n, _ in txtar_sections(text))
+
+
+def write_probe(folder, look, do, inputs, words=PROBE_WORDS, point=None):
+    text = probe_text(look, do, inputs, words, point)
     new_folder(folder, "a probe")
     os.makedirs(os.path.join(folder, "line-1"))
     with open(os.path.join(folder, "line-1", "probe.txtar"), "w", encoding="utf-8") as f:
@@ -268,7 +292,7 @@ def cmd_probe(a):
         if not sep:
             raise Fail(2, f"--input {spec}: write PATH=FILE")
         inputs.append((path, read_text(src)))
-    write_probe(a.dir, a.run, inputs, a.words)
+    write_probe(a.dir, a.look, a.do, inputs, a.words, a.point)
     print(f"wrote {os.path.join(a.dir, 'line-1', 'probe.txtar')}")
 
 
@@ -280,6 +304,14 @@ def table(rows):
         print("  " + "  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
 
 
+def key_verdicts(out):
+    """One verdict for each example of a try: failed when one check fails, met when each is met."""
+    got = {}
+    for verdict, key, _, _ in VERDICT.findall(out):
+        got.setdefault(key, set()).add(verdict)
+    return {k: next(v for v in ("failed", "met", "unchecked") if v in vs) for k, vs in got.items()}
+
+
 def cmd_try(a):
     judge = judge_path(a.judge)
     cells, refused = {}, set()
@@ -289,7 +321,7 @@ def cmd_try(a):
         print(block(args, out, code))
         if code != 0:
             refused.add(b)
-        for verdict, key, _, _ in VERDICT.findall(out):
+        for key, verdict in key_verdicts(out).items():
             cells.setdefault(key, {})[b] = verdict
     print("verdicts:")
     rows = [["example"] + a.builds]
@@ -303,13 +335,14 @@ def cmd_try(a):
 
 # cut
 
-TRY_HEAD = re.compile(r"^(met|failed) draft (line-(\d+)/[a-z0-9-]+) ")
-WORD = r"[A-Za-z0-9_-]"
-FLOOR = re.compile(r"\n-- (floor: (equals|contains)|ceiling) --\n")
+TRY_HEAD = re.compile(r"^(met|failed|unchecked) draft (line-(\d+)/[a-z0-9-]+) ")
 
 
 def try_blocks(judge, examples, build, store):
-    """Try the probes of examples on build; give {key: output lines} and {key: verdict}."""
+    """Try the drafts of examples on build; give {key: output lines} and {key: verdict}.
+
+    A key's output is the first block of output lines under one of its lines:
+    an unchecked line, or a failed one. Each failed check repeats the output."""
     with tempfile.TemporaryDirectory() as tmp:
         s = None
         if store:
@@ -319,24 +352,48 @@ def try_blocks(judge, examples, build, store):
         out = out.replace(tmp, "TMP")
     if code not in (0, 1):
         raise Fail(3, f"hyp try {examples} {build} exits {code}:\n{out}")
-    lines, verdicts, key = {}, {}, None
+    lines, key = {}, None
     for ln in out.splitlines():
         m = TRY_HEAD.match(ln)
         if m:
-            key = m.group(2)
-            lines[key], verdicts[key] = [], m.group(1)
+            key = m.group(2) if m.group(2) not in lines else None
+            if key:
+                lines[key] = []
         elif key and ln.startswith("  output: "):
             lines[key].append(ln[len("  output: "):])
-    return lines, verdicts
+    return lines, key_verdicts(out)
 
 
 def toks(s):
     return [x for x in re.split(r"(\s+|=|:|,)", s) if x]
 
 
+def is_word(ch):
+    """A word rune as hyp reads one: a letter, a digit, _ or -."""
+    cat = unicodedata.category(ch)
+    return cat[0] == "L" or cat == "Nd" or ch in "_-"
+
+
+def whole_words(s, text):
+    """Whether text is in s with no word running on past either end, as a see holds.
+
+    An end of text that is no word rune needs nothing next to it."""
+    if not text:
+        return False
+    first, last, i = is_word(text[0]), is_word(text[-1]), 0
+    while True:
+        at = s.find(text, i)
+        if at < 0:
+            return False
+        end = at + len(text)
+        if (at == 0 or not first or not is_word(s[at - 1])) and (end == len(s) or not last or not is_word(s[end])):
+            return True
+        i = at + 1
+
+
 def seen(text, lines):
-    """Whether lines hold text, with no word letter just before or after it."""
-    return re.search(rf"(?<!{WORD}){re.escape(text)}(?!{WORD})", "\n".join(lines)) is not None
+    """Whether the output of lines holds text as a see holds it."""
+    return whole_words("\n".join(lines) + "\n", text)
 
 
 def masked(keys, lines):
@@ -374,7 +431,7 @@ def line_cut(probes, guard):
     cands, kills = [], {}
 
     def keep(c, key, h0, bs):
-        if not c or not re.search(WORD, c) or (key, c) in kills or seen(c, h0) != guard:
+        if not c or not any(map(is_word, c)) or (key, c) in kills or seen(c, h0) != guard:
             return
         k = {b for b, bl in bs.items() if not seen(c, bl)}
         if k:
@@ -415,15 +472,30 @@ def line_cut(probes, guard):
     return [(key, c, sorted(kills[(key, c)])) for key, c in picked], sorted(left)
 
 
+MASK_OUT = ".rehearse-out"
+
+
+def mask_look(look, keys):
+    """One look line that prints what look prints, with the 12-hex value after each KEY= masked as KEY=H.
+
+    It keeps the look's exit code, so the output still ends with the same exit line."""
+    pat = "s/(" + "|".join(sorted(keys)) + ")=[0-9a-f]{12}/\\1=H/g"
+    look = look.rstrip().rstrip(";").rstrip()
+    group = f"{{ {look} }}" if look.endswith("&") else f"{{ {look}; }}"
+    return f"{group} >{MASK_OUT} 2>&1; c=$?; sed -E '{pat}' {MASK_OUT}; exit $c"
+
+
 def cut_probe(text, checks, keys):
-    """The probe text with its run masked and its floor replaced by the checks."""
-    head, sep, run = text.rpartition("\n-- run --\n")
-    if not sep:
-        raise Fail(2, "a probe has no run section")
-    run = FLOOR.split(run, maxsplit=1)[0]
+    """The probe text with its look masked and each check added as a see."""
+    if not is_probe(text):
+        raise Fail(2, "a probe for the cut must have no check")
+    head, sep, rest = text.rpartition("\n-- look --\n")
+    if not sep or HEADER.search(rest):
+        raise Fail(2, "a probe for the cut must end with its look section")
+    look = rest.rstrip("\n")
     if keys:
-        run = "{\n" + run + ("" if run.endswith("\n") else "\n") + "} 2>&1 | sed -E 's/(" + "|".join(sorted(keys)) + ")=[0-9a-f]{12}/\\1=H/g'"
-    return head + sep + run.rstrip("\n") + "\n" + "".join(f"-- floor: contains --\n{c}\n" for c in checks)
+        look = mask_look(look, keys)
+    return head + sep + look + "\n" + "".join(f"-- see --\n{c}\n" for c in checks)
 
 
 def cmd_cut(a):
@@ -586,7 +658,7 @@ def scratch(a, judge, store, kinds, h0_switches):
     args = ["add", a.name, "--base", a.base, "--words", a.words]
     for ln in a.line:
         args += ["--line", ln]
-    args += ["--examples", a.examples]
+    args += ["--examples", a.examples] + (["--new-hyp"] if a.new_hyp else [])
     out, code = hyp(judge, args, store, "owner")
     print(block(args, out, code))
     if code != 0:
@@ -606,7 +678,7 @@ def scratch(a, judge, store, kinds, h0_switches):
         results = RESULT.findall(out)
         ran.append({"role": role, "path": path, "line": line, "code": code,
                     "hash": results[0][2] if results else None,
-                    "failed": [r[1] for r in results if r[0] == "failed"]})
+                    "failed": list(dict.fromkeys(r[1] for r in results if r[0] == "failed"))})
     args = ["status", a.name]
     out, code = hyp(judge, args, store, "rehearsal")
     print(block(args, out, code))
@@ -671,7 +743,7 @@ def cmd_search(a):
     def look(build, data):
         count[0] += 1
         folder = os.path.join(tmp, f"p{count[0]}")
-        write_probe(folder, a.run, [(a.input_path, data)])
+        write_probe(folder, a.look, a.do, [(a.input_path, data)])
         out, code = hyp(judge, ["try", folder, build])
         if code != 0:
             raise Fail(1, f"the try was refused on {build}:\n{out}")
@@ -680,7 +752,7 @@ def cmd_search(a):
     try:
         first = read_text(os.path.join(a.inputs, names[0]))
         if not HEADER.search(first) and look(a.trial, first) != look(a.trial, first):
-            print("The run prints another output on each run of the trial build. A search cannot compare it.")
+            print("The look prints another output on each try of the trial build. A search cannot compare it.")
             return 1
         for i, n in enumerate(names, 1):
             data = read_text(os.path.join(a.inputs, n))
@@ -688,7 +760,7 @@ def cmd_search(a):
                 print(f"skipped {n}: it holds a line that reads as a section header")
                 continue
             if look(a.trial, data) != look(a.switched, data):
-                write_probe(a.out, a.run, [(a.input_path, data)])
+                write_probe(a.out, a.look, a.do, [(a.input_path, data)])
                 print(f"Input {n}, {i} of {len(names)}, separates the two builds. The probe is in {a.out}.\n")
                 for b in (a.trial, a.switched):
                     args = ["try", a.out, b]
@@ -855,12 +927,12 @@ def code(s):
 def term(s):
     s = esc(s)
     s = re.sub(r"^(met draft.*)$", r'<span class="met">\1</span>', s, flags=re.M)
+    s = re.sub(r"^(unchecked draft.*)$", r'<span class="unchecked">\1</span>', s, flags=re.M)
     return re.sub(r"^(failed draft.*)$", r'<span class="failed">\1</span>', s, flags=re.M)
 
 
 LINE_VERDICT = re.compile(r"(met|failed|unchecked) draft (line-\d+/\S+)")
 RUN_HASH = re.compile(r"\b(build|judge)=[0-9a-f]+")
-CHECK_SECTIONS = ("see", "never see", "see only", "ceiling")
 
 
 def verdict_of(line):
@@ -929,7 +1001,7 @@ def txtar_sections(text):
 
 
 def example_table(draft, sides):
-    """One row per example: its look, its checks, and the verdicts of A, B and H0."""
+    """One row per example: its do and look, its checks, and the verdicts of A, B and H0."""
     per = {}
     for key in ("A", "B", "H0"):
         for line in sides[key]["lines"].splitlines():
@@ -940,8 +1012,8 @@ def example_table(draft, sides):
     for f in draft:
         name = re.sub(r"\.txtar$", "", f["path"])
         secs = txtar_sections(f["text"])
-        look = "; ".join(b for n, b in secs if n in ("look", "run"))
-        checks = "; ".join(f"{n} {b}" for n, b in secs if n in CHECK_SECTIONS or n.startswith("floor"))
+        look = "; ".join(b.replace("\n", "; ") for n, b in secs if n in ("do", "look"))
+        checks = "; ".join(f"{n} {b}" for n, b in secs if n in CHECK_SECTIONS)
         cells = "".join(f'<td class="v {" ".join(per.get(name, {}).get(k, []))}">{", ".join(per.get(name, {}).get(k, [])) or "none"}</td>'
                         for k in ("A", "B", "H0"))
         rows.append(f"<tr><td><code>{esc(name)}</code></td><td><code>{esc(look)}</code></td><td><code>{esc(checks)}</code></td>{cells}</tr>")
@@ -969,7 +1041,7 @@ def page_head(title):
 def cmd_page(a):
     recs = [load_choice(p) for p in a.choices]
     goal, app = esc(a.goal), esc(a.app)
-    probe = any(f"-- floor: equals --\n{PROBE}\n" in f["text"] for r in recs for f in r["draft"])
+    probe = any(is_probe(f["text"]) for r in recs for f in r["draft"])
     judges = ", ".join(dict.fromkeys(filter(None, [hashes(recs, s, "judge") for s in ("A", "B", "H0")])))
     a_hash, h0_hash = hashes(recs, "A"), hashes(recs, "H0")
     w = page_head(f"{a.goal} output picks") + [f"<h1>{goal} output picks</h1>"]
@@ -979,8 +1051,8 @@ def cmd_page(a):
             "You pick the output you want, and a check cut from it becomes an example. "
             "A row of verdicts heads each choice, and a mark shows each line and word that differs between A and B.")
     if probe:
-        lede += (" The agent wrote only each run and its inputs. "
-                 f"No output equals the check <code>{PROBE}</code>, so each try prints the whole output.")
+        lede += (" The agent wrote only how to look: each do, look and input. "
+                 "A draft with no check prints as an unchecked line, with the whole output under it.")
     w.append(f'<p class="lede">{lede}</p>')
     w.append('<dl class="src">')
     w.append("<dt>A</dt><dd>The trial build" + (f", <code>build={esc(a_hash)}</code>" if a_hash else "")
@@ -1009,7 +1081,7 @@ def cmd_page(a):
             w.append(f'<p class="of">Follows from: {code(r["of"])}</p>')
         if r.get("note"):
             w.append(f'<p class="note">{code(r["note"])}</p>')
-        probed = all(f"-- floor: equals --\n{PROBE}\n" in f["text"] for f in r["draft"])
+        probed = all(is_probe(f["text"]) for f in r["draft"])
         if not probed:
             w.append(verdict_row(s))
         ha, hb = marked(s["A"]["lines"].splitlines(), s["B"]["lines"].splitlines())
@@ -1115,7 +1187,8 @@ def main(argv=None):
     p.set_defaults(func=cmd_switch)
 
     p = sub.add_parser("probe")
-    p.add_argument("dir"); p.add_argument("--run", required=True)
+    p.add_argument("dir"); p.add_argument("--look", required=True)
+    p.add_argument("--do", action="append", default=[]); p.add_argument("--point")
     p.add_argument("--input", action="append", default=[]); p.add_argument("--words", default=PROBE_WORDS)
     p.set_defaults(func=cmd_probe)
 
@@ -1143,6 +1216,7 @@ def main(argv=None):
     p.add_argument("--switch", action="append", default=[])
     p.add_argument("--h0-switch", action="append", default=[])
     p.add_argument("--store"); p.add_argument("--keep")
+    p.add_argument("--new-hyp", action="store_true")
     p.set_defaults(func=cmd_scratch)
 
     p = sub.add_parser("checks-page")
@@ -1153,8 +1227,9 @@ def main(argv=None):
     p.set_defaults(func=cmd_checks_page)
 
     p = sub.add_parser("search")
-    for f in ("--judge", "--run", "--input-path", "--inputs", "--trial", "--switched", "--out"):
+    for f in ("--judge", "--look", "--input-path", "--inputs", "--trial", "--switched", "--out"):
         p.add_argument(f, required=True)
+    p.add_argument("--do", action="append", default=[])
     p.set_defaults(func=cmd_search)
 
     p = sub.add_parser("choice")
