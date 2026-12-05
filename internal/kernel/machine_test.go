@@ -843,6 +843,12 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 	if r.code != 1 || strings.Count("\n"+r.out, "\npast ") != 2 || !strings.Contains(r.err, "refused: no Goal named kernel") {
 		t.Fatalf("refused status: %d %q %q, want two past lines", r.code, r.out, r.err)
 	}
+	for _, args := range [][]string{{"status", "--when", "abc"}, {"show", "abc"}} {
+		r = do(fx, world, "store", "", hyp1, args...)
+		if r.code != 2 || strings.Count("\n"+r.out, "\npast ") != 2 {
+			t.Fatalf("%v: %d %q %q, want two past lines", args, r.code, r.out, r.err)
+		}
+	}
 	if a := do(fx, world, "store", "owner", hyp1, "add", "kernel", "--base", "h0", "--words", "w", "--line", "gap: hi", "--examples", "ext"); a.code != 0 {
 		t.Fatalf("add of a skipped name: %d %q", a.code, a.err)
 	}

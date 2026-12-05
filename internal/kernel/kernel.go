@@ -494,6 +494,7 @@ func (k *K) readStore() (*Store, error) {
 // error the read ends with after it prints: a past line or a file that does
 // not decode.
 func (k *K) readView(st *Store, when string) (*View, error, error) {
+	k.past = st.Past
 	if when != "" {
 		var acts []string
 		for _, l := range st.Lists {
@@ -506,10 +507,8 @@ func (k *K) readView(st *Store, when string) (*View, error, error) {
 		if n > 1 {
 			return nil, nil, badArg("%s names more than one", when)
 		}
-		k.past = st.Past
 		return st.view(st.indexOf(id), true), nil, nil
 	}
-	k.past = st.Past
 	if i, why := st.whole(); i >= 0 {
 		var past []string
 		for _, l := range st.Lists[i:] {
@@ -686,6 +685,7 @@ func cmdShow(k *K, args []string) error {
 	if err != nil {
 		return err
 	}
+	k.past = st.Past // a show that names nothing still prints its past lines
 	exs := st.exampleBytes()
 	var cands []string
 	for id := range st.Events {
