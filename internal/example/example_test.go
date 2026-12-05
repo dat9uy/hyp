@@ -78,4 +78,9 @@ func TestPairLeavesOutWordsAndChecks(t *testing.T) {
 	if a.Checks[0].Hash() != c.Checks[0].Hash() || a.Checks[0].Hash() == b.Checks[0].Hash() {
 		t.Fatal("the check hash reads more than the check")
 	}
+	d, _ := Parse([]byte("-- words --\nw\n-- look --\ny\n-- see --\nonly hi\n"))
+	e, _ := Parse([]byte("-- words --\nw\n-- look --\ny\n-- see only --\nhi\n"))
+	if d.Checks[0].Hash() == e.Checks[0].Hash() {
+		t.Fatal("a see of \"only hi\" and a see only of \"hi\" get one check hash")
+	}
 }

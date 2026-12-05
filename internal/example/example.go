@@ -241,8 +241,11 @@ func escape(s string) string { return strings.ReplaceAll(s, "\n", `\n`) }
 // String is the check text: its section name, a space, then its text.
 func (c Check) String() string { return c.Kind.Section() + " " + c.Text }
 
-// Hash names the check by its kind and text alone.
-func (c Check) Hash() string { return files.Sum([]byte("hyp check\n" + c.String() + "\n")) }
+// Hash names the check by its kind and text alone. The kind has a line of
+// its own, so a see of "only hi" and a see only of "hi" get two hashes.
+func (c Check) Hash() string {
+	return files.Sum([]byte("hyp check\n" + c.Kind.Section() + "\n" + c.Text + "\n"))
+}
 
 // Pair names the do + look pair by hash: the inputs and the point it runs
 // on, its do steps and its look. The words and the checks stay out.

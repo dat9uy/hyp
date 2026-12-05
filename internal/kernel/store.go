@@ -325,7 +325,18 @@ func loadStore(dir string) (*Store, error) {
 		l := &List{Act: id, Hyp: s.Events[id].Hyp, Paths: s.sortedFiles(), Virtual: true}
 		l.index()
 		s.ListOf[id] = l
-		s.Lists = append(s.Lists, l)
+		// Each act repairs a cut act before its own list, so a list that
+		// names a cut act's event comes after it only when hyp skips the cut
+		// act. The cut act then takes its place before that list, in the
+		// Goal it was part of.
+		at := len(s.Lists)
+		for i, r := range s.Lists {
+			if !r.Virtual && r.set[dirEvents+"/"+id] {
+				at = i
+				break
+			}
+		}
+		s.Lists = append(s.Lists[:at], append([]*List{l}, s.Lists[at:]...)...)
 	}
 	s.skip()
 	return s, nil

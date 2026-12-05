@@ -42,6 +42,7 @@ type K struct {
 
 	out    bytes.Buffer
 	writes int
+	past   []string // the past lines of the store a read views
 }
 
 // FromOS makes a K from the process: its environment and its executable.
@@ -87,6 +88,7 @@ func envFail(format string, a ...any) error {
 func (k *K) Main(args []string) int {
 	k.out.Reset()
 	k.writes = 0
+	k.past = nil
 	var err error
 	switch {
 	case len(args) == 0:
@@ -114,15 +116,30 @@ func (k *K) Main(args []string) int {
 			ee = &exitError{code: 3, msg: "hyp: " + err.Error()}
 		}
 	}
+	// Each line after the output starts a line of its own, even when the
+	// output does not end in a newline.
+	open := false
 	if code == 0 || code == 3 {
 		k.Out.Write(k.out.Bytes())
+		open = k.out.Len() > 0 && !bytes.HasSuffix(k.out.Bytes(), []byte("\n"))
+	}
+	toOut := func(s string) {
+		if open {
+			fmt.Fprintln(k.Out)
+			open = false
+		}
+		fmt.Fprintln(k.Out, s)
+	}
+	// A read prints the past line of each act it skips, whatever it ends with.
+	for _, p := range k.past {
+		toOut(p)
 	}
 	if ee != nil && ee.msg != "" {
-		w := k.Err
 		if ee.stdout {
-			w = k.Out
+			toOut(ee.msg)
+		} else {
+			fmt.Fprintln(k.Err, ee.msg)
 		}
-		fmt.Fprintln(w, ee.msg)
 	}
 	return code
 }
@@ -489,8 +506,10 @@ func (k *K) readView(st *Store, when string) (*View, error, error) {
 		if n > 1 {
 			return nil, nil, badArg("%s names more than one", when)
 		}
-		return st.view(st.indexOf(id), true), skipped(st, nil), nil
+		k.past = st.Past
+		return st.view(st.indexOf(id), true), nil, nil
 	}
+	k.past = st.Past
 	if i, why := st.whole(); i >= 0 {
 		var past []string
 		for _, l := range st.Lists[i:] {
@@ -500,27 +519,13 @@ func (k *K) readView(st *Store, when string) (*View, error, error) {
 			past = append(past, fmt.Sprintf("past %s: hyp=%s: %s", short(l.Act), short(l.Hyp), why))
 		}
 		var trail error = &exitError{code: 3, stdout: true, msg: strings.Join(past, "\n")}
-		return st.view(i-1, true), skipped(st, trail), nil
+		return st.view(i-1, true), trail, nil
 	}
 	v := st.view(len(st.Lists)-1, false)
 	if p := st.unlistedBad(); p != "" {
-		return v, skipped(st, envFail("%s does not decode", p)), nil
+		return v, envFail("%s does not decode", p), nil
 	}
-	return v, skipped(st, nil), nil
-}
-
-// skipped puts the past line of each act the read skips before the error a
-// read ends with. With no such error, the read prints them and exits 0.
-func skipped(st *Store, trail error) error {
-	if len(st.Past) == 0 {
-		return trail
-	}
-	msg := strings.Join(st.Past, "\n")
-	var ee *exitError
-	if trail == nil || !errors.As(trail, &ee) {
-		return &exitError{code: 0, stdout: true, msg: msg}
-	}
-	return &exitError{code: ee.code, stdout: true, msg: msg + "\n" + ee.msg}
+	return v, nil, nil
 }
 
 func (k *K) whenLine(v *View) string {

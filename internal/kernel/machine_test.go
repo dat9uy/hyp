@@ -817,6 +817,52 @@ func TestSkipUnreadableActs(t *testing.T) {
 	}
 }
 
+// TestSkippedReadsKeepPastLines: a read that is refused, or whose output
+// ends with no newline, still prints each past line on a line of its own.
+// A cut act of a skipped Goal stays skipped after a new add of its name.
+func TestSkippedReadsKeepPastLines(t *testing.T) {
+	fx := fixture(t)
+	world := t.TempDir()
+	store := filepath.Join(world, "store")
+	old := []byte("-- words --\nw\n-- run --\ncat greeting\n-- floor: contains --\nhi\n")
+	add := newEvent(&Event{Kind: "add", Name: "kernel", Words: "w", Lines: []LineDef{{Kind: "gap", Text: "x"}}, H0: buildHash(gH0),
+		Examples: []ExampleRef{{Key: "line-1/a", Hash: files.Sum(old), Data: old}}, Hyp: hyp2.Hash})
+	k := &K{Store: store, NoSync: true}
+	if err := k.writeFile(store, add.path(), add.encode()); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.writeList(store, add.ID, hyp2.Hash); err != nil {
+		t.Fatal(err)
+	}
+	// A land of kernel with no list: a cut act.
+	land := newEvent(&Event{Kind: "land", Name: "kernel", Build: buildHash(gH0), Hyp: hyp2.Hash})
+	if err := k.writeFile(store, land.path(), land.encode()); err != nil {
+		t.Fatal(err)
+	}
+	r := do(fx, world, "store", "", hyp1, "status", "kernel")
+	if r.code != 1 || strings.Count("\n"+r.out, "\npast ") != 2 || !strings.Contains(r.err, "refused: no Goal named kernel") {
+		t.Fatalf("refused status: %d %q %q, want two past lines", r.code, r.out, r.err)
+	}
+	if a := do(fx, world, "store", "owner", hyp1, "add", "kernel", "--base", "h0", "--words", "w", "--line", "gap: hi", "--examples", "ext"); a.code != 0 {
+		t.Fatalf("add of a skipped name: %d %q", a.code, a.err)
+	}
+	r = do(fx, world, "store", "", hyp1, "status", "kernel")
+	if r.code != 0 || !strings.Contains(r.out, "state: open no candidate\n") || strings.Contains(r.out, "land ") {
+		t.Fatalf("status of the new kernel: %d %q %q", r.code, r.out, r.err)
+	}
+	nonl := []byte("-- words --\nw\n-- look --\ncat greeting\n-- see --\nhi")
+	ex := filepath.Join(world, "nonl", "line-1", "hi.txtar")
+	os.MkdirAll(filepath.Dir(ex), 0o755)
+	os.WriteFile(ex, nonl, 0o644)
+	if a := do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--examples", filepath.Join(world, "nonl")); a.code != 0 {
+		t.Fatalf("add greet: %d %q", a.code, a.err)
+	}
+	r = do(fx, world, "store", "", hyp1, "show", files.Sum(nonl)[:12])
+	if r.code != 0 || !strings.Contains(r.out, "\n-- see --\nhi\npast ") || strings.Count(r.out, "\npast ") != 2 {
+		t.Fatalf("show of an example with no final newline: %d %q %q", r.code, r.out, r.err)
+	}
+}
+
 // TestActPrintsChecksInOrder adds an example of several checks: the add
 // prints its results in the order of the checks.
 func TestActPrintsChecksInOrder(t *testing.T) {

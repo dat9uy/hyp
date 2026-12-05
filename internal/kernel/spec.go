@@ -194,7 +194,7 @@ var rules = [][2]string{
 	{"when", "a read filters the events, computes the state, then filters the lines; --when ID keeps only the events of that act's list"},
 	{"kept", "the store keeps H0 at each add, the landed build at each land, and the hyp of each owner act; get gives each one back"},
 	{"ready", "each ready line names its store as HYP_STORE=S, as given; in a clone, status offers only the run"},
-	{"skip", "hyp skips each owner act that it cannot read, with every act of that act's Goal; a read prints one past line for each act it skips, and exits 0; a skipped act is gone for every read and act"},
+	{"skip", "hyp skips each owner act that it cannot read, with every act of that act's Goal; a read prints one past line for each act it skips, even when it is refused, and a skip alone exits 0; a skipped act is gone for every read and act"},
 }
 
 // The line forms. The printing functions fill these in.
@@ -227,7 +227,7 @@ var prints = [][2]string{
 	{"output", fmtOutput + ", indented under a failed or unchecked draft, once for each line of its output"},
 	{"ready", fmtReady + ", indented under allowed:, once for each act that status offers"},
 	{"when", "when: ID + N results, hyp=H; with --when, when: ID, hyp=H; on a store with no act, when: no acts, hyp=H"},
-	{"past", "past ID: hyp=H: FILE is absent, or past ID: hyp=H: FILE does not decode, after the other lines of a read"},
+	{"past", "past ID: hyp=H: FILE is absent, or past ID: hyp=H: FILE does not decode, after the other lines of a read, each on a line of its own"},
 }
 
 // Spec is the text hyp spec prints. Each row holds one clause: a text of
