@@ -6,3 +6,5 @@
 .*-scratch
 /plans/
 .agentkit/
+/judge/
+/ex-*/
