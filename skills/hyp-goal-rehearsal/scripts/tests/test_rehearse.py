@@ -90,6 +90,28 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(rehearse.proquint(bytes([127, 0, 0, 1])), "lusab-babad")
         self.assertEqual(rehearse.proquint(bytes([63, 84, 220, 193])), "gutih-tugad")
 
+    def test_marks_compare_hashes_and_names_by_first_appearance(self):
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, os.path.dirname(SCRIPT))
+        import rehearse
+        marks = lambda h: [html.unescape(m) for m in re.findall(r"<mark>(.*?)</mark>", h)]
+        # Each build makes its own ids, hashes and names: values alone mark nothing.
+        a, b = rehearse.marked(["add 70956292a0e2: added hahij-jabas with H0 hyp=82e49e52242d"],
+                               ["add b6e8647a494e: added rotab-vofur with H0 hyp=5a906f8be01d"])
+        self.assertEqual((marks(a), marks(b)), ([], []))
+        # A name in the refusal is new; the add then takes a second name, not the first.
+        a, b = rehearse.marked(["refused: form: line-1/hello has no check",
+                                "add 70956292a0e2: added hahij-jabas with H0 hyp=82e49e52242d"],
+                               ["refused: form: zujag-zihat line-1/hello has no check",
+                                "add b6e8647a494e: added rotab-vofur with H0 hyp=5a906f8be01d"])
+        self.assertEqual(marks(a), ["hahij-jabas"])
+        self.assertEqual(marks(b), ["zujag-zihat", "rotab-vofur"])
+        # Two lines that are not alike are marked whole, not word by word.
+        a, b = rehearse.marked(["  output: when: b99975ff57aa + 0 results, hyp=82e49e52242d"],
+                               ["  output: refused: no Goal named diroh-tatir"])
+        self.assertEqual(marks(a), ["  output: when: b99975ff57aa + 0 results, hyp=82e49e52242d"])
+        self.assertEqual(marks(b), ["  output: refused: no Goal named diroh-tatir"])
+
     def test_whole_words_match_a_see_as_hyp_holds_it(self):
         sys.dont_write_bytecode = True
         sys.path.insert(0, os.path.dirname(SCRIPT))
@@ -277,6 +299,21 @@ class Rehearse(unittest.TestCase):
         page = read(os.path.join(self.toy, "picks.html"))
         self.assertIn("Your pick: A, hi, nobody.", page)
         self.assertEqual(page.count("Your pick: not given yet."), 1)
+        self.assertIn("build · trial build", page)
+        # Each side has a name the owner can type in a pick: build, the switched build's folder, H0.
+        self.assertIn("s-nobody · switched build", page)
+        self.assertIn("The change, s-nobody against build:", page)
+        self.assertIsNone(re.search(r">(A|B) ·|\bA and B\b", page))
+
+        # From a /goal pull request, A is the builder's candidate, not an agent's trial build.
+        code, out = self.run_script("page", "--goal", "greet", "--app", "greet", "--pr", "7",
+                                    "--out", "pr.html", "choice-empty.json")
+        self.assertEqual(code, 0, out)
+        page = read(os.path.join(self.toy, "pr.html"))
+        self.assertIn("The candidate of pull request #7", page)
+        self.assertIn("build · candidate", page)
+        self.assertNotIn("trial build", page)
+        self.assertNotIn("An agent wrote it", page)
 
     def test_cut_keeps_what_every_keeping_build_prints_and_a_break_does_not(self):
         tagged = TRIAL + 'echo "run=0123456789ab"\n'
@@ -392,7 +429,7 @@ class Rehearse(unittest.TestCase):
         page = read(os.path.join(self.toy, "rule.html"))
         row = re.search(r'<p class="verdicts">(.*?)</p>', page, flags=re.S)
         self.assertIsNotNone(row, page)
-        self.assertEqual(" ".join(visible(row.group(1)).split()).replace(" ,", ","), "A met, met · B met, failed · H0 failed, failed")
+        self.assertEqual(" ".join(visible(row.group(1)).split()).replace(" ,", ","), "build met, met · s-hey met, failed · H0 failed, failed")
         table = re.search(r"<table>.*?</table>", page, flags=re.S).group(0)
         cells = [" ".join(visible(c).split()).replace(" ,", ",") for c in re.findall(r"<tr>(.*?)</tr>", table, flags=re.S)[1:]]
         self.assertEqual(cells, ["line-1/ann sh greet.sh see Ann met met failed",

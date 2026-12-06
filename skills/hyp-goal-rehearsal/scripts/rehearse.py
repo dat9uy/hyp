@@ -42,7 +42,8 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       goes to the add, for a judge that no earlier owner act names. It also
       prints the Goal's name by the owner's rule: blank the name in the add
       event, take its sha256, and spell its first 4 bytes as a proquint. That
-      name holds only for the same add on the same store, base and hyp.
+      name holds only for the same add: the same words, lines, examples, base,
+      hyp and flags.
       --list FILE gives --trial, --base, --switch and --h0-switch.
   search --judge HYP --look TEXT [--do STEP]... --input-path PATH --inputs DIR
          --trial BUILD --switched BUILD --out DIR
@@ -51,10 +52,15 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
   choice --judge HYP --examples DIR --trial BUILD --switched BUILD --h0 BUILD
        --question TEXT [--note TEXT] --out CHOICE.json
       Try one draft on the three builds and keep the lines and the change.
+      --trial is `build`: the build that prints what the Goal wants now. The
+      page names the switched build by the last part of its folder, such as s2.
   pick CHOICE.json --words TEXT
       Keep the owner's answer, as given, in the choice file.
-  page --goal NAME [--app NAME] --out PAGE.html CHOICE.json...
-      Write the owner's picks page from the choice files.
+  page --goal NAME [--app NAME] [--pr N] --out PAGE.html CHOICE.json...
+      Write the owner's picks page from the choice files, numbered in the
+      order given. The owner picks as N=build, N=NAME of a switched build, or
+      N="words". With --pr, `build` is the candidate of /goal pull request N,
+      not a trial build.
   checks-page --report CUT.json --list FILE --goal NAME --words TEXT
               --line KIND:TEXT... [--answers FILE] --out PAGE.html
       Write the owner's checks page from a cut report: each line, its
@@ -840,10 +846,11 @@ def cmd_choice(a):
     out, _ = hyp(judge, ["version"])
     version = out.split()
     sides = {}
+    names = {"A": "build", "B": switched_name(a.switched), "H0": "H0"}
     for key, build in (("A", a.trial), ("B", a.switched), ("H0", a.h0)):
         args = ["try", a.examples, build]
         out, code = hyp(judge, args)
-        print(f"== {key}\n{block(args, out, code)}")
+        print(f"== {names[key]}\n{block(args, out, code)}")
         m = VERDICT.search(out)
         sides[key] = {"build": build, "hash": m.group(3) if m else None, "judge": m.group(4) if m else None,
                       "lines": block(args, out, code)}
@@ -853,7 +860,7 @@ def cmd_choice(a):
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=1, ensure_ascii=False)
         f.write("\n")
-    print("change, B against A:\n" + "\n".join("  " + ln for ln in rec["change"]))
+    print(f"change, {names['B']} against build:\n" + "\n".join("  " + ln for ln in rec["change"]))
     print(f"wrote {a.out}")
 
 
@@ -966,9 +973,36 @@ def paint(line, marks=None):
     return f'<span class="{cls}">{body}</span>' if cls else body
 
 
+HASH_VALUE = re.compile(r"\b[0-9a-f]{12,64}\b")
+C, V = "[bdfghjklmnprstvz]", "[aiou]"
+NAME_VALUE = re.compile(rf"\b{C}{V}{C}{V}{C}-{C}{V}{C}{V}{C}\b")
+
+
+def numbering(lines):
+    """Number each hash and each proquint name of one side by its first appearance, one count for each kind."""
+    seen = {}
+    for line in lines:
+        for kind, rx in (("h", HASH_VALUE), ("n", NAME_VALUE)):
+            for v in rx.findall(norm(line)):
+                if v not in seen:
+                    seen[v] = f"{kind}{sum(1 for k in seen.values() if k[0] == kind) + 1}"
+    return seen
+
+
+def canon(s, seen):
+    """A line or a word with each value it holds replaced by its number on its own side."""
+    s = norm(s)
+    for rx in (HASH_VALUE, NAME_VALUE):
+        s = rx.sub(lambda m: "#" + seen.get(m.group(0), "?"), s)
+    return s
+
+
 def marked(xs, ys):
-    """A's and B's try lines as HTML, with each line and word that differs between them marked."""
-    sm = difflib.SequenceMatcher(a=[norm(x) for x in xs], b=[norm(y) for y in ys], autojunk=False)
+    """A's and B's try lines as HTML, with each line and word that differs between them marked.
+    Values that each build makes from a hash, such as ids and Goal names, compare by their order
+    of first appearance on their own side, so only a difference in how they relate is marked."""
+    nx, ny = numbering(xs), numbering(ys)
+    sm = difflib.SequenceMatcher(a=[canon(x, nx) for x in xs], b=[canon(y, ny) for y in ys], autojunk=False)
     oa, ob = [], []
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         if tag == "equal":
@@ -978,10 +1012,17 @@ def marked(xs, ys):
             # Lines that differ pair up in order and are marked word by word; the extra lines are marked whole.
             n = min(i2 - i1, j2 - j1) if tag == "replace" else 0
             for x, y in zip(xs[i1:i1 + n], ys[j1:j1 + n]):
+                bare = lambda line, seen: re.sub(r"^\s*output:\s*", "", canon(line, seen))
+                if difflib.SequenceMatcher(a=bare(x, nx), b=bare(y, ny), autojunk=False).ratio() < 0.5:
+                    # Two lines that are not alike: mark each whole, not the words they share by chance.
+                    oa.append(paint(x, [(x, True)]))
+                    ob.append(paint(y, [(y, True)]))
+                    continue
                 tx = [s for s in re.split(r"(\s+)", x) if s]
                 ty = [s for s in re.split(r"(\s+)", y) if s]
                 mx, my = [False] * len(tx), [False] * len(ty)
-                ws = difflib.SequenceMatcher(a=[norm(s) for s in tx], b=[norm(s) for s in ty], autojunk=False)
+                ws = difflib.SequenceMatcher(a=[canon(s, nx) for s in tx], b=[canon(s, ny) for s in ty],
+                                             autojunk=False)
                 for tg, a1, a2, b1, b2 in ws.get_opcodes():
                     if tg != "equal":
                         for k in range(a1, a2):
@@ -995,13 +1036,23 @@ def marked(xs, ys):
     return "\n".join(oa), "\n".join(ob)
 
 
-def verdict_row(sides):
+def switched_name(path):
+    """Name a switched build by the last part of its folder, such as s2."""
+    return os.path.basename(os.path.normpath(path)) or "switched"
+
+
+def side_names(rec):
+    """The names the page gives a choice's three sides: build, the switched build's name, and H0."""
+    return {"A": "build", "B": switched_name(rec["sides"]["B"]["build"]), "H0": "H0"}
+
+
+def verdict_row(sides, names):
     """One row with each build's verdicts, in the order its try printed them."""
     parts = []
     for key in ("A", "B", "H0"):
         vs = [v for v in map(verdict_of, sides[key]["lines"].splitlines()) if v]
         words = ", ".join(f'<span class="{"failed" if v == "refused" else v}">{v}</span>' for v in vs) or "no verdict"
-        parts.append(f'<span class="vk">{key}</span> {words}')
+        parts.append(f'<span class="vk">{esc(names[key])}</span> {words}')
     return '<p class="verdicts">' + '<span class="sep">·</span>'.join(parts) + "</p>"
 
 
@@ -1010,8 +1061,8 @@ def txtar_sections(text):
     return [(parts[i], parts[i + 1].strip("\n")) for i in range(1, len(parts), 2)]
 
 
-def example_table(draft, sides):
-    """One row per example: its do and look, its checks, and the verdicts of A, B and H0."""
+def example_table(draft, sides, names):
+    """One row per example: its do and look, its checks, and the verdicts of build, the switched build and H0."""
     per = {}
     for key in ("A", "B", "H0"):
         for line in sides[key]["lines"].splitlines():
@@ -1028,7 +1079,8 @@ def example_table(draft, sides):
                         for k in ("A", "B", "H0"))
         rows.append(f"<tr><td><code>{esc(name)}</code></td><td><code>{esc(look)}</code></td><td><code>{esc(checks)}</code></td>{cells}</tr>")
     return ('<div class="tw"><table><thead><tr><th>Example</th><th>Look</th><th>Check</th>'
-            '<th class="la">A</th><th class="lb">B</th><th>H0</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>")
+            f'<th class="la">{esc(names["A"])}</th><th class="lb">{esc(names["B"])}</th><th>H0</th></tr></thead><tbody>'
+            + "".join(rows) + "</tbody></table></div>")
 
 
 def hashes(recs, side, field="hash"):
@@ -1056,19 +1108,31 @@ def cmd_page(a):
     a_hash, h0_hash = hashes(recs, "A"), hashes(recs, "H0")
     w = page_head(f"{a.goal} output picks") + [f"<h1>{goal} output picks</h1>"]
     lede = (f"Questions on what the output of {app} shows, for the Goal {goal}. "
-            "Each shows the real <code>hyp try</code> lines of two builds, A and B. "
+            "Each choice is one input, with a number. It shows the real <code>hyp try</code> lines of "
+            "<code>build</code> and of one switched build, and H0's output under them. "
             "The examples do not decide between their outputs. "
             "You pick the output you want, and a check cut from it becomes an example. "
-            "A row of verdicts heads each choice, and a mark shows each line and word that differs between A and B.")
+            "A row of verdicts heads each choice, and a mark shows each line and word that differs between the two. "
+            "Hashes, ids and Goal names differ on every build, so a mark ignores their values. "
+            "It marks one only where one side repeats an earlier value and the other shows a new one. "
+            "To pick, give the choice's number and the name of the output you want, or your own words: "
+            "<code>N=build</code>, <code>N=NAME</code> or <code>N=\"your words\"</code>.")
     if probe:
         lede += (" The agent wrote only how to look: each do, look and input. "
                  "A draft with no check prints as an unchecked line, with the whole output under it.")
     w.append(f'<p class="lede">{lede}</p>')
     w.append('<dl class="src">')
-    w.append("<dt>A</dt><dd>The trial build" + (f", <code>build={esc(a_hash)}</code>" if a_hash else "")
-             + ". An agent wrote it to print the output before the add. The Goal's builder writes its own code.</dd>")
-    w.append("<dt>B</dt><dd>A switched build: a copy of A with one line changed. "
-             "Each question has its own B, and its one-line change is folded under the choice.</dd>")
+    a_build = f", <code>build={esc(a_hash)}</code>" if a_hash else ""
+    if a.pr:
+        a_label = "candidate"
+        w.append(f"<dt>build</dt><dd>The candidate of pull request #{esc(a.pr)}{a_build}. "
+                 "The Goal's builder wrote it, and its run met every example of the Goal.</dd>")
+    else:
+        a_label = "trial build"
+        w.append(f"<dt>build</dt><dd>The trial build{a_build}. "
+                 "An agent wrote it to print the output before the add. The Goal's builder writes its own code.</dd>")
+    w.append("<dt>NAME</dt><dd>A switched build: a copy of <code>build</code> with one line changed. "
+             "Each choice names its own, and its change is folded under the choice.</dd>")
     w.append("<dt>H0</dt><dd>The Goal's starting build" + (f", <code>build={esc(h0_hash)}</code>" if h0_hash else "")
              + ". Its output is folded under each choice.</dd>")
     w.append(f"<dt>{app}</dt><dd>The app the examples run on. In each line, <code>build=</code> names a build of {app}, "
@@ -1092,15 +1156,16 @@ def cmd_page(a):
         if r.get("note"):
             w.append(f'<p class="note">{code(r["note"])}</p>')
         probed = all(is_probe(f["text"]) for f in r["draft"])
+        names = side_names(r)
         if not probed:
-            w.append(verdict_row(s))
+            w.append(verdict_row(s, names))
         ha, hb = marked(s["A"]["lines"].splitlines(), s["B"]["lines"].splitlines())
-        w.append(f'<div class="choice"><div><p class="label la">A · trial build</p><pre class="ka">{ha}</pre></div>'
-                 f'<div><p class="label lb">B · switched build</p><pre class="kb">{hb}</pre></div></div>')
+        w.append(f'<div class="choice"><div><p class="label la">build · {a_label}</p><pre class="ka">{ha}</pre></div>'
+                 f'<div><p class="label lb">{esc(names["B"])} · switched build</p><pre class="kb">{hb}</pre></div></div>')
         if not probed and len(r["draft"]) > 1:
-            w.append(example_table(r["draft"], s))
+            w.append(example_table(r["draft"], s, names))
         example = "".join(f"--- {f['path']}\n{f['text']}" for f in r["draft"])
-        example += "\nThe one-line change, B against A:\n" + "\n".join(r["change"])
+        example += f"\nThe change, {names['B']} against build:\n" + "\n".join(r["change"])
         for title, text in (("The example and the one-line change", example), ("H0's output", s["H0"]["lines"])):
             w.append(f"<details><summary>{esc(title)}</summary><pre>{term(text)}</pre></details>")
         pick = esc(r["pick"]) if r.get("pick") else "not given yet."
@@ -1256,6 +1321,7 @@ def main(argv=None):
 
     p = sub.add_parser("page")
     p.add_argument("--goal", required=True); p.add_argument("--app", default="the app")
+    p.add_argument("--pr", default=None)
     p.add_argument("--out", required=True); p.add_argument("choices", nargs="+")
     p.set_defaults(func=cmd_page)
 
