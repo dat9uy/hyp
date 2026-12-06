@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build prints the output first. Switched builds, each a copy with one line changed, either keep every line or break one. One rule cuts each check from real output: what the trial build and every keeping build print, and a breaking build does not. A scratch store that no one keeps shows each land line. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when the owner says yes to a want, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides and which never loads this skill. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.10.1
+  version: 0.11.0
 ---
 
 # Goal rehearsal
@@ -116,10 +116,12 @@ Four rules decide what a look prints, what a check holds and what the owner sees
   values. Two hash values do not show the owner what differs, so the owner cannot pick.
 - **Ask only with a consequence.** A choice reaches the owner only with what a reader or
   a later act does differently, shown by a run. Without it, the owner sees the difference
-  but not why it matters. Each fact in a choice's note is a line that its draft's look
-  prints. For a fact with no such line, add a command to the look, or leave the fact out.
-  A choice with no consequence found goes to the builder, who lists it in the pull
-  request, as the `/goal` request says.
+  but not why it matters. Two outputs that differ only in hashes or Goal names show no
+  consequence, because the owner cannot pick between two names. Each fact in a choice's
+  note is a line that one build prints and the other does not. A line that both builds
+  print is no fact of the choice. For a fact with no such line, add a command to the look
+  that prints one, or leave the fact out. A choice with no consequence found goes to the
+  builder, who lists it in the pull request, as the `/goal` request says.
 
 ## When to stop and show the owner
 
@@ -138,6 +140,9 @@ Four rules decide what a look prints, what a check holds and what the owner sees
 - No command wrote to `~/.hyp`.
 - Each look prints only the app's own lines, each command it runs and each exit code. So
   each output line on a page is a line that the app printed.
+- Before a picks page reaches the owner, `rehearse.py page` printed a count above 0 for
+  each choice on it. You named the line that differs for each choice. You checked this
+  from the choice files and the count, not from a screenshot of the page.
 - The reply gives the pages, the last scratch summary as `rehearse.py` printed it, and
   what was not verified. It shows each output only as the lines that the try printed,
   never as your summary of them.
