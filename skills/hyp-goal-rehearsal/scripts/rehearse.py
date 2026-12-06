@@ -32,7 +32,7 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       each try reads a temp copy of DIR's store.
       --jobs tries that many builds at once (default 1). --list FILE gives
       --trial, --h0, --keep and --break.
-  scratch --judge HYP --name NAME --base H0 --words TEXT --line KIND:TEXT...
+  scratch --judge HYP --base H0 --words TEXT --line KIND:TEXT...
           --examples DIR --trial BUILD [--switch BUILD]...
           [--h0-switch line-N=BUILD]... [--store DIR] [--keep DIR] [--new-hyp]
       Add the Goal in a new scratch store, run each build, read status and
@@ -40,10 +40,8 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       starts as a copy of DIR, for an example with a point; DIR is only
       read. The store is deleted unless --keep names a new folder. --new-hyp
       goes to the add, for a judge that no earlier owner act names. It also
-      prints the Goal's name by the owner's rule: blank the name in the add
-      event, take its sha256, and spell its first 4 bytes as a proquint. That
-      name holds only for the same add: the same words, lines, examples, base,
-      hyp and flags.
+      prints the Goal's name that the add line printed. That name holds only
+      for the same add: the same words, lines, examples, base, hyp and flags.
       --list FILE gives --trial, --base, --switch and --h0-switch.
   search --judge HYP --look TEXT [--do STEP]... --input-path PATH --inputs DIR
          --trial BUILD --switched BUILD --out DIR
@@ -97,8 +95,7 @@ RESULT = re.compile(r"^result \w+: (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\
 CHECK_SECTIONS = ("see", "never see", "see only")
 LAND = re.compile(r"hyp land \S+ \S+ # build=(\w+)")
 STATE = re.compile(r"^state: (.+)$", re.M)
-ADDED = re.compile(r"added \S+ with H0 build=(\w+)")
-ADD_ID = re.compile(r"^add (\w+): added ", re.M)
+ADDED = re.compile(r"^add \w+: added (\S+) with H0 build=(\w+)", re.M)
 HEADER = re.compile(r"^-- .* --$", re.M)
 
 
@@ -649,29 +646,8 @@ def cmd_scratch(a):
             print(f"\nThe scratch store is kept at {a.keep}. No one keeps it as a want.")
 
 
-def proquint(b):
-    """Spell 4 bytes as two proquint groups of 5 letters, such as lusab-babad for 127.0.0.1."""
-    c, v = "bdfghjklmnprstvz", "aiou"
-    q = lambda n: c[n >> 12 & 15] + v[n >> 10 & 3] + c[n >> 6 & 15] + v[n >> 4 & 3] + c[n & 15]
-    return q(int.from_bytes(b[0:2], "big")) + "-" + q(int.from_bytes(b[2:4], "big"))
-
-
-def goal_name(store, add_id, name):
-    """The owner's name rule: the proquint of the add event's sha256, with the event's name blanked."""
-    import glob
-    paths = glob.glob(os.path.join(store, "events", add_id + "*"))
-    if len(paths) != 1:
-        return None
-    raw = read_bytes(paths[0])
-    blank = raw.replace(f'"name":"{name}"'.encode(), b'"name":""', 1)
-    if blank == raw:
-        return None
-    import hashlib
-    return proquint(hashlib.sha256(blank).digest())
-
-
 def scratch(a, judge, store, kinds, h0_switches):
-    args = ["add", a.name, "--base", a.base, "--words", a.words]
+    args = ["add", "--base", a.base, "--words", a.words]
     for ln in a.line:
         args += ["--line", ln]
     args += ["--examples", a.examples] + (["--new-hyp"] if a.new_hyp else [])
@@ -681,21 +657,20 @@ def scratch(a, judge, store, kinds, h0_switches):
         print("The add was refused, so no build ran. The refusal above is what to show.")
         return code
     m = ADDED.search(out)
-    h0 = m.group(1) if m else None
-    aid = ADD_ID.search(out)
-    named = goal_name(store, aid.group(1), a.name) if aid else None
+    h0 = m.group(2) if m else None
+    named = m.group(1) if m else None
     builds = [("trial build", a.trial, None)] + [("switched build", s, None) for s in a.switch]
     builds += [("switched build of H0", p, line) for line, p in h0_switches]
     ran = []
     for role, path, line in builds:
-        args = ["run", a.name, path]
+        args = ["run", named, path]
         out, code = hyp(judge, args, store, "rehearsal")
         print(block(args, out, code))
         results = RESULT.findall(out)
         ran.append({"role": role, "path": path, "line": line, "code": code,
                     "hash": results[0][2] if results else None,
                     "failed": list(dict.fromkeys(r[1] for r in results if r[0] == "failed"))})
-    args = ["status", a.name]
+    args = ["status", named]
     out, code = hyp(judge, args, store, "rehearsal")
     print(block(args, out, code))
     state = STATE.search(out)
@@ -703,7 +678,7 @@ def scratch(a, judge, store, kinds, h0_switches):
     print("== the rehearsal")
     print(f"state: {state.group(1) if state else 'not printed'}")
     print(f"H0: build={h0}")
-    print(f"name: {named or 'not found'}" + (" (the owner's rule; it holds only for this add, on this store, base and hyp)" if named else ""))
+    print(f"name: {named or 'not found'}" + (" (the add line printed it; it holds only for this add, on this store, base and hyp)" if named else ""))
     name = lambda r: f"{r['role']} {r['path']}, build={r['hash']}"
     print("land lines:")
     for r in ran:
@@ -1285,7 +1260,7 @@ def main(argv=None):
     p.set_defaults(func=cmd_cut)
 
     p = sub.add_parser("scratch")
-    for f in ("--judge", "--name", "--words", "--examples"):
+    for f in ("--judge", "--words", "--examples"):
         p.add_argument(f, required=True)
     p.add_argument("--base"); p.add_argument("--trial"); p.add_argument("--list")
     p.add_argument("--line", action="append", required=True)

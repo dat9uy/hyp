@@ -78,13 +78,11 @@ sees it. Only its output counts. Keep it in the scratch folder, with its source.
    store then starts as a copy, and its reads print a `past` line for each act the judge
    skips. An add by a hyp that no owner act names needs `--new-hyp`, unless it is the
    store's first act. Give `scratch` the same flags as the owner's add.
-6. **Give the owner the add command.** The scratch prints the Goal's name by the owner's
-   rule. It blanks the name in the add event, takes its sha256, and spells its first 4
-   bytes as a proquint. `--name` is only a placeholder. The name holds only for the exact
-   add: the same words, lines, examples, base, hyp and flags. Give the owner
-   `HYP_STORE=~/.hyp HYP_ACTOR=owner ./judge/hyp add NAME` with the scratch's arguments,
-   its examples in a folder that stays, and each check as hyp printed it. The owner makes
-   the add in `~/.hyp` at once. You never make it.
+6. **Give the owner the add command.** The scratch prints the Goal's name that its add line
+   printed. The name holds only for the exact add: the same words, lines, examples, base,
+   hyp and flags. Give the owner `HYP_STORE=~/.hyp HYP_ACTOR=owner ./judge/hyp add` with
+   the scratch's arguments, its examples in a folder that stays, and each check as hyp
+   printed it. The owner makes the add in `~/.hyp` at once. You never make it.
 
 After the add, the Goal is open. Its choices go to `references/visualize.md`, and its
 picks, hits and finer examples to `references/place.md`.
