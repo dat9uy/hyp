@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"encoding/hex"
 	"sort"
 	"strings"
 
@@ -249,11 +250,7 @@ func (a *actx) events() []*Event {
 	ev := &Event{Kind: a.cmd.Name, Name: a.name, Tail: a.tail, Hyp: a.k.Self.Hash}
 	switch a.cmd.Name {
 	case "add":
-		ev.Words, ev.Lines, ev.H0 = a.words, a.lines, a.build
-		for _, x := range a.exs {
-			ev.Examples = append(ev.Examples, ExampleRef{Key: x.Key, Hash: x.Hash, Data: x.Data})
-		}
-		out = append(out, newEvent(ev))
+		out = append(out, newEvent(a.addEvent(a.name)))
 	case "place":
 		if len(a.fresh) == 0 {
 			return nil
@@ -393,8 +390,34 @@ func guardKnownHyp(a *actx) error {
 	return refused("Known hyp: hyp=%s is named by no owner act of this store", short(a.k.Self.Hash))
 }
 
+// addEvent is the add event of the act, with the name given.
+func (a *actx) addEvent(name string) *Event {
+	ev := &Event{Kind: "add", Name: name, Words: a.words, Lines: a.lines, H0: a.build, Tail: a.tail, Hyp: a.k.Self.Hash}
+	for _, x := range a.exs {
+		ev.Examples = append(ev.Examples, ExampleRef{Key: x.Key, Hash: x.Hash, Data: x.Data})
+	}
+	return ev
+}
+
+// goalName is the name an add gives its Goal: the proquint of the first 4
+// bytes of the sha256 of its add event, with the name empty.
+func goalName(ev *Event) string {
+	b, _ := hex.DecodeString(files.Sum(ev.encode())[:8])
+	const cons, vows = "bdfghjklmnprstvz", "aiou"
+	var parts []string
+	for i := 0; i < len(b); i += 2 {
+		n := int(b[i])<<8 | int(b[i+1])
+		parts = append(parts, string([]byte{cons[n>>12&15], vows[n>>10&3], cons[n>>6&15], vows[n>>4&3], cons[n&15]}))
+	}
+	return strings.Join(parts, "-")
+}
+
 func checkName(a *actx) error {
 	if a.cmd.Name == "add" {
+		if err := a.useBuild(); err != nil {
+			return err
+		}
+		a.name = goalName(a.addEvent(""))
 		for _, e := range a.st.Events {
 			if e.Kind == "add" && e.Name == a.name {
 				return refused("%s exists", a.name)
@@ -409,7 +432,7 @@ func checkName(a *actx) error {
 }
 
 func checkForm(a *actx) error {
-	exs, err := readExamples(a.exDir, a.name)
+	exs, err := readExamples(a.exDir, a.name, true)
 	if err != nil {
 		return err
 	}
@@ -553,7 +576,7 @@ func (k *K) newAct(name string, args []string, valued []string, npos int) (*actx
 		return nil, nil, usage(name)
 	}
 	a := &actx{k: k, cmd: c, after: av.vals["--after"], newHyp: av.bools["--new-hyp"]}
-	if name != "take" {
+	if name != "take" && name != "add" {
 		a.name = av.pos[0]
 		if !goodName(a.name) {
 			return nil, nil, badArg("%s is not a Goal name", a.name)
@@ -572,7 +595,7 @@ func need(av *argv, cmd string, flags ...string) error {
 }
 
 func cmdAdd(k *K, args []string) error {
-	a, av, err := k.newAct("add", args, []string{"--base", "--words", "--line", "--examples"}, 1)
+	a, av, err := k.newAct("add", args, []string{"--base", "--words", "--line", "--examples"}, 0)
 	if err != nil {
 		return err
 	}

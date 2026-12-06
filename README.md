@@ -80,18 +80,21 @@ hyp try ex H0
 #    one keeps, and read its status. See "Before the add" below. Add at your
 #    yes to a want. Place more examples before the land.
 
-# 3. Add the Goal. hyp runs the examples on H0 and keeps H0's bytes.
-HYP_ACTOR=owner hyp add greet --base H0 --words "Say hi." \
+# 3. Add the Goal. hyp runs the examples on H0 and keeps H0's bytes. The add
+#    takes no name: it names the Goal by the proquint of the first 4 bytes of
+#    the sha256 of its add event, with the name empty, and prints that name on
+#    its add line, such as "added nutoz-vitih". NAME below is that name.
+HYP_ACTOR=owner hyp add --base H0 --words "Say hi." \
   --line "gap: the greeting says hi" --examples ex
 
 # 4. A builder offers a build, a folder or a commit, and runs it.
-HYP_ACTOR=bot hyp run greet b1
+HYP_ACTOR=bot hyp run NAME b1
 
 # 5. Status prints the state, every event, and each act it allows as a command line.
-hyp status greet            # state: open has a candidate
+hyp status NAME             # state: open has a candidate
 
 # 6. Land the candidate. The land runs nothing, and it keeps the build's bytes.
-HYP_ACTOR=owner hyp land greet b1
+HYP_ACTOR=owner hyp land NAME b1
 ```
 
 When you see a gap in a candidate, you have two ways on:
@@ -106,7 +109,7 @@ When you say yes to a want, an agent drafts a coarse Goal at once. It holds your
 - When no build prints the output you want yet, an agent writes a trial build. You cut each check from its output.
 - The agent makes switched builds: copies of H0 or of the trial build, each with one line changed. Each part of each line gets one switched build that breaks it.
 - It makes one switched build of H0 for each guard line. A guard check must fail on it, or nothing shows that the check can fail.
-- In a scratch store, the agent adds the Goal and runs the trial build and each switched build. The rehearsal prints the name that you type at the add.
+- In a scratch store, the agent adds the Goal and runs the trial build and each switched build. The rehearsal prints the name that the add gives the Goal.
 
 ### Before the land
 

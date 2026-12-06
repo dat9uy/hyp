@@ -83,13 +83,6 @@ class Rehearse(unittest.TestCase):
     def tearDown(self):
         self.assertFalse(os.path.exists(self.decoy), "a step wrote to the store HYP_STORE names")
 
-    def test_proquint_spells_the_papers_example(self):
-        sys.dont_write_bytecode = True
-        sys.path.insert(0, os.path.dirname(SCRIPT))
-        import rehearse
-        self.assertEqual(rehearse.proquint(bytes([127, 0, 0, 1])), "lusab-babad")
-        self.assertEqual(rehearse.proquint(bytes([63, 84, 220, 193])), "gutih-tugad")
-
     def test_marks_compare_hashes_and_names_by_first_appearance(self):
         sys.dont_write_bytecode = True
         sys.path.insert(0, os.path.dirname(SCRIPT))
@@ -186,14 +179,14 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(rows[2].split(), ["line-2/quiet", "met", "met", "met", "met"])
 
     def test_scratch_names_the_build_of_each_land_line(self):
-        code, out = self.run_script("scratch", "--judge", self.judge, "--name", "greet", "--base", "h0",
+        code, out = self.run_script("scratch", "--judge", self.judge, "--base", "h0",
                                     "--words", "greet says hi.", *LINES, "--examples", "ex", "--trial", "trial",
                                     "--switch", "s-hey", "--switch", "s-nobody",
                                     "--h0-switch", "line-2=h0-debug", "--h0-switch", "line-2=h0-shout")
         self.assertEqual(code, 0, out)
         summary = out.split("== the rehearsal\n", 1)[1]
         self.assertIn("state: open has a candidate", summary)
-        self.assertRegex(summary, r"\nname: [bdfghjklmnprstvz][aiou][bdfghjklmnprstvz][aiou][bdfghjklmnprstvz]-[a-z]{5} \(the owner's rule")
+        self.assertRegex(summary, r"\nname: [bdfghjklmnprstvz][aiou][bdfghjklmnprstvz][aiou][bdfghjklmnprstvz]-[a-z]{5} \(the add line printed it")
         lands = summary.split("land lines:\n", 1)[1].split("no land line:\n", 1)[0]
         self.assertRegex(lands, r"trial build trial, build=\w{12}\n")
         self.assertRegex(lands, r"switched build s-nobody, build=\w{12}: the examples do not separate it")
@@ -204,13 +197,13 @@ class Rehearse(unittest.TestCase):
         self.assertIn("The scratch store is deleted.", out)
 
     def test_scratch_store_starts_as_a_copy_and_leaves_the_source(self):
-        code, out = self.run_script("scratch", "--judge", self.judge, "--name", "greet", "--base", "h0",
+        code, out = self.run_script("scratch", "--judge", self.judge, "--base", "h0",
                                     "--words", "greet says hi.", *LINES, "--examples", "ex", "--trial", "trial",
                                     "--keep", "first")
         self.assertEqual(code, 0, out)
         src = os.path.join(self.toy, "first")
         before = sorted(os.path.relpath(os.path.join(r, f), src) for r, _, fs in os.walk(src) for f in fs)
-        code, out = self.run_script("scratch", "--judge", self.judge, "--name", "greet", "--base", "h0",
+        code, out = self.run_script("scratch", "--judge", self.judge, "--base", "h0",
                                     "--words", "greet says hi.", *LINES, "--examples", "ex", "--trial", "trial",
                                     "--store", "first")
         self.assertEqual(code, 1, out)
@@ -221,7 +214,7 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(before, after)
 
     def test_scratch_shows_a_refused_add_and_runs_nothing(self):
-        code, out = self.run_script("scratch", "--judge", self.judge, "--name", "greet", "--base", "h0",
+        code, out = self.run_script("scratch", "--judge", self.judge, "--base", "h0",
                                     "--words", "greet says hi.", "--line", "gap: hi", "--line", "gap: quiet",
                                     "--examples", "ex", "--trial", "trial")
         self.assertEqual(code, 1, out)
@@ -229,7 +222,7 @@ class Rehearse(unittest.TestCase):
         self.assertNotIn("$ hyp run", out)
 
     def test_scratch_never_keeps_its_store_at_the_owner_store(self):
-        code, out = self.run_script("scratch", "--judge", self.judge, "--name", "greet", "--base", "h0",
+        code, out = self.run_script("scratch", "--judge", self.judge, "--base", "h0",
                                     "--words", "w", *LINES, "--examples", "ex", "--trial", "trial",
                                     "--keep", self.decoy)
         self.assertEqual(code, 2, out)
@@ -368,7 +361,7 @@ class Rehearse(unittest.TestCase):
         code, out = self.run_script("switch", "trial", "l-two", "--file", "greet.sh", "--old", "name", "--new", "x")
         self.assertEqual(code, 1, out)
         self.assertIn("places hold it", out)
-        code, out = self.run_script("scratch", "--judge", self.judge, "--name", "greet", "--words", "greet says hi.",
+        code, out = self.run_script("scratch", "--judge", self.judge, "--words", "greet says hi.",
                                     *LINES, "--examples", "ex", "--list", "l-builds.json")
         self.assertEqual(code, 0, out)
         summary = out.split("== the rehearsal\n", 1)[1]

@@ -107,12 +107,16 @@ func TestGoalRequest(t *testing.T) {
 		return string(out), err
 	}
 
-	name := "toy"
-	out, err := sh("owner", fmt.Sprintf("hyp add %s --base %s --words 'Say hi.' --line 'gap: the greeting says hi' --examples %s",
-		name, filepath.Join(fix, "h0"), filepath.Join(fix, "ex")))
+	out, err := sh("owner", fmt.Sprintf("hyp add --base %s --words 'Say hi.' --line 'gap: the greeting says hi' --examples %s",
+		filepath.Join(fix, "h0"), filepath.Join(fix, "ex")))
 	if err != nil {
 		t.Fatalf("add the toy Goal: %v\n%s", err, out)
 	}
+	added := regexp.MustCompile(`(?m)^add [0-9a-f]+: added (\S+) with `).FindStringSubmatch(out)
+	if added == nil {
+		t.Fatalf("the add printed no name\n%s", out)
+	}
+	name := added[1]
 	status, err := sh("builder", "hyp status "+name)
 	if err != nil {
 		t.Fatalf("status of the toy Goal: %v\n%s", err, status)

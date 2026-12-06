@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -91,19 +92,61 @@ type res struct {
 	out, err string
 }
 
+// proquintRe matches a name that an add gives its Goal.
+var proquintRe = regexp.MustCompile(`\b[bdfghjklmnprstvz][aiou][bdfghjklmnprstvz][aiou][bdfghjklmnprstvz]-[bdfghjklmnprstvz][aiou][bdfghjklmnprstvz][aiou][bdfghjklmnprstvz]\b`)
+
+// nameOf is the name an add gave the Goal that the tests call alias in the
+// world, or alias itself before that add.
+func nameOf(world, alias string) string {
+	if b, err := os.ReadFile(filepath.Join(world, "name-"+alias)); err == nil {
+		return string(b)
+	}
+	return alias
+}
+
+// mapArgs gives the arguments of one command in the world: the folders of
+// the fixture, and the Goal's name for its alias. An add takes no name, so
+// the alias that follows add in a test is dropped and given back.
+func mapArgs(fx, world string, args []string) ([]string, string) {
+	args = append([]string{}, args...)
+	alias := ""
+	if len(args) > 1 && args[0] == "add" {
+		alias = args[1]
+		args = append(args[:1:1], args[2:]...)
+	}
+	for i, a := range args {
+		switch {
+		case a == "h0" || a == "b1" || a == "b2" || strings.HasPrefix(a, "ex"):
+			args[i] = filepath.Join(fx, a)
+		case a == "@clone":
+			args[i] = filepath.Join(world, "clone")
+		case i == 1 && args[0] != "add":
+			args[i] = nameOf(world, a)
+		}
+	}
+	return args, alias
+}
+
+// keepName keeps the name an add printed under its alias in the world.
+func keepName(world, alias, out string) {
+	m := regexp.MustCompile(`(?m)^add [0-9a-f]+: added (\S+) with `).FindStringSubmatch(out)
+	if alias == "" || m == nil {
+		return
+	}
+	p := filepath.Join(world, "name-"+alias)
+	os.Remove(p) // a world shares its files with the world it was linked from
+	if err := os.WriteFile(p, []byte(m[1]), 0o644); err != nil {
+		panic(err)
+	}
+}
+
 // do runs one hyp command in the world, with the folders of the fixture.
 func do(fx, world, store, actor string, h Hyp, args ...string) res {
 	var o, e bytes.Buffer
 	k := &K{Store: filepath.Join(world, store), StoreSet: true, Actor: actor, Out: &o, Err: &e, Self: h, Run: fakeRun(world), NoSync: true}
-	for i, a := range args {
-		if a == "h0" || a == "b1" || a == "b2" || strings.HasPrefix(a, "ex") {
-			args[i] = filepath.Join(fx, a)
-		}
-		if a == "@clone" {
-			args[i] = filepath.Join(world, "clone")
-		}
-	}
+	args, alias := mapArgs(fx, world, args)
 	code := k.Main(args)
+	keepName(world, alias, o.String())
 	return res{code, o.String(), e.String()}
 }
 
@@ -505,11 +548,11 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 	}
 	// Invariant 3: one set of events gives one state, in any order.
 	v := st.view(len(st.Lists)-1, false)
-	g1 := goals(v)["greet"].State()
+	g1 := goals(v)[nameOf(world, "greet")].State()
 	for i, j := 0, len(v.Events)-1; i < j; i, j = i+1, j-1 {
 		v.Events[i], v.Events[j] = v.Events[j], v.Events[i]
 	}
-	if g2 := goals(v)["greet"].State(); g1 != g2 {
+	if g2 := goals(v)[nameOf(world, "greet")].State(); g1 != g2 {
 		fail("one set of events gives %q and %q", g1, g2)
 	}
 	// Invariant 4: a read prints the same bytes twice.
@@ -641,6 +684,7 @@ func TestGuardRefusals(t *testing.T) {
 			}
 		}
 		r := do(fx, world, "store", c.actor, c.h, append([]string{}, c.args...)...)
+		r.err = proquintRe.ReplaceAllString(r.err, "greet")
 		if r.code != 1 || !strings.HasPrefix(r.err, c.want) {
 			t.Errorf("%s: got %d %q, want %q", c.name, r.code, r.err, c.want)
 		}
@@ -648,6 +692,7 @@ func TestGuardRefusals(t *testing.T) {
 	// A guard example that fails on H0 is refused under Kind.
 	world := t.TempDir()
 	r := do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "b2", "--words", "w", "--line", "gap: x", "--line", "guard: y", "--examples", "ex1")
+	r.err = proquintRe.ReplaceAllString(r.err, "greet")
 	if r.code != 1 || !strings.HasPrefix(r.err, "refused: Kind: greet line-2/u") && !strings.HasPrefix(r.err, "refused: Kind: greet line-1/a") {
 		t.Errorf("guard example failing on H0: %d %q", r.code, r.err)
 	}
@@ -682,12 +727,7 @@ func TestCut(t *testing.T) {
 			linkTree(t, base, world)
 			var o, e bytes.Buffer
 			k := &K{Store: filepath.Join(world, "store"), StoreSet: true, Actor: s[0], Out: &o, Err: &e, Self: hyp1, Run: fakeRun(world), NoSync: true, Cut: cut}
-			args := append([]string{}, s[1:]...)
-			for j, a := range args {
-				if a == "h0" || a == "b1" || a == "b2" || strings.HasPrefix(a, "ex") {
-					args[j] = filepath.Join(fx, a)
-				}
-			}
+			args, _ := mapArgs(fx, world, s[1:])
 			code := k.Main(args)
 			if code != 9 {
 				break
@@ -737,20 +777,31 @@ func TestTakeOrder(t *testing.T) {
 	}
 }
 
-// TestPair copies a second add of one name into a store: every read exits 3.
+// TestPair puts a second add of one name into a store: every read exits 3.
+// An add names its Goal by the hash of its event, so the second add is
+// written by hand, as a copy from another store would bring it.
 func TestPair(t *testing.T) {
 	fx := fixture(t)
 	world := t.TempDir()
 	do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "one", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1")
-	do(fx, world, "other", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "two", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1")
-	linkTree(t, filepath.Join(world, "other", dirEvents), filepath.Join(world, "store", dirEvents+"-x"))
-	ents, _ := os.ReadDir(filepath.Join(world, "store", dirEvents+"-x"))
-	for _, e := range ents {
-		os.Rename(filepath.Join(world, "store", dirEvents+"-x", e.Name()), filepath.Join(world, "store", dirEvents, e.Name()))
+	name := nameOf(world, "greet")
+	st, err := loadStore(filepath.Join(world, "store"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range st.Events {
+		if e.Kind == "add" {
+			two := *e
+			two.Words = "two"
+			newEvent(&two)
+			if err := os.WriteFile(filepath.Join(world, "store", two.path()), two.encode(), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	for _, args := range [][]string{{"status"}, {"status", "greet"}, {"log"}, {"show", "0"}, {"get", "0", filepath.Join(world, "g")}, {"clone", filepath.Join(world, "c")}, {"run", "greet", "b1"}} {
 		r := do(fx, world, "store", "bot", hyp1, args...)
-		if r.code != 3 || r.out != "" || !strings.HasPrefix(r.err, "hyp: two adds of greet: events/") {
+		if r.code != 3 || r.out != "" || !strings.HasPrefix(r.err, "hyp: two adds of "+name+": events/") {
 			t.Errorf("%v: %d %q %q", args, r.code, r.out, r.err)
 		}
 	}
@@ -772,9 +823,20 @@ func TestSpecRowsHoldOneClause(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(Spec(), "command add/2: checks Owner acts, Known hyp, name, form, Lines, Kind\n") {
+	if !strings.Contains(Spec(), "command add/2: checks Owner acts, Known hyp, form, name, Lines, Kind\n") {
 		t.Fatal("spec lacks the checks of add as its own row")
 	}
+}
+
+// addName is the name an add by hyp1 on h0, with words w, one gap line hi
+// and the examples of ext, gives its Goal.
+func addName(t *testing.T, fx string) string {
+	exs, err := readExamples(filepath.Join(fx, "ext"), "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &actx{k: &K{Self: hyp1}, words: "w", lines: []LineDef{{Kind: "gap", Text: "hi"}}, build: buildHash(gH0), exs: exs}
+	return goalName(a.addEvent(""))
 }
 
 // TestSkipUnreadableActs puts an add whose example is in a form hyp cannot
@@ -788,7 +850,8 @@ func TestSkipUnreadableActs(t *testing.T) {
 	}
 	store := filepath.Join(world, "store")
 	old := []byte("-- words --\nw\n-- run --\ncat greeting\n-- floor: contains --\nhi\n")
-	ev := newEvent(&Event{Kind: "add", Name: "kernel", Words: "w", Lines: []LineDef{{Kind: "gap", Text: "x"}}, H0: buildHash(gH0),
+	kernel := addName(t, fx)
+	ev := newEvent(&Event{Kind: "add", Name: kernel, Words: "w", Lines: []LineDef{{Kind: "gap", Text: "x"}}, H0: buildHash(gH0),
 		Examples: []ExampleRef{{Key: "line-1/a", Hash: files.Sum(old), Data: old}}, Hyp: hyp2.Hash})
 	k := &K{Store: store, NoSync: true}
 	if err := k.writeFile(store, ev.path(), ev.encode()); err != nil {
@@ -802,7 +865,7 @@ func TestSkipUnreadableActs(t *testing.T) {
 	}
 	r := do(fx, world, "store", "", hyp1, "status")
 	want := "past " + short(ev.ID) + ": hyp=" + short(hyp2.Hash) + ": events/" + ev.ID + " does not decode\n"
-	if r.code != 0 || !strings.Contains(r.out, "greet: open no candidate\n") || strings.Contains(r.out, "kernel:") || !strings.HasSuffix(r.out, want) {
+	if r.code != 0 || !strings.Contains(r.out, nameOf(world, "greet")+": open no candidate\n") || strings.Contains(r.out, kernel+":") || !strings.HasSuffix(r.out, want) {
 		t.Fatalf("status: %d %q %q, want it to end %q", r.code, r.out, r.err, want)
 	}
 	if g := do(fx, world, "store", "", hyp1, "get", hyp2.Hash, filepath.Join(world, "g")); g.code != 2 {
@@ -812,7 +875,7 @@ func TestSkipUnreadableActs(t *testing.T) {
 		t.Fatalf("add of a skipped name: %d %q", a.code, a.err)
 	}
 	r = do(fx, world, "store", "", hyp1, "status")
-	if r.code != 0 || !strings.Contains(r.out, "kernel: open no candidate\n") || !strings.HasSuffix(r.out, want) {
+	if r.code != 0 || !strings.Contains(r.out, kernel+": open no candidate\n") || !strings.HasSuffix(r.out, want) {
 		t.Fatalf("status after the add: %d %q %q", r.code, r.out, r.err)
 	}
 }
@@ -825,7 +888,8 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 	world := t.TempDir()
 	store := filepath.Join(world, "store")
 	old := []byte("-- words --\nw\n-- run --\ncat greeting\n-- floor: contains --\nhi\n")
-	add := newEvent(&Event{Kind: "add", Name: "kernel", Words: "w", Lines: []LineDef{{Kind: "gap", Text: "x"}}, H0: buildHash(gH0),
+	kernel := addName(t, fx)
+	add := newEvent(&Event{Kind: "add", Name: kernel, Words: "w", Lines: []LineDef{{Kind: "gap", Text: "x"}}, H0: buildHash(gH0),
 		Examples: []ExampleRef{{Key: "line-1/a", Hash: files.Sum(old), Data: old}}, Hyp: hyp2.Hash})
 	k := &K{Store: store, NoSync: true}
 	if err := k.writeFile(store, add.path(), add.encode()); err != nil {
@@ -835,12 +899,12 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A land of kernel with no list: a cut act.
-	land := newEvent(&Event{Kind: "land", Name: "kernel", Build: buildHash(gH0), Hyp: hyp2.Hash})
+	land := newEvent(&Event{Kind: "land", Name: kernel, Build: buildHash(gH0), Hyp: hyp2.Hash})
 	if err := k.writeFile(store, land.path(), land.encode()); err != nil {
 		t.Fatal(err)
 	}
-	r := do(fx, world, "store", "", hyp1, "status", "kernel")
-	if r.code != 1 || strings.Count("\n"+r.out, "\npast ") != 2 || !strings.Contains(r.err, "refused: no Goal named kernel") {
+	r := do(fx, world, "store", "", hyp1, "status", kernel)
+	if r.code != 1 || strings.Count("\n"+r.out, "\npast ") != 2 || !strings.Contains(r.err, "refused: no Goal named "+kernel) {
 		t.Fatalf("refused status: %d %q %q, want two past lines", r.code, r.out, r.err)
 	}
 	for _, args := range [][]string{{"status", "--when", "abc"}, {"show", "abc"}} {
@@ -852,7 +916,7 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 	if a := do(fx, world, "store", "owner", hyp1, "add", "kernel", "--base", "h0", "--words", "w", "--line", "gap: hi", "--examples", "ext"); a.code != 0 {
 		t.Fatalf("add of a skipped name: %d %q", a.code, a.err)
 	}
-	r = do(fx, world, "store", "", hyp1, "status", "kernel")
+	r = do(fx, world, "store", "", hyp1, "status", kernel)
 	if r.code != 0 || !strings.Contains(r.out, "state: open no candidate\n") || strings.Contains(r.out, "land ") {
 		t.Fatalf("status of the new kernel: %d %q %q", r.code, r.out, r.err)
 	}

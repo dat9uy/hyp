@@ -22,8 +22,8 @@ var commands []*command
 
 func init() {
 	commands = []*command{
-		{"add", "owner", []string{"Owner acts", "Known hyp", "name", "form", "Lines", "Kind"}, "keeps H0; writes add and result events",
-			"hyp add NAME --base BUILD --words TEXT --line KIND:TEXT [--line KIND:TEXT]... --examples DIR [--after ID]... [--new-hyp]", cmdAdd},
+		{"add", "owner", []string{"Owner acts", "Known hyp", "form", "name", "Lines", "Kind"}, "keeps H0; writes add and result events",
+			"hyp add --base BUILD --words TEXT --line KIND:TEXT [--line KIND:TEXT]... --examples DIR [--after ID]... [--new-hyp]", cmdAdd},
 		{"place", "owner", []string{"Owner acts", "Known hyp", "name", "Not ended", "form", "Lines", "Adds only", "Kind"}, "writes place and result events",
 			"hyp place NAME --examples DIR [--after ID]... [--new-hyp]", cmdPlace},
 		{"withdraw", "owner", []string{"Owner acts", "Known hyp", "name", "key", "Not ended", "Lines"}, "writes a withdraw event",
@@ -183,7 +183,7 @@ var rules = [][2]string{
 	{"output", "a do step that exits 0 adds nothing to the output; a do step that exits other than 0 adds its lines and exit N; the look adds its lines and exit N last"},
 	{"form", "an example has one words section, inputs, at most one point, at most one do, one look of one line, and its checks: see, never see and see only; some output could meet it; an add or a place refuses an example with no check"},
 	{"hashes", "a pair hash names the inputs, the point, the do and the look; a check hash names the check's kind and text; the words stay out of both"},
-	{"names", "an add needs a name no Goal has, open or ended; every other act, and status NAME, needs a Goal of that name"},
+	{"names", "an add takes no name; it names its Goal by the proquint of the first 4 bytes of the sha256 of its add event, with the name empty; that name must be one no Goal has, open or ended; the add line prints it; every other act, and status NAME, needs a Goal of that name"},
 	{"candidates", "a candidate is a build other than H0 with a met verdict on every check of every example the Goal holds, and no failed verdict on any"},
 	{"actors", "HYP_ACTOR names the actor; the name owner is the owner, and any other name is a runner"},
 	{"refused", "an act that no move allows, or that a guard blocks, is refused; it prints why and writes no event"},
