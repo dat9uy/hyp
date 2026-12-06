@@ -314,7 +314,9 @@ type exFile struct {
 }
 
 // readExamples reads an examples folder: only files line-N/KEY.txtar.
-func readExamples(dir, goal string) ([]exFile, error) {
+// An act needs a check in each example; a try does not. An add reads them
+// before its Goal has a name.
+func readExamples(dir, goal string, act bool) ([]exFile, error) {
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		return nil, badArg("%s is not a folder", dir)
 	}
@@ -344,7 +346,7 @@ func readExamples(dir, goal string) ([]exFile, error) {
 		if perr != nil {
 			return refused("form: %s%s %s", pre, key, perr.Error())
 		}
-		if goal != "" && len(ex.Checks) == 0 {
+		if act && len(ex.Checks) == 0 {
 			return refused("form: %s%s has no check", pre, key)
 		}
 		out = append(out, exFile{Key: key, Hash: files.Sum(b), Data: b, Ex: ex})
@@ -943,7 +945,7 @@ func cmdTry(k *K, args []string) error {
 	if len(a.pos) != 2 {
 		return usage("try")
 	}
-	exs, err := readExamples(a.pos[0], "")
+	exs, err := readExamples(a.pos[0], "", false)
 	if err != nil {
 		return err
 	}
