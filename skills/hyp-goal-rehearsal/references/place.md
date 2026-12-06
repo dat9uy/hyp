@@ -31,7 +31,8 @@ here.
 ## Write and cut the examples
 
 5. **Write each example** from one pick, one hit, or a finer case of a coarse line, with
-   the owner's words. Write its look with `rehearse.py probe --key line-N/NAME`.
+   the owner's words. Write its look with `rehearse.py probe --key line-N/NAME`. The look
+   prints the app's own lines, as `SKILL.md` says.
 6. **Cut its checks**, as "Cut the checks" in `references/add.md` says. The folded trial
    build is `--trial`. For each choice, each build with another output of that choice is
    a `--break`, on the line that its draft names. With a pick of `build`, that is each
