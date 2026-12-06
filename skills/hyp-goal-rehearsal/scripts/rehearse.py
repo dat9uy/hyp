@@ -973,9 +973,36 @@ def paint(line, marks=None):
     return f'<span class="{cls}">{body}</span>' if cls else body
 
 
+HASH_VALUE = re.compile(r"\b[0-9a-f]{12,64}\b")
+C, V = "[bdfghjklmnprstvz]", "[aiou]"
+NAME_VALUE = re.compile(rf"\b{C}{V}{C}{V}{C}-{C}{V}{C}{V}{C}\b")
+
+
+def numbering(lines):
+    """Number each hash and each proquint name of one side by its first appearance, one count for each kind."""
+    seen = {}
+    for line in lines:
+        for kind, rx in (("h", HASH_VALUE), ("n", NAME_VALUE)):
+            for v in rx.findall(norm(line)):
+                if v not in seen:
+                    seen[v] = f"{kind}{sum(1 for k in seen.values() if k[0] == kind) + 1}"
+    return seen
+
+
+def canon(s, seen):
+    """A line or a word with each value it holds replaced by its number on its own side."""
+    s = norm(s)
+    for rx in (HASH_VALUE, NAME_VALUE):
+        s = rx.sub(lambda m: "#" + seen.get(m.group(0), "?"), s)
+    return s
+
+
 def marked(xs, ys):
-    """A's and B's try lines as HTML, with each line and word that differs between them marked."""
-    sm = difflib.SequenceMatcher(a=[norm(x) for x in xs], b=[norm(y) for y in ys], autojunk=False)
+    """A's and B's try lines as HTML, with each line and word that differs between them marked.
+    Values that each build makes from a hash, such as ids and Goal names, compare by their order
+    of first appearance on their own side, so only a difference in how they relate is marked."""
+    nx, ny = numbering(xs), numbering(ys)
+    sm = difflib.SequenceMatcher(a=[canon(x, nx) for x in xs], b=[canon(y, ny) for y in ys], autojunk=False)
     oa, ob = [], []
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         if tag == "equal":
@@ -985,10 +1012,17 @@ def marked(xs, ys):
             # Lines that differ pair up in order and are marked word by word; the extra lines are marked whole.
             n = min(i2 - i1, j2 - j1) if tag == "replace" else 0
             for x, y in zip(xs[i1:i1 + n], ys[j1:j1 + n]):
+                bare = lambda line, seen: re.sub(r"^\s*output:\s*", "", canon(line, seen))
+                if difflib.SequenceMatcher(a=bare(x, nx), b=bare(y, ny), autojunk=False).ratio() < 0.5:
+                    # Two lines that are not alike: mark each whole, not the words they share by chance.
+                    oa.append(paint(x, [(x, True)]))
+                    ob.append(paint(y, [(y, True)]))
+                    continue
                 tx = [s for s in re.split(r"(\s+)", x) if s]
                 ty = [s for s in re.split(r"(\s+)", y) if s]
                 mx, my = [False] * len(tx), [False] * len(ty)
-                ws = difflib.SequenceMatcher(a=[norm(s) for s in tx], b=[norm(s) for s in ty], autojunk=False)
+                ws = difflib.SequenceMatcher(a=[canon(s, nx) for s in tx], b=[canon(s, ny) for s in ty],
+                                             autojunk=False)
                 for tg, a1, a2, b1, b2 in ws.get_opcodes():
                     if tg != "equal":
                         for k in range(a1, a2):
@@ -1079,6 +1113,8 @@ def cmd_page(a):
             "The examples do not decide between their outputs. "
             "You pick the output you want, and a check cut from it becomes an example. "
             "A row of verdicts heads each choice, and a mark shows each line and word that differs between the two. "
+            "Hashes, ids and Goal names differ on every build, so a mark ignores their values. "
+            "It marks one only where one side repeats an earlier value and the other shows a new one. "
             "To pick, give the choice's number and the name of the output you want, or your own words: "
             "<code>N=build</code>, <code>N=NAME</code> or <code>N=\"your words\"</code>.")
     if probe:
