@@ -277,6 +277,21 @@ class Rehearse(unittest.TestCase):
         page = read(os.path.join(self.toy, "picks.html"))
         self.assertIn("Your pick: A, hi, nobody.", page)
         self.assertEqual(page.count("Your pick: not given yet."), 1)
+        self.assertIn("build · trial build", page)
+        # Each side has a name the owner can type in a pick: build, the switched build's folder, H0.
+        self.assertIn("s-nobody · switched build", page)
+        self.assertIn("The change, s-nobody against build:", page)
+        self.assertIsNone(re.search(r">(A|B) ·|\bA and B\b", page))
+
+        # From a /goal pull request, A is the builder's candidate, not an agent's trial build.
+        code, out = self.run_script("page", "--goal", "greet", "--app", "greet", "--pr", "7",
+                                    "--out", "pr.html", "choice-empty.json")
+        self.assertEqual(code, 0, out)
+        page = read(os.path.join(self.toy, "pr.html"))
+        self.assertIn("The candidate of pull request #7", page)
+        self.assertIn("build · candidate", page)
+        self.assertNotIn("trial build", page)
+        self.assertNotIn("An agent wrote it", page)
 
     def test_cut_keeps_what_every_keeping_build_prints_and_a_break_does_not(self):
         tagged = TRIAL + 'echo "run=0123456789ab"\n'
@@ -392,7 +407,7 @@ class Rehearse(unittest.TestCase):
         page = read(os.path.join(self.toy, "rule.html"))
         row = re.search(r'<p class="verdicts">(.*?)</p>', page, flags=re.S)
         self.assertIsNotNone(row, page)
-        self.assertEqual(" ".join(visible(row.group(1)).split()).replace(" ,", ","), "A met, met · B met, failed · H0 failed, failed")
+        self.assertEqual(" ".join(visible(row.group(1)).split()).replace(" ,", ","), "build met, met · s-hey met, failed · H0 failed, failed")
         table = re.search(r"<table>.*?</table>", page, flags=re.S).group(0)
         cells = [" ".join(visible(c).split()).replace(" ,", ",") for c in re.findall(r"<tr>(.*?)</tr>", table, flags=re.S)[1:]]
         self.assertEqual(cells, ["line-1/ann sh greet.sh see Ann met met failed",
