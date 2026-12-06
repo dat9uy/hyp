@@ -1,0 +1,69 @@
+# The picks page
+
+Read this for `visualize #N`, for `place #N` with no picks, or when the owner asks for
+output choices to pick from. The page shows each choice, and the owner picks there. Get
+the judge first, as `SKILL.md` says. Its rules hold here.
+
+Two rules of `SKILL.md`, "What a check is, and what reaches the owner", decide what a
+choice shows. "Ask only with a consequence": a choice reaches the owner only with what a
+reader or a later act does differently, shown by a run. "Ask at the level of the want":
+for a value that a function derives, such as a hash, ask about its inputs. The page holds
+no pick and no lean.
+
+## The builds
+
+Each choice shows the output of three builds, each by its name:
+
+- **`build`** prints what the Goal wants now.
+- **A switched build** is `build` with one line changed, such as `s2`.
+- **H0** is the Goal's starting build.
+
+Get them first.
+
+1. **H0.** Run `HYP_STORE=~/.hyp ./judge/hyp get H0BUILD ./h0`, with the H0 build that
+   `status NAME` prints.
+2. **`build`.** Without `#N`, it is the trial build of the add. With `#N`, run
+   `gh pr view N` in the app's repository. The body gives the actor, the build and each
+   choice, and the Goal NAME is the end of the branch `feat/goal-NAME`. `git archive` its
+   head commit into a new folder, such as `./cand`, with no binary in it. Get each example
+   of the Goal with `hyp get ID ./ex-ID`. Then `./judge/hyp try ./ex-ID ./cand` must
+   print the build that the body names.
+3. **Each switched build**, in a folder with its name. With `#N`, it is `build` with the
+   change that the body gives it. Make a one-line change with `rehearse.py switch`, and a
+   change of more than one line by hand. Without `#N`, make the keeping builds of "Make
+   switched builds" in `references/add.md`, and run `rehearse.py scratch` with them. A
+   land line that names a keeping build marks a choice. Find its input with
+   `rehearse.py search`, which tries each input on both builds. When the search finds no
+   input, name that switched build, and say that the search proves nothing.
+
+## Steps
+
+1. **Write one draft for each choice.** With `#N`, start from the choice's draft in the
+   body, under the line it names. When the body gives only prose or no line, write the
+   draft with `rehearse.py probe`, and name the line you chose. Take its inputs and `do`
+   steps from the Goal's examples. Its look prints only what the choice changes, such as
+   `yes` or a count, and no hash. A hash differs on each build, so the page marks every
+   line, and the change hides among the marks.
+2. **Run `rehearse.py choice`** for each switched build that prints another output.
+   `--trial` is `build`. `--question` asks at the level of the want. `--note` gives the
+   consequence: what a reader or a later act does differently, and the run that shows it.
+   When that run needs another command, put it in the draft's `do` and `look`, so that
+   the page shows it.
+   When two switched builds of one choice print the same output, run `choice` for one,
+   and name the other in `--note`.
+3. **Write the page** with `rehearse.py page`, and with `--pr N` for a pull request. It
+   numbers the choices in the order of the choice files that you give it. Keep that order:
+   the place writes the page again from the same files.
+4. **Give the owner the page,** and the pick form with no pick in it, with one number for
+   each choice: `place #N 1=… 2=…`. Without `#N`, ask for each pick by its number.
+
+When the owner changes the method, write the page again at once, in the new method. Do
+not add a question about the change to the old page.
+
+## Done when
+
+- Each land line of a keeping build has a choice on the page, or a search named as proving
+  nothing.
+- Each choice shows a consequence that a run shows. A choice with none went to the
+  builder, as "Ask only with a consequence" says.
+- The page holds no pick and no lean, and the reply gives the pick form with no pick in it.
