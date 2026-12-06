@@ -46,19 +46,24 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
   search --judge HYP --look TEXT [--do STEP]... --input-path PATH --inputs DIR
          --trial BUILD --switched BUILD --out DIR
       Try one probe for each file of --inputs on both builds. Write the first
-      probe whose output differs to --out.
+      probe whose output differs in more than hashes and Goal names to --out.
   choice --judge HYP --examples DIR --trial BUILD --switched BUILD --h0 BUILD
        --question TEXT [--note TEXT] --out CHOICE.json
       Try one draft on the three builds and keep the lines and the change.
       --trial is `build`: the build that prints what the Goal wants now. The
       page names the switched build by the last part of its folder, such as s2.
+      Print the count of lines that differ between `build` and the switched
+      build apart from hashes and Goal names, and each such line. A line that
+      differs only in how its values repeat counts as no difference. A count
+      of 0 prints a warning: the choice has no consequence. It does not refuse.
   pick CHOICE.json --words TEXT
       Keep the owner's answer, as given, in the choice file.
   page --goal NAME [--app NAME] [--pr N] --out PAGE.html CHOICE.json...
       Write the owner's picks page from the choice files, numbered in the
       order given. The owner picks as N=build, N=NAME of a switched build, or
       N="words". With --pr, `build` is the candidate of /goal pull request N,
-      not a trial build.
+      not a trial build. Print the count of each choice as `choice` does. The
+      page does not show the count.
   checks-page --report CUT.json --list FILE --goal NAME --words TEXT
               --line KIND:TEXT... [--answers FILE] --out PAGE.html
       Write the owner's checks page from a cut report: each line, its
@@ -717,7 +722,8 @@ def scratch(a, judge, store, kinds, h0_switches):
 # search
 
 def output_lines(out):
-    return [ln for ln in out.splitlines() if ln.startswith("  output: ")]
+    """The output lines of a try, each without its hashes and Goal names, as `choice` counts them."""
+    return [bare(ln) for ln in out.splitlines() if ln.startswith("  output: ")]
 
 
 def cmd_search(a):
@@ -836,6 +842,7 @@ def cmd_choice(a):
         json.dump(rec, f, indent=1, ensure_ascii=False)
         f.write("\n")
     print(f"change, {names['B']} against build:\n" + "\n".join("  " + ln for ln in rec["change"]))
+    print_differs(rec, names)
     print(f"wrote {a.out}")
 
 
@@ -1011,6 +1018,42 @@ def marked(xs, ys):
     return "\n".join(oa), "\n".join(ob)
 
 
+def bare(line):
+    """A try line with the parts that differ by design blanked, each hash and each Goal name
+    taken out, and each run of spaces made one."""
+    s = norm(line)
+    for rx in (HASH_VALUE, NAME_VALUE):
+        s = rx.sub("", s)
+    return " ".join(s.split())
+
+
+def differs(xs, ys):
+    """The count of try lines that differ between A and B apart from hashes and Goal names,
+    and those lines of each side. A line that differs only in how its values repeat counts
+    as no difference: the owner cannot pick between two names."""
+    bx, by = [bare(x) for x in xs], [bare(y) for y in ys]
+    n, la, lb = 0, [], []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=bx, b=by, autojunk=False).get_opcodes():
+        if tag != "equal":
+            n += max(i2 - i1, j2 - j1)
+            la += xs[i1:i2]
+            lb += ys[j1:j2]
+    return n, la, lb
+
+
+def print_differs(rec, names, head=""):
+    """Print, for the agent only, the count of lines that differ apart from values, and each line."""
+    s = rec["sides"]
+    n, la, lb = differs(s["A"]["lines"].splitlines(), s["B"]["lines"].splitlines())
+    print(f"{head}lines that differ apart from hashes and Goal names: {n}")
+    for name, lines in ((names["A"], la), (names["B"], lb)):
+        for ln in lines:
+            print(f"  {name}: {ln}")
+    if n == 0:
+        print(f"{head}no consequence: {names['A']} and {names['B']} differ only in hashes or Goal names. "
+              "Change the input, or send the choice to the builder.")
+
+
 def switched_name(path):
     """Name a switched build by the last part of its folder, such as s2."""
     return os.path.basename(os.path.normpath(path)) or "switched"
@@ -1148,6 +1191,9 @@ def cmd_page(a):
     w.append("</main>")
     with open(a.out, "w", encoding="utf-8") as f:
         f.write("\n".join(w) + "\n")
+    # The count is for the agent only: the page shows hyp's lines and no count that a script decides.
+    for i, r in enumerate(recs, 1):
+        print_differs(r, side_names(r), head=f"choice {i}, {side_names(r)['B']}: ")
     print(f"wrote {a.out}")
 
 

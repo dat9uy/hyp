@@ -105,6 +105,62 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(marks(a), ["  output: when: b99975ff57aa + 0 results, hyp=82e49e52242d"])
         self.assertEqual(marks(b), ["  output: refused: no Goal named diroh-tatir"])
 
+    def test_differs_counts_no_line_that_differs_only_in_values(self):
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, os.path.dirname(SCRIPT))
+        import rehearse
+        # One fault: the outputs differ only in Goal names, ids and how the names repeat.
+        a = ["$ hyp try d cand",
+             "unchecked draft line-2/form pair=568671e0c93f build=0ef13fb1c6e4 judge=ddbdbfe34f5d",
+             "  output: refused: form: line-1/hello has no check", "  output: exit 1",
+             "  output: add 70956292a0e2: added hahij-jabas with H0 build=fbc5e46e3d5b hyp=82e49e52242d",
+             "  output: $ hyp status ", "  output: refused: no Goal named ", "exit 0"]
+        b = ["$ hyp try d sw/s3",
+             "unchecked draft line-2/form pair=568671e0c93f build=de804d1536c5 judge=ddbdbfe34f5d",
+             "  output: refused: form: zujag-zihat line-1/hello has no check", "  output: exit 1",
+             "  output: add b6e8647a494e: added rotab-vofur with H0 build=fbc5e46e3d5b hyp=5a906f8be01d",
+             "  output: $ hyp status zujag-zihat", "  output: refused: no Goal named zujag-zihat", "exit 0"]
+        self.assertEqual(rehearse.differs(a, b), (0, [], []))
+        # One fault for each check: each build refuses at another check.
+        a2 = a[:2] + ["  output: refused: form: line-1/hello has no check", "  output: exit 1", "exit 0"]
+        b2 = b[:2] + ["  output: refused: Lines: jogif-lidog has no gap line", "  output: exit 1", "exit 0"]
+        self.assertEqual(rehearse.differs(a2, b2), (1, [a2[2]], [b2[2]]))
+        # A line that one side alone prints counts once.
+        self.assertEqual(rehearse.differs(a2, a2[:3] + ["  output: tail: x"] + a2[3:])[0], 1)
+
+    def test_choice_and_page_print_the_count_and_the_page_hides_it(self):
+        code, out = self.run_script("switch", "trial", "s-same", "--file", "greet.sh",
+                                    "--old", 'echo "hi, $name"', "--new", 'echo "hi, $name" # same output')
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("probe", "probe-count", "--look", "sh greet.sh", "--input", "name=inputs/1")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("choice", "--judge", self.judge, "--examples", "probe-count", "--trial", "trial",
+                                    "--switched", "s-same", "--h0", "h0", "--out", "count-same.json",
+                                    "--question", "Does a comment change the greeting?")
+        # A count of 0 warns and does not refuse.
+        self.assertEqual(code, 0, out)
+        self.assertIn("lines that differ apart from hashes and Goal names: 0\n", out)
+        self.assertIn("no consequence: build and s-same differ only in hashes or Goal names.", out)
+        code, out = self.run_script("switch", "trial", "s-hey2", "--file", "greet.sh",
+                                    "--old", 'echo "hi, $name"', "--new", 'echo "hey, $name"')
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("choice", "--judge", self.judge, "--examples", "probe-count", "--trial", "trial",
+                                    "--switched", "s-hey2", "--h0", "h0", "--out", "count-hey.json",
+                                    "--question", "Which word starts the greeting?")
+        self.assertEqual(code, 0, out)
+        self.assertIn("lines that differ apart from hashes and Goal names: 1\n"
+                      "  build:   output: hi, Ann\n  s-hey2:   output: hey, Ann\n", out)
+        self.assertNotIn("no consequence", out)
+        code, out = self.run_script("page", "--goal", "greet", "--app", "greet", "--out", "count.html",
+                                    "count-same.json", "count-hey.json")
+        self.assertEqual(code, 0, out)
+        self.assertIn("choice 1, s-same: lines that differ apart from hashes and Goal names: 0\n", out)
+        self.assertIn("choice 2, s-hey2: lines that differ apart from hashes and Goal names: 1\n", out)
+        # The page shows hyp's lines and no count that a script decides.
+        page = visible(read(os.path.join(self.toy, "count.html")))
+        self.assertNotIn("lines that differ", page)
+        self.assertNotIn("no consequence", page)
+
     def test_whole_words_match_a_see_as_hyp_holds_it(self):
         sys.dont_write_bytecode = True
         sys.path.insert(0, os.path.dirname(SCRIPT))
@@ -235,6 +291,20 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("This proves nothing", out)
         self.assertFalse(os.path.exists(os.path.join(self.toy, "found-none")))
+
+    def test_search_takes_a_name_alone_as_no_difference(self):
+        # The owner cannot pick between two Goal names, so a name alone separates nothing.
+        for src, dst, old, new in (
+                ("trial", "t-name", 'echo "hi, $name"', 'echo "hi, $name as babab-babab"'),
+                ("t-name", "t-name2", "babab-babab", "kokok-kokok")):
+            code, out = self.run_script("switch", src, dst, "--file", "greet.sh", "--old", old, "--new", new)
+            self.assertEqual(code, 0, out)
+        code, out = self.run_script("search", "--judge", self.judge, "--look", "sh greet.sh",
+                                    "--input-path", "name", "--inputs", "inputs",
+                                    "--trial", "t-name", "--switched", "t-name2", "--out", "found-name")
+        self.assertEqual(code, 1, out)
+        self.assertIn("No input of 3 separates t-name and t-name2.", out)
+        self.assertFalse(os.path.exists(os.path.join(self.toy, "found-name")))
 
     def test_search_pair_pick_and_page(self):
         code, out = self.run_script("search", "--judge", self.judge, "--look", "sh greet.sh",
