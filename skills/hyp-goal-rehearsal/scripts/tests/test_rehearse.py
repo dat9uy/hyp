@@ -90,6 +90,28 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(rehearse.proquint(bytes([127, 0, 0, 1])), "lusab-babad")
         self.assertEqual(rehearse.proquint(bytes([63, 84, 220, 193])), "gutih-tugad")
 
+    def test_marks_compare_hashes_and_names_by_first_appearance(self):
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, os.path.dirname(SCRIPT))
+        import rehearse
+        marks = lambda h: [html.unescape(m) for m in re.findall(r"<mark>(.*?)</mark>", h)]
+        # Each build makes its own ids, hashes and names: values alone mark nothing.
+        a, b = rehearse.marked(["add 70956292a0e2: added hahij-jabas with H0 hyp=82e49e52242d"],
+                               ["add b6e8647a494e: added rotab-vofur with H0 hyp=5a906f8be01d"])
+        self.assertEqual((marks(a), marks(b)), ([], []))
+        # A name in the refusal is new; the add then takes a second name, not the first.
+        a, b = rehearse.marked(["refused: form: line-1/hello has no check",
+                                "add 70956292a0e2: added hahij-jabas with H0 hyp=82e49e52242d"],
+                               ["refused: form: zujag-zihat line-1/hello has no check",
+                                "add b6e8647a494e: added rotab-vofur with H0 hyp=5a906f8be01d"])
+        self.assertEqual(marks(a), ["hahij-jabas"])
+        self.assertEqual(marks(b), ["zujag-zihat", "rotab-vofur"])
+        # Two lines that are not alike are marked whole, not word by word.
+        a, b = rehearse.marked(["  output: when: b99975ff57aa + 0 results, hyp=82e49e52242d"],
+                               ["  output: refused: no Goal named diroh-tatir"])
+        self.assertEqual(marks(a), ["  output: when: b99975ff57aa + 0 results, hyp=82e49e52242d"])
+        self.assertEqual(marks(b), ["  output: refused: no Goal named diroh-tatir"])
+
     def test_whole_words_match_a_see_as_hyp_holds_it(self):
         sys.dont_write_bytecode = True
         sys.path.insert(0, os.path.dirname(SCRIPT))

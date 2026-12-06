@@ -44,9 +44,10 @@ Get them first.
    prints the app's own lines, as `SKILL.md` says. Keep only the commands that the
    question and the note need, and drop a command whose output is the same on every build.
    The page blanks each `build=` and `judge=` hash, and each line that starts with `$ `.
-   In a Goal on hyp, other values can differ on each build, such as `hyp=`, an add id or a
-   Goal name. The page marks each line that holds one. With fewer commands, the line of
-   the choice stands out among the marks.
+   Each build makes its own hashes, ids and Goal names, so the page compares each one by
+   where it first appears. It marks one only where one side repeats an earlier value and
+   the other shows a new one. A line unlike its partner is marked whole. With fewer
+   commands, the line of the choice stands out.
 2. **Run `rehearse.py choice`** for each switched build that prints another output.
    `--trial` is `build`. `--question` asks at the level of the want, as `SKILL.md` says.
    `--note` gives the consequence: what a reader or a later act does differently. Each
