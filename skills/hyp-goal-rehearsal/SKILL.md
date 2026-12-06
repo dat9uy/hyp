@@ -2,7 +2,7 @@
 name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build prints the output first. Switched builds, each a copy with one line changed, either keep every line or break one. One rule cuts each check from real output: what the trial build and every keeping build print, and a breaking build does not. A scratch store that no one keeps shows each land line. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when the owner says yes to a want, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides and which never loads this skill. Not for rethinking a concept, which hyp-rethinking owns."
 metadata:
-  version: 0.6.0
+  version: 0.7.0
 ---
 
 # Goal rehearsal
@@ -18,8 +18,8 @@ the `/goal` request in `AGENTS.md` begins. Do not repeat that request here.
 ## When to use
 
 - The owner says yes to a want. Draft its coarse add now, with steps 1 to 6.
-- An agent drafts examples to place on an open Goal, before its land: a pick, a hit, or a
-  finer example for a coarse line. See "Before a place".
+- An agent drafts examples to place on an open Goal before its land. Each is a pick, also
+  one from a `/goal` pull request, a hit, or a finer case of a line. See "Before a place".
 - The owner asks to rehearse an add or a place, to see what the examples do not separate,
   or for output choices to pick from.
 - Not for: the `/goal` builder, which never loads it, or a concept that feels wrong.
@@ -85,10 +85,9 @@ Three rules. Each came from a page that the owner could not correct, 2026-12-05.
 A trial build is a throwaway copy of the app, changed until it prints what the Goal
 wants. You write it before the coarse add, for three reasons:
 
-- Each check is real output. With no build that prints it, a check is text that someone
-  imagined.
-- It shows that each check can be met. A check that no build meets makes the Goal
-  impossible, and only the unwatched `/goal` run would find that.
+- Each check is real output, not text that someone imagined.
+- It shows that each check can be met. Otherwise only the unwatched `/goal` run would find
+  that the Goal is impossible.
 - Its switched builds find what the examples do not decide, while the owner can still
   pick. The `/goal` request says "Ask the owner nothing".
 
@@ -98,11 +97,9 @@ sees it. Only its output counts. Keep it in the scratch folder, with its source.
 ## Steps
 
 Work in a scratch folder, such as `plans/spikes/NAME/`. `scripts/rehearse.py` runs each
-mechanical step, and its header lists each command. Each step uses what the steps before it
-made. Show the owner the lines it prints, never a summary of them.
-
-A step marked **Not yet run on a real Goal** comes from `README.md` and a toy run only.
-Follow it, and report what it did. Goal 1 of hyp v3 ran each other step once.
+mechanical step; its header lists each command. Show the owner the lines it prints, never
+a summary of them. A step marked **Not yet run on a real Goal** comes from `README.md` and
+a toy run only: follow it, and report what it did.
 
 ### At the owner's yes: the coarse add
 
@@ -218,6 +215,12 @@ Goal 1's place of four examples ran these steps once, by hand.
 1. Write each example from one pick, one hit, or a finer case of a coarse line, with the
    owner's words. Write its look with `rehearse.py probe --key`. Cut its checks: a build
    that prints the pick is `--trial`, and one that does not is a `--break` of its line.
+   Not yet run on a real Goal: a pick from a `/goal` pull request names one of its
+   choices. Start from that choice's draft in the body, under the line it names. When the
+   body gives only prose or no line, write the draft, and name the line you chose. The
+   candidate is `git archive` of the head commit: a try of it must print the PR's build.
+   Each switched build is that commit with the choice's change. Make a change of more than
+   one line by hand, and give it to `cut` as `--break line-N=DIR`.
 2. Try each example on H0. A gap example must fail there, and a guard example must be met.
 3. Try each one on the candidate. Show the owner each line that hyp prints.
 4. When one fails on the candidate, try it on a copy of the candidate with the fix. This
@@ -230,7 +233,8 @@ Goal 1's place of four examples ran these steps once, by hand.
    the coarse one on the same copy, after the place:
    `HYP_STORE=COPY HYP_ACTOR=owner ./judge/hyp withdraw NAME line-N/KEY --why TEXT`. hyp
    refuses a withdraw that empties a line, so the place comes first.
-7. The owner places and withdraws in `~/.hyp`. You never do either.
+7. Only the owner places and withdraws in `~/.hyp`. Status then reads `open no candidate`
+   until the owner starts the `/goal` request again, and the builder runs the new examples.
 
 When a line must change, the owner closes the Goal and adds a new one with `--after` the
 old add. `rehearse.py scratch` has no `--after`: rehearse that add by hand on a copy.
@@ -242,8 +246,7 @@ old add. `rehearse.py scratch` has no `--after`: rehearse that add by hand on a 
   input, name that switched build and say that the search proves nothing.
 - A switched build of H0 fails no guard example. Try that example's probe on H0 and on the
   switched build, and show both outputs.
-- A choice has a consequence. Show it on the page, with the consequence.
-- A pick reaches an output that no choice showed. Show it as a consequence of that pick.
+- A choice has a consequence, or a pick reaches an output that no choice showed. Show it.
 - The owner says the page does not show what its note says. That is a fault in the page.
   Fix it: mark what differs, or add one example per output. Do not answer with more words.
   Owner, on a note about a hyphen: "I don't see how the output you said on the HTML page
@@ -268,10 +271,9 @@ At the coarse add:
 
 Before the land:
 
-- Each land line of a keeping build has a choice on the page, or a search that the reply
-  names as proving nothing.
-- Each choice and each consequence has the owner's pick, or waits on the page, in the
-  owner's words.
+- Each land line of a keeping build has a choice on the page, or a search named as proving
+  nothing. Each choice and consequence has the owner's pick, in the owner's words, or
+  waits on the page.
 - Before a place: each example failed or was met on H0 as its kind says, and the place on
   the copy printed no refusal. So did each withdraw of a coarse example that it replaces.
 
@@ -288,13 +290,11 @@ clause, 25 words or fewer. Keep hyp's words exactly as `hyp spec` prints them.
 
 ## Resources
 
-- `scripts/rehearse.py`: one command for each mechanical step. Its header gives each usage
-  line, the form of the list file, and each exit code. The list file's `dir` must be a new
-  folder. No HYP_ variable of your environment reaches the judge. Python 3 standard
-  library; macOS and Linux.
-- `probe`, `search` and `cut` write the example form of the judge built from `main`:
-  `words`, `input/PATH`, `point`, `do`, `look` and `see`. When the judge's form changes,
-  `try` refuses the probe with `unknown section`, and the script must change with it.
+- `scripts/rehearse.py`: one command per mechanical step; Python 3 standard library, macOS
+  and Linux. Its header gives each usage line, the list file's form (its `dir` must be a
+  new folder) and each exit code. No HYP_ variable of your environment reaches the judge.
+- `probe`, `search` and `cut` write the judge's example form. When that form changes, `try`
+  refuses a probe with `unknown section`, and the script must change with it.
 - `cut --store DIR` and `scratch --store DIR` work on a temp copy of DIR, and never write
   DIR. `switch --list FILE` makes again each build that an earlier `switch --list` made.
 - Tests: `python3 -m unittest discover -s scripts/tests`, from the skill folder (Go needed).
