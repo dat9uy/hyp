@@ -134,6 +134,26 @@ class Rehearse(unittest.TestCase):
         self.assertIn("--look must be one line", out)
         self.assertFalse(os.path.exists(os.path.join(self.toy, "p-two")))
 
+    def test_probe_key_puts_the_probe_of_each_line_in_one_folder(self):
+        code, out = self.run_script("probe", "p-keys", "--look", "sh greet.sh", "--key", "line-1/hi")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("probe", "p-keys", "--look", "cat greet.sh", "--key", "line-2/source")
+        self.assertEqual(code, 0, out)
+        self.assertIn(os.path.join("p-keys", "line-2", "source.txtar"), out)
+        code, out = self.run_script("try", "--judge", self.judge, "--examples", "p-keys", "trial")
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"unchecked draft line-1/hi pair=")
+        self.assertRegex(out, r"unchecked draft line-2/source pair=")
+        before = read(os.path.join(self.toy, "p-keys", "line-1", "hi.txtar"))
+        code, out = self.run_script("probe", "p-keys", "--look", "true", "--key", "line-1/hi")
+        self.assertEqual(code, 2, out)
+        self.assertIn("exists", out)
+        self.assertEqual(read(os.path.join(self.toy, "p-keys", "line-1", "hi.txtar")), before)
+        code, out = self.run_script("probe", "p-bad", "--look", "true", "--key", "hi")
+        self.assertEqual(code, 2, out)
+        self.assertIn("write line-N/NAME", out)
+        self.assertFalse(os.path.exists(os.path.join(self.toy, "p-bad")))
+
     def test_try_prints_each_verdict_by_build(self):
         code, out = self.run_script("try", "--judge", self.judge, "--examples", "ex",
                                     "h0", "trial", "s-hey", "s-nobody")

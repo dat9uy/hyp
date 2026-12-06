@@ -77,7 +77,8 @@ export HYP_STORE=~/.hyp     # the store; hyp has no default store
 hyp try ex H0
 
 # 2. Rehearse: make the same add with HYP_STORE set to a scratch store that no
-#    one keeps, and read its status. See "Before the add" below.
+#    one keeps, and read its status. See "Before the add" below. Add at your
+#    yes to a want. Place more examples before the land.
 
 # 3. Add the Goal. hyp runs the examples on H0 and keeps H0's bytes.
 HYP_ACTOR=owner hyp add greet --base H0 --words "Say hi." \
@@ -100,14 +101,21 @@ When you see a gap in a candidate, you have two ways on:
 
 ### Before the add
 
-A rehearsal shows what your examples do not decide, before they enter your store.
+When you say yes to a want, an agent drafts a coarse Goal at once. It holds your words, a line for each part you accepted, and an example for each line. A part that H0 already does is a guard line. You add it at once, so the want waits in your store, and `hyp status` lists it.
 
 - When no build prints the output you want yet, an agent writes a trial build. You cut each check from its output.
-- The agent makes switched builds: copies of H0 or of the trial build, each with one line changed.
+- The agent makes switched builds: copies of H0 or of the trial build, each with one line changed. Each part of each line gets one switched build that breaks it.
 - It makes one switched build of H0 for each guard line. A guard check must fail on it, or nothing shows that the check can fail.
-- In the scratch store, the agent runs the trial build and each switched build. A land line other than the trial build's is a build your examples do not separate.
+- In a scratch store, the agent adds the Goal and runs the trial build and each switched build. The rehearsal prints the name that you type at the add.
+
+### Before the land
+
+The drafting goes on in your store, by place and withdraw. A rehearsal shows what your examples do not decide.
+
+- A switched build can keep every line and print another output. Its land line is a build your examples do not separate.
 - For such a build, the agent searches for one input where its output differs from the trial build's. It shows you both outputs as `hyp try` lines, with the one-line change.
-- You pick the output you want, and a check cut from it becomes an example. Then you make the add in your store.
+- You pick the output you want, and a check cut from it becomes an example. You place it, and withdraw each coarse example that it replaces.
+- Lines are fixed at the add. When a line must change, close the Goal, and add the new one with `--after` the old add.
 
 Switched builds run only at a try or in a scratch store, never in your store. The app's own tests never count for a Goal line: they are the builder's check before any run.
 

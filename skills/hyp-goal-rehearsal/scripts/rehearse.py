@@ -11,10 +11,12 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       Make each switched build of the list file (below). When its folder
       exists and an earlier switch --list made it, make each build again.
   probe DIR --look TEXT [--do STEP]... [--input PATH=FILE]... [--point PATH=ID]
-        [--words TEXT]
-      Write the draft DIR/line-1/probe.txtar in the example form: its
-      inputs, at most one point, its do steps, one look, and no check. A try
-      prints it as an unchecked line, with the whole output under it.
+        [--words TEXT] [--key line-N/NAME]
+      Write the draft DIR/KEY.txtar in the example form: its inputs, at most
+      one point, its do steps, one look, and no check. KEY is line-1/probe
+      unless --key gives it. DIR may exist, but DIR/KEY.txtar must not, so
+      one DIR holds the probe of each line. A try prints a probe as an
+      unchecked line, with the whole output under it.
   try --judge HYP --examples DIR BUILD...
       Run `hyp try DIR BUILD` on each build, then print a table of verdicts.
       An example's cell is failed when one of its checks fails.
@@ -269,12 +271,21 @@ def is_probe(text):
     return not any(n in CHECK_SECTIONS for n, _ in txtar_sections(text))
 
 
-def write_probe(folder, look, do, inputs, words=PROBE_WORDS, point=None):
+PROBE_KEY = re.compile(r"line-[1-9][0-9]*/[a-z0-9][a-z0-9-]{0,39}")
+
+
+def write_probe(folder, look, do, inputs, words=PROBE_WORDS, point=None, key="line-1/probe"):
+    """Write the draft folder/key.txtar, and give its path. A probe never replaces a file."""
+    if not PROBE_KEY.fullmatch(key):
+        raise Fail(2, f"--key {key}: write line-N/NAME, NAME of a-z, 0-9 and -")
     text = probe_text(look, do, inputs, words, point)
-    new_folder(folder, "a probe")
-    os.makedirs(os.path.join(folder, "line-1"))
-    with open(os.path.join(folder, "line-1", "probe.txtar"), "w", encoding="utf-8") as f:
+    path = os.path.join(folder, *key.split("/")) + ".txtar"
+    if os.path.lexists(path):
+        raise Fail(2, f"{path} exists; a probe never replaces a file")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
         f.write(text)
+    return path
 
 
 def read_text(path):
@@ -292,8 +303,7 @@ def cmd_probe(a):
         if not sep:
             raise Fail(2, f"--input {spec}: write PATH=FILE")
         inputs.append((path, read_text(src)))
-    write_probe(a.dir, a.look, a.do, inputs, a.words, a.point)
-    print(f"wrote {os.path.join(a.dir, 'line-1', 'probe.txtar')}")
+    print(f"wrote {write_probe(a.dir, a.look, a.do, inputs, a.words, a.point, a.key)}")
 
 
 # try
@@ -1190,6 +1200,7 @@ def main(argv=None):
     p.add_argument("dir"); p.add_argument("--look", required=True)
     p.add_argument("--do", action="append", default=[]); p.add_argument("--point")
     p.add_argument("--input", action="append", default=[]); p.add_argument("--words", default=PROBE_WORDS)
+    p.add_argument("--key", default="line-1/probe")
     p.set_defaults(func=cmd_probe)
 
     p = sub.add_parser("try")
