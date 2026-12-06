@@ -4,11 +4,9 @@ Read this for `visualize #N`, for `place #N` with no picks, or when the owner as
 output choices to pick from. The page shows each choice, and the owner picks there. Get
 the judge first, as `SKILL.md` says. Its rules hold here.
 
-Two rules of `SKILL.md`, "What a check is, and what reaches the owner", decide what a
-choice shows. "Ask only with a consequence": a choice reaches the owner only with what a
-reader or a later act does differently, shown by a run. "Ask at the level of the want":
-for a value that a function derives, such as a hash, ask about its inputs. The page holds
-no pick and no lean.
+Three rules of `SKILL.md`, "What a check is, and what reaches the owner", decide what a
+choice shows: "A look prints the app's own lines", "Ask at the level of the want" and
+"Ask only with a consequence". The page holds no pick and no lean.
 
 ## The builds
 
@@ -39,18 +37,22 @@ Get them first.
 ## Steps
 
 1. **Write one draft for each choice.** With `#N`, start from the choice's draft in the
-   body, under the line it names. When the body gives only prose or no line, write the
-   draft with `rehearse.py probe`, and name the line you chose. Take its inputs and `do`
-   steps from the Goal's examples. Its look prints only what the choice changes, such as
-   `yes` or a count, and no hash. A hash differs on each build, so the page marks every
-   line, and the change hides among the marks.
+   body, under the line it names. When the body quotes the app's lines for the choice,
+   start from them too. When the body gives only prose or no line, write the draft with
+   `rehearse.py probe`, and name the line you chose. Take its inputs and `do` steps from
+   the Goal's examples. Its words state no output, because the look shows it. Its look
+   prints the app's own lines, as `SKILL.md` says. Keep only the commands that the
+   question and the note need, and drop a command whose output is the same on every build.
+   The page blanks each `build=` and `judge=` hash, and each line that starts with `$ `.
+   In a Goal on hyp, other values can differ on each build, such as `hyp=`, an add id or a
+   Goal name. The page marks each line that holds one. With fewer commands, the line of
+   the choice stands out among the marks.
 2. **Run `rehearse.py choice`** for each switched build that prints another output.
-   `--trial` is `build`. `--question` asks at the level of the want. `--note` gives the
-   consequence: what a reader or a later act does differently, and the run that shows it.
-   When that run needs another command, put it in the draft's `do` and `look`, so that
-   the page shows it.
-   When two switched builds of one choice print the same output, run `choice` for one,
-   and name the other in `--note`.
+   `--trial` is `build`. `--question` asks at the level of the want, as `SKILL.md` says.
+   `--note` gives the consequence: what a reader or a later act does differently. Each
+   fact in it is a line that the draft's look prints, as "Ask only with a consequence"
+   says. When two switched builds of one choice print the same output, run `choice` for
+   one, and name the other in `--note`.
 3. **Write the page** with `rehearse.py page`, and with `--pr N` for a pull request. It
    numbers the choices in the order of the choice files that you give it. Keep that order:
    the place writes the page again from the same files.

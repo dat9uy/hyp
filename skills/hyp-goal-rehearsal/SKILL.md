@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build prints the output first. Switched builds, each a copy with one line changed, either keep every line or break one. One rule cuts each check from real output: what the trial build and every keeping build print, and a breaking build does not. A scratch store that no one keeps shows each land line. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when the owner says yes to a want, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides and which never loads this skill. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.9.0
+  version: 0.10.0
 ---
 
 # Goal rehearsal
@@ -76,9 +76,8 @@ Each rule below is the owner's. Do not drop or weaken one.
 - **The app's own tests never count for a Goal line.** They are the builder's check.
 - **Each "each" or "every" word of a line gets a relation example**, and so does a word
   like them, such as "any". Write it at the rehearsal, before any build, so the builder
-  does not pick its own test. Its look runs a fixed list of inputs and prints whether the
-  relation holds, for example how many checks share one hash. A relation is only as wide
-  as its list.
+  does not pick its own test. Its look runs a fixed list of inputs, and prints the app's
+  own lines for each input. A relation is only as wide as its list.
 - **Each pick and each hit becomes a placed example before the land.** A hit is an input
   where a relation breaks on a build. Rehearse the place when the owner picks, so the owner
   places it then. No reviewer reads the code in a normal Goal run: a defect that no
@@ -92,18 +91,35 @@ Each rule below is the owner's. Do not drop or weaken one.
 
 ## What a check is, and what reaches the owner
 
-Three rules decide what a check holds and what the owner sees.
+Four rules decide what a look prints, what a check holds and what the owner sees.
 
+- **A look prints the app's own lines.** The owner can judge a line that the app printed.
+  The owner cannot judge your reading of it. In a Goal on hyp, the app is hyp. hyp prints
+  all that a look writes, its errors too, and `exit N` for its last command. So print the
+  exit code after each command but the last, such as
+  `hyp add ...; echo "exit $?"; hyp status`. A look may print a command before it runs
+  it, such as `$ hyp add ...`. It prints nothing else of yours: no sentence, and no yes,
+  no or count that a script decides. A look sends no output to a file, because hyp then
+  cannot print it. A command that only sets up a state goes in `do`. A look may pipe a
+  command with `2>&1` into a mask of a value, such as a hash. The rest of the line stays
+  as the app printed it. An example names no path outside its own folder, because a
+  placed example must run the same on each machine. Make such a path from `$PWD` in a
+  `do` step.
 - **A check holds both sides.** A check belongs to a line when it fails on a build that
   breaks the line, and holds on every build that keeps it. A check that holds a value no
   line decides, such as a hash, fails on a keeping build: the cut masks that value.
-- **Ask at the level of the want.** For a value that a function derives, such as a
-  hash, ask about its inputs, never about two values. Two hash values do not show the
-  owner what differs, so the owner cannot pick between them.
+- **Ask at the level of the want.** A question names a command and the line that a reader
+  sees, such as "What does `hyp add` print for an example with no check?". It names no
+  inner part of the code, such as a step or a field. It gives no reason that a line on the
+  page does not show. The owner decides what a reader sees, not how the code makes it. For
+  a value that a function derives, such as a hash, ask about its inputs, never about two
+  values. Two hash values do not show the owner what differs, so the owner cannot pick.
 - **Ask only with a consequence.** A choice reaches the owner only with what a reader or
   a later act does differently, shown by a run. Without it, the owner sees the difference
-  but not why it matters. A choice with no consequence found goes to the builder, who
-  lists it in the pull request, as the `/goal` request says.
+  but not why it matters. Each fact in a choice's note is a line that its draft's look
+  prints. For a fact with no such line, add a command to the look, or leave the fact out.
+  A choice with no consequence found goes to the builder, who lists it in the pull
+  request, as the `/goal` request says.
 
 ## When to stop and show the owner
 
@@ -120,7 +136,11 @@ Three rules decide what a check holds and what the owner sees.
 
 - The flow's own "Done when" list holds.
 - No command wrote to `~/.hyp`.
-- The reply gives the pages, the last scratch summary, and what was not verified.
+- Each look prints only the app's own lines, each command it runs and each exit code. So
+  each output line on a page is a line that the app printed.
+- The reply gives the pages, the last scratch summary as `rehearse.py` printed it, and
+  what was not verified. It shows each output only as the lines that the try printed,
+  never as your summary of them.
 
 ## Voice
 

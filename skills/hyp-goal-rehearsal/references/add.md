@@ -26,11 +26,12 @@ sees it. Only its output counts. Keep it in the scratch folder, with its source.
    keeps or edits each line. Then write one probe for each line with `rehearse.py probe DIR
    --key line-N/NAME`: its inputs, its `do` steps and one `look`, and no check. A `do` step
    sets up a state, such as an add before a status. The `look` prints each thing the line
-   names: an exit code, a refusal, two hashes that must be equal. A probe needs no `do`
-   when its `look` shows the line alone. Give each probe `--words`: what it shows, in the
-   owner's words. For each "each" or "every" word of a line, or a word like them, write
-   one more probe: its relation example. Its look runs the fixed list and prints one line
-   that counts where the relation holds, such as `names greeted: 3 of 3`.
+   names: an exit code, a refusal, two hashes that must be equal. It prints them in the
+   app's own lines, as `SKILL.md` says. A probe needs no `do` when its `look` shows the
+   line alone. Give each probe `--words`: what it shows, in the owner's words. For each
+   "each" or "every" word of a line, or a word like them, write one more probe: its
+   relation example. Its look runs the fixed list, and prints the app's own lines for each
+   input, such as `hi, Ann` and `hi, Bo`.
 2. **Write a trial build** when no build prints the wanted output yet. Try each probe on
    it and on H0 with `rehearse.py try`.
 3. **Make switched builds.** A switched build is a copy with exactly one line changed. Write
@@ -43,9 +44,11 @@ sees it. Only its output counts. Keep it in the scratch folder, with its source.
      add.
    - A breaking build changes one part of one line, as the line's words state it. Make
      one for each part of each line, and name the part. In a Goal on hyp, a rule row or a
-     guard check is such a part. A relation word is a part too: its breaking build keeps
-     one input and breaks the rest, such as a build that greets only Ann. List a part with
-     no breaking build yet under `unchecked`: it has no check.
+     guard check is such a part. A relation word is a part too. Make one breaking build
+     for each input of its list, which breaks that input alone, such as a build that
+     greets all but Bo. The cut keeps a check for each input that a breaking build
+     breaks, so the relation stays as wide as its list. List a part with no breaking
+     build yet under `unchecked`: it has no check.
    - A part is free for the builder when its line gives the rule and leaves the shape to
      the builder. It gets no breaking build, because a check written from your reading
      only tests your reading. List it under `free`, with why.
@@ -64,7 +67,7 @@ sees it. Only its output counts. Keep it in the scratch folder, with its source.
      order. Make the look show it, for example number each hash by its first appearance.
 
    `no check: KEY is left out` means another probe fails on each breaking build. For a
-   relation example, add the breaking build of its relation word, from step 3. Never drop
+   relation example, add the breaking builds of its relation word, from step 3. Never drop
    a breaking build to make the cut pass. Repeat until it prints `mismatches: none` and
    names no such build.
 5. **Rehearse the add in a scratch store.** Run it from the root of the app's repository,
@@ -96,7 +99,7 @@ picks, hits and finer examples to `references/place.md`.
   printed one land line: the trial build's.
 - Each guard line has a switched build of H0 that a guard example fails, or the owner saw
   both outputs.
-- Each "each" or "every" word of a line, or a word like them, has a relation example, or
-  the reply lists it as not checked.
+- Each relation word of a line, such as "each" or "every", has a relation example and a
+  breaking build for each input. Otherwise the reply lists it as not checked.
 - The reply gives the owner one add command, with the base as a commit hash and the name
   that the scratch printed.
