@@ -78,6 +78,30 @@ def with_lists():
     return page
 
 
+def want_item(iid, text, tag='Proposed', **fields):
+    """An item of section 11: a want item, or a part when fields hold a want."""
+    return dict({'id': iid, 'tag': tag, 'date': '2026-12-02', 'text': text,
+                 'section': 11}, **fields)
+
+
+def with_wants():
+    """WHOLE with two wants and three parts in section 11; the second want needs the
+    first. Items 4 to 8 are demo-W1, demo-W1a, demo-W1b, demo-W2 and demo-W2a."""
+    page = json.loads(json.dumps(WHOLE))
+    page['items'] += [
+        want_item('demo-W1', 'The tool prints each key.'),
+        want_item('demo-W1a', 'One line prints the key of each Goal.', want='demo-W1',
+                  rests_on=['demo-I1', 'other-K2']),
+        want_item('demo-W1b', 'The line names the store.', want='demo-W1',
+                  rests_on=['demo-I4']),
+        want_item('demo-W2', 'The tool refuses a key it cannot read.', 'Owner said',
+                  needs=['demo-W1']),
+        want_item('demo-W2a', 'The refusal names the key.', want='demo-W2',
+                  rests_on=['demo-I3']),
+    ]
+    return page
+
+
 def touches(sd):
     """Each label that touches a box, a frame side, another label or another arc's line."""
     lay = draw_page.state_layout(sd)
@@ -323,6 +347,89 @@ class CheckItems(unittest.TestCase):
         _, p = write('{not json')
         self.assertEqual(run(CHECK, p)[0], 2)
 
+    def test_wants_and_their_parts_exit_0(self):
+        # other-K2 names another page; check_chain.py checks it, not this script
+        self.assertEqual(run(CHECK, write(with_wants())[1]), (0, ''))
+
+    def wants_defects(self, change):
+        page = with_wants()
+        change(page['items'])
+        code, out = run(CHECK, write(page)[1])
+        self.assertEqual(code, 1)
+        return out
+
+    def test_a_part_names_a_want_item_of_the_page(self):
+        out = self.wants_defects(lambda its: its[5].update(want='demo-W9'))
+        self.assertIn('want-unknown items[5].want: "demo-W9" is not a want item', out)
+        out = self.wants_defects(lambda its: its[6].update(want='demo-W1a'))
+        self.assertIn('want-unknown items[6].want: "demo-W1a"', out)  # a part is no want
+
+    def test_a_want_item_has_a_part(self):
+        out = self.wants_defects(lambda its: its.pop(8))
+        self.assertIn('parts-missing items[7]: want "demo-W2" has no part', out)
+        self.assertNotIn('items[4]', out)
+
+    def test_needs_names_want_items_of_the_page(self):
+        out = self.wants_defects(lambda its: its[7].update(needs=['demo-W1', 'demo-W9',
+                                                                  'demo-W1a']))
+        self.assertIn('needs-unknown items[7].needs: "demo-W9" is not a want item', out)
+        self.assertIn('needs-unknown items[7].needs: "demo-W1a"', out)
+        self.assertIn('shape items[7].needs: needs is a list of want item ids',
+                      self.wants_defects(lambda its: its[7].update(needs='demo-W1')))
+
+    def test_a_want_never_needs_itself(self):
+        out = self.wants_defects(lambda its: its[4].update(needs=['demo-W1']))
+        self.assertIn('needs-cycle items[4]: want "demo-W1" needs itself', out)
+        out = self.wants_defects(lambda its: its[4].update(needs=['demo-W2']))
+        self.assertIn('needs-cycle items[4]: want "demo-W1"', out)
+        self.assertIn('needs-cycle items[7]: want "demo-W2"', out)
+
+    def test_a_part_rests_on_a_list_of_ids(self):
+        for change in (lambda its: its[5].pop('rests_on'),
+                       lambda its: its[5].update(rests_on=[]),
+                       lambda its: its[5].update(rests_on='demo-I1'),
+                       lambda its: its[5].update(rests_on=['demo-I1', 3])):
+            self.assertIn('rests-on-missing items[5]: the part names no item it rests on',
+                          self.wants_defects(change))
+
+    def test_rests_on_names_an_item_the_page_holds(self):
+        out = self.wants_defects(lambda its: its[5].update(rests_on=['demo-Z9', 'other-K2']))
+        self.assertIn('rests-on-unknown items[5].rests_on: "demo-Z9" starts with "demo-"',
+                      out)
+        self.assertNotIn('other-K2', out)
+
+    def test_want_fields_sit_only_on_their_kind_in_section_11(self):
+        def change(its):
+            its[0]['want'] = 'demo-W1'           # section 1
+            its[1]['rests_on'] = ['demo-I1']     # no section
+            its[4]['rests_on'] = ['demo-I1']     # a want item
+            its[5]['needs'] = ['demo-W2']        # a part
+        out = self.wants_defects(change)
+        for want in ('field-misplaced items[0].want: want sits only on an item of section 11',
+                     'field-misplaced items[1].rests_on: rests_on sits only on an item of '
+                     'section 11',
+                     'field-misplaced items[4].rests_on: rests_on sits only on a part',
+                     'field-misplaced items[5].needs: needs sits only on a want item'):
+            self.assertIn(want, out)
+
+    def test_section_11_takes_only_proposed_and_owner_said(self):
+        def change(its):
+            its[4]['tag'] = 'Fact'
+            its[5]['tag'] = 'Open'
+        out = self.wants_defects(change)
+        self.assertIn('want-tag items[4]: an item of section 11, "The wants", is tagged Fact',
+                      out)
+        self.assertIn('want-tag items[5]:', out)
+        self.assertNotIn('items[7]', out)  # Owner said
+
+    def test_section_11_holds_no_diagram(self):
+        page = with_wants()
+        page['diagrams'][1]['section'] = 11
+        page['items'][1]['section'] = 12
+        out = run(CHECK, write(page)[1])[1]
+        self.assertIn('section-unknown diagrams[1].section: section 11 is not 0 to 10', out)
+        self.assertIn('section-unknown items[1]: section 12 is not 1 to 11', out)
+
 
 class DrawPage(unittest.TestCase):
     def test_drawn_page_passes_check_page(self):
@@ -466,6 +573,50 @@ class DrawPage(unittest.TestCase):
             machines.append({'states': states, 'moves': moves})
         for sd in machines:
             self.assertEqual(touches(sd), [], json.dumps(sd))
+
+    def test_the_wants_follow_section_10_and_pass_check_page(self):
+        d, p = write(with_wants())
+        out = os.path.join(d, 'page.html')
+        self.assertEqual(run(DRAW, p, out)[0], 0)
+        self.assertEqual(run(PAGE, out), (0, ''))
+        with open(out, encoding='utf-8') as f:
+            page = f.read()
+        self.assertEqual(re.findall(r'<h2 id="s(\d+)">', page)[-2:], ['10', '11'])
+        wants = page[page.index('<h2 id="s11">11. The wants</h2>'):]
+        w1, w2 = wants[:wants.index('<li id="demo-W2">')], wants[wants.index('<li id="demo-W2">'):]
+        # each want shows its tag, its text and its Needs line, and its parts under it
+        self.assertIn('<li id="demo-W1"><span class="tag t-proposed">Proposed</span>', w1)
+        self.assertIn('The tool prints each key.<p class="ids">Needs: none</p>', w1)
+        self.assertIn('<li id="demo-W2"><span class="tag t-owner">Owner said</span>', w2)
+        self.assertIn('<p class="ids">Needs: <a href="#demo-W1"><code>demo-W1</code></a></p>',
+                      w2)
+        self.assertLess(w1.index('<ul class="items parts">'), w1.index('<li id="demo-W1a">'))
+        self.assertLess(w1.index('<li id="demo-W1a">'), w1.index('<li id="demo-W1b">'))
+        self.assertIn('One line prints the key of each Goal.<p class="ids">Rests on: '
+                      '<a href="#demo-I1"><code>demo-I1</code></a>, <code>other-K2</code></p>',
+                      w1)
+        self.assertIn('<li id="demo-W2a"><span class="tag t-proposed">Proposed</span>', w2)
+        self.assertIn('Rests on: <a href="#demo-I3"><code>demo-I3</code></a>', w2)
+        self.assertNotIn('demo-W2', w1)
+
+    def test_a_page_with_no_wants_draws_no_section_11(self):
+        d, p = write(WHOLE)
+        out = os.path.join(d, 'page.html')
+        self.assertEqual(run(DRAW, p, out)[0], 0)
+        with open(out, encoding='utf-8') as f:
+            page = f.read()
+        self.assertNotIn('The wants', page)
+        self.assertNotIn('id="s11"', page)
+
+    def test_the_wants_wrap_at_phone_width_on_theme_tokens(self):
+        # a list of long ids wraps inside the screen, and each color is a theme token,
+        # so the dark theme redraws the wants as it redraws every other section
+        rules = dict(re.findall(r'(\.ids[^{]*|ul\.parts[^{]*)\{([^}]*)\}', draw_page.CSS))
+        self.assertIn('overflow-wrap:anywhere', rules['.ids code'])
+        for body in rules.values():
+            self.assertNotRegex(body, r'#[0-9a-fA-F]{3}|nowrap|width:\s*\d')
+        self.assertIn('var(--line)', rules['ul.parts'])
+        self.assertIn('var(--muted)', rules['.ids'])
 
     def test_defective_data_draws_nothing(self):
         page = json.loads(json.dumps(WHOLE))

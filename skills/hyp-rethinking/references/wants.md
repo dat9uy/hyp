@@ -1,0 +1,68 @@
+# The wants
+
+Section 11, "The wants", holds the work that a settled chain hands to Goal rehearsals.
+Only the top page of a chain holds it, and only after the chain is settled. A page with
+no link is a chain of one page. Write the wants when `references/living-page.md`, "The
+combined page", says.
+
+## Two kinds of item
+
+Section 11 holds two kinds of item, and nothing else. It holds no diagram.
+
+- **A want item** has no `want` field. Its text says the want in one or two sentences.
+  Its `needs` is optional. It lists the want items of this page that must land before
+  this want. It can be empty.
+- **A part** has a `want` field. The field holds the id of a want item of this page. A
+  part becomes one Goal line at the rehearsal. Its `rests_on` lists the ids of the items
+  it rests on. Each id names an item of this page or of another page of the chain.
+
+Each item of section 11 is tagged `Proposed` until the owner accepts it. Then it is
+tagged `Owner said`.
+
+```json
+{"id": "demo-W1", "tag": "Proposed", "date": "2026-12-01", "section": 11,
+ "text": "The tool prints the key of each Goal."},
+{"id": "demo-W1a", "tag": "Proposed", "date": "2026-12-01", "section": 11,
+ "want": "demo-W1", "rests_on": ["demo-K1", "demo-child-K3"],
+ "text": "One line of the status prints the key."},
+{"id": "demo-W2", "tag": "Proposed", "date": "2026-12-01", "section": 11,
+ "needs": ["demo-W1"], "text": "The tool refuses a key that it cannot read."},
+{"id": "demo-W2a", "tag": "Proposed", "date": "2026-12-01", "section": 11,
+ "want": "demo-W2", "rests_on": ["child-K4"], "text": "The refusal names the key."}
+```
+
+## The checks
+
+`scripts/check_items.py` refuses:
+
+- an item of section 11 with a tag other than `Proposed` or `Owner said` (`want-tag`);
+- a part whose `want` names no want item of the page (`want-unknown`), and a want item
+  that no part names (`parts-missing`);
+- an id of `needs` that is no want item of the page (`needs-unknown`), and a want that
+  needs itself, directly or through other wants (`needs-cycle`);
+- a part whose `rests_on` is missing, empty or not a list of ids (`rests-on-missing`);
+- an id of `rests_on` that starts with the page id and a dash, when the page holds no
+  such item (`rests-on-unknown`);
+- `want`, `rests_on` or `needs` outside section 11, `needs` on a part, or `rests_on` on
+  a want item (`field-misplaced`).
+
+`check_items.py` checks one page only. It cannot tell whether the page is the top page
+of a settled chain. Read that in the chain that `scripts/check_chain.py` prints.
+
+`check_chain.py` reads each id of `rests_on` against every page of the chain. For a top
+page with want items, it prints three reads:
+
+- `wants of CHAIN`: each want, with its tag, the wants it needs and its count of parts.
+- `not under a want in CHAIN`: each Owner said item of the chain that no part names, by
+  page. A carried item and its child item count as one.
+- `rests on a Proposed item`: each part, with each id it rests on whose item is not
+  tagged Owner said.
+
+It exits 1 when an id of `rests_on` names no item of any page of the chain.
+
+## The drawing
+
+`scripts/draw_page.py` draws section 11 after section 10, only when the page holds an
+item of it. Each want shows its tag, its text and a "Needs:" line of ids. Its parts
+follow under it, each with its tag, its text and a "Rests on:" line. An id that the page
+holds links to its item.

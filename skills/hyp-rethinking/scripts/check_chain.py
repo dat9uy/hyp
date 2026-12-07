@@ -28,9 +28,28 @@ no parent item carries, by tag. It lists the carried-looking ids that name no ch
 item in full, such as goal-model-check-up-ww-Q2, and does not guess their child. A
 page that names no link prints "no link found".
 
+When the top page of a chain holds want items in section 11, "The wants", the script
+prints three reads of that chain. A page with no link and with want items is a chain
+of one page.
+
+  wants of CHAIN         each want item: its id, its tag, the want ids it needs, and
+                         its count of parts
+  not under a want in CHAIN
+                         the Owner said items of each page of the chain that the
+                         rests_on of no part names, all of them, grouped by page. A
+                         carried item and its child item count as one: a part that
+                         names either covers both, and the list names the carried
+                         item only. The items of section 11 are the wants, so the
+                         list leaves them out.
+  rests on a Proposed item
+                         each part and the ids of its rests_on whose item is not
+                         tagged Owner said; an item with another tag than Proposed
+                         shows its tag
+
 Exit 1 when a carried item, or its child item, is tagged Owner said and the two
-differ in tag or text. Exit 2 when FOLDER cannot be read. Exit 0 otherwise.
-Python 3 standard library only.
+differ in tag or text. Exit 1 also when an id of a part's rests_on names no item of
+any page of its chain; the script lists each such id. Exit 2 when FOLDER cannot be
+read. Exit 0 otherwise. Python 3 standard library only.
 """
 import json, os, re, sys
 
@@ -39,6 +58,17 @@ TAGS = ('Owner said', 'Proposed', 'Open', 'Fact', 'Hypothetical')
 TOKEN = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]|[A-Za-z0-9]')
 QUESTION = re.compile(r'-[Qq][0-9]+[a-z]*$')
 SHOWN = 5  # unresolved ids printed per page before "and N more"
+WANTS = 11  # the section of the wants, on the top page of a settled chain
+
+
+def in_wants(it):
+    """True for an item of section 11: a want item, or a part with a want field."""
+    return it.get('section') == WANTS and not isinstance(it.get('section'), bool)
+
+
+def id_list(v):
+    """The ids of a list field, such as rests_on or needs; [] when it is no list."""
+    return [i for i in v if isinstance(i, str)] if isinstance(v, list) else []
 
 
 def load_folder(folder):
@@ -190,6 +220,69 @@ class Folder:
                 by_tag.setdefault(str(it.get('tag')), []).append(it['id'])
         return by_tag
 
+    def chain_of(self, top):
+        """The pages of the chain from top: top first, then each page under it."""
+        out, stack = [], [top]
+        while stack:
+            pid = stack.pop()
+            if pid not in out:
+                out.append(pid)
+                stack += reversed(self.children[pid])
+        return out
+
+    def wants(self, top):
+        """(want items, parts) of section 11 of a page, in data order."""
+        sec = [it for it in self.pages[top]['items'] if in_wants(it)]
+        return [it for it in sec if 'want' not in it], [it for it in sec if 'want' in it]
+
+    def under_wants(self, top):
+        """Read the parts of the top page against its chain. Return (not under, soft,
+        gone): the Owner said ids that no part covers, by page; each part with the ids
+        it rests on that are not Owner said; each part with the ids that name no item
+        of the chain."""
+        chain = self.chain_of(top)
+        _, parts = self.wants(top)
+        link, carriers = {}, {}  # a carried item and its child item count as one
+        for pairs in self.carried.values():
+            for it, child in pairs:
+                link.setdefault(it['id'], set()).add(child['id'])
+                link.setdefault(child['id'], set()).add(it['id'])
+                carriers.setdefault(child['id'], set()).add(it['id'])
+        covered = set()
+        stack = [r for p in parts for r in id_list(p.get('rests_on'))]
+        while stack:
+            i = stack.pop()
+            if i not in covered:
+                covered.add(i)
+                stack += link.get(i, ())
+        left = {}
+        for pid in chain:
+            for it in self.pages[pid]['items']:
+                if it.get('tag') == OWNER and it['id'] not in covered \
+                        and not (pid == top and in_wants(it)):
+                    left.setdefault(pid, []).append(it['id'])
+        listed = {i for ids in left.values() for i in ids}
+        not_under = {}
+        for pid, ids in left.items():
+            ids = [i for i in ids if not carriers.get(i, set()) & listed]
+            if ids:
+                not_under[pid] = ids
+        soft, gone = [], []
+        for p in parts:
+            weak, none = [], []
+            for r in id_list(p.get('rests_on')):
+                hit = self.item.get(r)
+                if hit is None or hit[0] not in chain:
+                    none.append(r)
+                elif hit[1].get('tag') != OWNER:
+                    tag = hit[1].get('tag')
+                    weak.append(r if tag == 'Proposed' else f'{r} ({tag})')
+            if weak:
+                soft.append((p['id'], weak))
+            if none:
+                gone.append((p['id'], none))
+        return not_under, soft, gone
+
 
 def tree(f, pid, depth, seen, lines):
     state, detail = f.state(pid)
@@ -229,6 +322,9 @@ def report(f):
         for tag in TAGS + tuple(t for t in sorted(by_tag) if t not in TAGS):
             if tag in by_tag:
                 lines.append(f'  {tag} {len(by_tag[tag])}: {", ".join(by_tag[tag])}')
+    gone = []
+    for top in tops + [p for p in f.pages if p not in linked]:
+        gone += wants_report(f, top, lines)
     for pid in sorted(f.unresolved):
         ids = f.unresolved[pid]
         more = f', and {len(ids) - SHOWN} more' if len(ids) > SHOWN else ''
@@ -238,7 +334,30 @@ def report(f):
     if bad:
         lines.append(f'carried Owner said items that differ from their child item: {len(bad)}')
         lines += [f'  {b}' for b in bad]
-    return lines, bad
+    return lines, bad + gone
+
+
+def wants_report(f, top, lines):
+    """Add the three reads of the wants of the chain from top, when its top page holds
+    want items. Return the parts whose rests_on names no item of the chain."""
+    wants, parts = f.wants(top)
+    if not wants:
+        return []
+    lines.append(f'wants of {top}:')
+    for w in wants:
+        n = sum(1 for p in parts if p.get('want') == w['id'])
+        lines.append(f'  {w["id"]}: {w.get("tag")}; needs '
+                     f'{", ".join(id_list(w.get("needs"))) or "none"}; parts {n}')
+    not_under, soft, gone = f.under_wants(top)
+    lines.append(f'not under a want in {top}:' + ('' if not_under else ' none'))
+    for pid, ids in not_under.items():
+        lines.append(f'  {pid}, {OWNER} {len(ids)}: {", ".join(ids)}')
+    lines.append('rests on a Proposed item:' + ('' if soft else ' none'))
+    lines += [f'  {part}: {", ".join(ids)}' for part, ids in soft]
+    if gone:
+        lines.append(f'rests on no item of the chain from {top}: {len(gone)}')
+        lines += [f'  {part}: {", ".join(ids)}' for part, ids in gone]
+    return gone
 
 
 def main(argv):

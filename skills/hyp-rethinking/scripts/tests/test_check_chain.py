@@ -43,6 +43,39 @@ def carried(parent, child_item, tag, text):
     return item(f'{parent["id"]}-{child_item}', tag, text, source=child_item)
 
 
+def want(iid, tag='Proposed', needs=None):
+    it = item(iid, tag, section=11)
+    return dict(it, needs=needs) if needs is not None else it
+
+
+def part(iid, of, rests_on, tag='Proposed'):
+    return dict(item(iid, tag, section=11), want=of, rests_on=rests_on)
+
+
+# A settled chain whose top page holds two wants. top-mid-K1 carries mid-K1.
+W_MID = page('mid', [item('mid-E1', 'Owner said', section=1, source='the owner; top-Q1'),
+                     item('mid-K1', 'Owner said', 'Keep one set.'),
+                     item('mid-K2', 'Owner said', 'Keep two.'),
+                     item('mid-Q2', 'Owner said', 'Answered.', section=10, source='leaf')])
+W_LEAF = page('leaf', [item('leaf-E1', 'Owner said', section=1, source='mid-Q2'),
+                       item('leaf-B1', 'Fact'), item('leaf-Y1', 'Owner said', 'Keep it.')])
+
+
+def w_top(parts=None, extra=()):
+    return page('top', [
+        item('top-E1', 'Fact', section=1, source='a run'),
+        item('top-Q1', 'Owner said', 'Use one set.', section=10, source='the owner; mid'),
+        item('top-K1', 'Owner said', 'Keep the key.'),
+        item('top-K2', 'Owner said', 'Keep the log.'),
+        item('top-mid-K1', 'Owner said', 'Keep one set.', source='mid-K1'),
+        item('top-R1', 'Proposed'),
+        want('top-W1'), want('top-W2', 'Owner said', needs=['top-W1']), *extra,
+        *(parts if parts is not None else [
+            part('top-W1a', 'top-W1', ['top-K1', 'mid-K1']),
+            part('top-W2a', 'top-W2', ['top-R1', 'leaf-B1']),
+            part('top-W2b', 'top-W2', ['top-K1'])])])
+
+
 class CheckChain(unittest.TestCase):
     def test_line_chain_prints_top_page_first_with_waits(self):
         code, out = run([LEAF, MID, TOP])
@@ -121,6 +154,67 @@ class CheckChain(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotIn('ghost', out)
         self.assertIn('top: no link found', out)
+
+    def test_wants_print_three_reads_of_the_chain(self):
+        code, out = run([w_top(), W_MID, W_LEAF])
+        self.assertEqual(code, 0)
+        lines = out.splitlines()
+        at = lines.index('wants of top:')
+        self.assertEqual(lines[at:at + 9], [
+            'wants of top:',
+            '  top-W1: Proposed; needs none; parts 1',
+            '  top-W2: Owner said; needs top-W1; parts 2',
+            'not under a want in top:',
+            # top-mid-K1 is covered: a part names mid-K1, its child item
+            '  top, Owner said 2: top-Q1, top-K2',
+            '  mid, Owner said 3: mid-E1, mid-K2, mid-Q2',
+            '  leaf, Owner said 2: leaf-E1, leaf-Y1',
+            'rests on a Proposed item:',
+            '  top-W2a: top-R1, leaf-B1 (Fact)'])
+
+    def test_a_carried_item_and_its_child_count_as_one(self):
+        parts = [part('top-W1a', 'top-W1', ['top-mid-K1']), part('top-W2a', 'top-W2', ['top-K1'])]
+        out = run([w_top(parts), W_MID, W_LEAF])[1]
+        self.assertIn('  mid, Owner said 3: mid-E1, mid-K2, mid-Q2', out)  # mid-K1 is covered
+        parts = [part('top-W1a', 'top-W1', ['top-K2']), part('top-W2a', 'top-W2', ['top-K1'])]
+        out = run([w_top(parts), W_MID, W_LEAF])[1]
+        # neither is named: the list names the carried item only
+        self.assertIn('  top, Owner said 2: top-Q1, top-mid-K1', out)
+        self.assertIn('  mid, Owner said 3: mid-E1, mid-K2, mid-Q2', out)
+        self.assertIn('rests on a Proposed item: none', out)
+
+    def test_every_id_not_under_a_want_is_shown(self):
+        leaf = page('leaf', W_LEAF['items'] + [item(f'leaf-K{i}', 'Owner said', 'Keep.')
+                                               for i in range(1, 9)])
+        out = run([w_top(), W_MID, leaf])[1]
+        self.assertIn('  leaf, Owner said 10: leaf-E1, leaf-Y1, ' + ', '.join(
+            f'leaf-K{i}' for i in range(1, 9)), out)
+        self.assertNotIn('more', out)
+
+    def test_a_part_that_rests_on_no_item_of_the_chain_exits_1(self):
+        alone = page('alone', [item('alone-K1', 'Owner said', 'Not in the chain.')])
+        parts = [part('top-W1a', 'top-W1', ['top-K1', 'nowhere-X1', 'alone-K1']),
+                 part('top-W2a', 'top-W2', ['top-K1'])]
+        code, out = run([w_top(parts), W_MID, W_LEAF, alone])
+        self.assertEqual(code, 1)
+        self.assertIn('rests on no item of the chain from top: 1\n'
+                      '  top-W1a: nowhere-X1, alone-K1', out)
+
+    def test_a_chain_with_no_wants_prints_no_want_read(self):
+        out = run([TOP, MID, LEAF])[1]
+        for read in ('wants of', 'not under a want', 'rests on'):
+            self.assertNotIn(read, out)
+
+    def test_a_page_with_no_link_and_with_wants_is_its_own_chain(self):
+        alone = page('alone', [item('alone-K1', 'Owner said', 'Keep.'),
+                               item('alone-K2', 'Owner said', 'Keep more.'), want('alone-W1'),
+                               part('alone-W1a', 'alone-W1', ['alone-K1'])])
+        code, out = run([alone])
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines(), [
+            'alone: no link found', 'wants of alone:',
+            '  alone-W1: Proposed; needs none; parts 1', 'not under a want in alone:',
+            '  alone, Owner said 1: alone-K2', 'rests on a Proposed item: none'])
 
     def test_missing_folder_exits_2(self):
         r = subprocess.run([sys.executable, '-B', SCRIPT, '/no/such/folder'],

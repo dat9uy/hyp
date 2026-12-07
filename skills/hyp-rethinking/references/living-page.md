@@ -157,8 +157,18 @@ page checks do not run on it.
    Owner said items.
 3. Each open finding that the events name, against the chosen approaches: answered,
    likely and not verified, needs a new rule or a new line of output, or outside. Give the count of each.
-4. The builds that the choices make, in the order they depend on each other. Mark the
-   order as proposed until the owner rules on it.
+4. The wants that the choices make. A want is the unit of work that one Goal rehearsal
+   takes. hyp's own word "build" names the bytes of one folder or commit. So the pages
+   never call a want a build.
+   - Before you write this page, write each want and its parts as items of section 11
+     of the top page's data file. `references/wants.md` gives their form. Each item is
+     Proposed until the owner accepts it.
+   - `needs` holds the order of the wants. The order is Proposed until the owner rules
+     on it.
+   - This page shows the want items and their parts by id. It holds no want of its own.
+   - Run `scripts/check_chain.py`. It lists the Owner said items that are "not under a
+     want". Name each of them in the `rests_on` of a part. Or show it to the owner on
+     this page as left out.
 5. What was not verified.
 6. What is left open, and who set it aside.
 

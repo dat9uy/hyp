@@ -32,6 +32,17 @@ sees it. Only its output counts. Keep it in the scratch folder, with its source.
    "each" or "every" word of a line, or a word like them, write one more probe: its
    relation example. Its look runs the fixed list, and prints the app's own lines for each
    input, such as `hi, Ann` and `hi, Bo`.
+
+   With a want item, the want's text gives the Goal's words. Write one line for each part,
+   and cite the ids in its `rests_on`. Read the whole data file and each page it names, the
+   later wants too, so that no line takes an output that a later want owns. Show the
+   owner each part that rests on an item not tagged Owner said, with the trial build's
+   output under that reading. A case that no part names goes under "Not covered" in the
+   reply, not into a new line.
+
+   When the want item has `needs`, first write one probe for each want it needs. Its look
+   prints a line that only that want made. Try it on H0. When H0 does not print the line,
+   stop and show the try: that want has not landed.
 2. **Write a trial build** when no build prints the wanted output yet. Try each probe on
    it and on H0 with `rehearse.py try`.
 3. **Make switched builds.** A switched build is a copy with exactly one line changed. Write
@@ -99,5 +110,7 @@ picks, hits and finer examples to `references/place.md`.
   both outputs.
 - Each relation word of a line, such as "each" or "every", has a relation example and a
   breaking build for each input. Otherwise the reply lists it as not checked.
+- With a want item: each line cites its part's ids, and each probe of a needed want was
+  met on H0.
 - The reply gives the owner one add command, with the base as a commit hash and the name
   that the scratch printed.

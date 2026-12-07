@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.11.0
+  version: 2.12.0
 ---
 
 # Rethinking
@@ -38,8 +38,10 @@ records. The page stays marked "Proposal, not decided" until the owner records t
 decision elsewhere. Write only the page and its files.
 
 The page is scratch: no record cites it. When the owner wants its items built, the
-owner says where they go. Point that record at the data file and its item ids. Do not
-copy items into an issue or a plan by hand: a copy made from memory drops items unseen.
+owner says where they go. Point that record at the data file and its item ids. For a
+Goal, that record is a want item, as `references/wants.md` says. The owner gives its id
+to hyp-goal-rehearsal. Do not copy items into an issue or a plan by hand: a copy made
+from memory drops items unseen.
 
 ## How to work
 
@@ -222,6 +224,8 @@ read `references/section-grill.md`.
   writes, round by round, and what it sends to the owner.
 - `references/voice.md`: the voice every sentence of the page and every reply is written
   in. Read it before you write.
+- `references/wants.md`: section 11, "The wants", of a settled chain's top page: the
+  want items, their parts, and their checks. Read it before you write the wants.
 - The data file, its checker and its drawing take their ideas from ak-render (MIT). No
   code is copied from it, and no AgentKit tool is needed.
 - `scripts/check_items.py <page>.json`: refuses a data file with exit 1 and names each
@@ -232,9 +236,11 @@ read `references/section-grill.md`.
   cannot be read or written.
 - `scripts/check_chain.py <folder>`: reads every page file of the folder and prints each
   chain, top page first. It names each page waiting, settled or carried. It lists each
-  child item that no parent item carries, by tag. Exit 1 when a carried Owner said item
-  differs from its child item. Exit 2 when the folder cannot be read. Read-only. Python 3
-  standard library only.
+  child item that no parent item carries, by tag. For a top page with want items, it
+  prints the wants, the Owner said items under no want, and the parts that rest on an
+  item that is not Owner said. Exit 1 when a carried Owner said item differs from its
+  child item, or a part rests on an id that no page of the chain holds. Exit 2 when the
+  folder cannot be read. Read-only. Python 3 standard library only.
 - `scripts/check_page.py <page>`: reports headings out of order, references to a missing
   section, duplicate ids, sentences over 25 words (a quotation counts as one word), and
   sections 7 and 8 without the diagrams they need. Exit 1 means findings. Python 3

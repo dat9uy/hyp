@@ -10,6 +10,11 @@ items of section 1 under "Who meets it", a diagram for each approach in section 
 and the same diagrams small in section 8 above the side-by-side table. An item
 shows its source and the findings it names.
 
+Section 11, "The wants", follows section 10 only when the page holds an item of it.
+Each want item shows its tag, its text and a "Needs:" line of the want ids it needs.
+Its parts follow under it, each with its tag, its text and a "Rests on:" line of the
+item ids it rests on. An id the page holds links to that item.
+
 A diagram of section 0 is the picture of the problem: it is drawn in a block above
 section 1, and the checker refuses a page that holds none. A diagram with "bars"
 and a "limit" is drawn as bars to scale, each over the limit marked "over"; any
@@ -57,6 +62,7 @@ SECTIONS = (
     (8, 'Side by side'),
     (9, 'The lean'),
     (10, 'Open questions'),
+    (11, 'The wants'),
 )
 APPROACHES, SIDE = 7, 8
 TAG_CLASS = {'Owner said': 'owner', 'Proposed': 'proposed', 'Open': 'open',
@@ -95,6 +101,11 @@ margin-right:6px}
 .src,.fnd{font-size:.8rem;color:var(--muted);margin-left:6px}
 .src code,.fnd code{font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .empty{color:var(--muted)}
+.ids{font-size:.85rem;color:var(--muted);margin:4px 0 0}
+.ids code{font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.ids a{color:inherit}
+ul.parts{margin:8px 0 0;padding-left:14px;border-left:2px solid var(--line)}
+ul.parts li:last-child{border-bottom:0}
 figure{margin:12px 0}
 figure svg{width:100%;height:auto;display:block}
 figcaption{color:var(--muted);font-size:.9rem}
@@ -628,7 +639,8 @@ def caption(page, ap, concept):
     return f'Here, {concept} lives in {where}.'
 
 
-def item_li(it):
+def item_li(it, under=''):
+    """One item as a list entry; under is drawn after the item's own lines."""
     t = it['tag']
     return (f'<li id="{esc(it["id"])}"><span class="tag t-{TAG_CLASS[t]}">{esc(t)}</span>'
             f'<span class="iid">{esc(it["id"])}</span>'
@@ -638,13 +650,36 @@ def item_li(it):
             + (f'<span class="fnd">findings: ' + ', '.join(
                 f'<code>{esc(f)}</code>' for f in check_items.findings_of(it)) + '</span>'
                if check_items.findings_of(it) else '')
-            + '</li>')
+            + under + '</li>')
 
 
 def items_html(items):
     if not items:
         return '<p class="empty">No items yet.</p>'
     return '<ul class="items">' + ''.join(item_li(it) for it in items) + '</ul>'
+
+
+def ids_line(label, ids, held):
+    """A line of item ids after a label. An id the page holds links to its item. The ids
+    sit in code, so a long list wraps and the page check counts them as no words."""
+    if not ids:
+        return f'<p class="ids">{label}: none</p>'
+    return f'<p class="ids">{label}: ' + ', '.join(
+        f'<a href="#{esc(i)}"><code>{esc(i)}</code></a>' if i in held
+        else f'<code>{esc(i)}</code>' for i in ids) + '</p>'
+
+
+def wants_html(page, items):
+    """Section 11: each want item with its Needs line, and its parts under it, each
+    with its Rests on line."""
+    held = {it['id'] for it in page.get('items', [])}
+    out = []
+    for w in (it for it in items if check_items.is_want_item(it)):
+        parts = ''.join(item_li(p, ids_line('Rests on', p['rests_on'], held))
+                        for p in items if check_items.is_part(p) and p['want'] == w['id'])
+        out.append(item_li(w, ids_line('Needs', w.get('needs', []), held)
+                           + f'<ul class="items parts">{parts}</ul>'))
+    return '<ul class="items">' + ''.join(out) + '</ul>'
 
 
 def draw(page):
@@ -666,9 +701,13 @@ def draw(page):
     if picture:
         body.append(f'<h2 id="s0">The problem</h2>{picture}')
     for n, name in SECTIONS:
+        if n == check_items.WANTS and not by[n]:
+            continue  # only the top page of a settled chain holds the wants
         body.append(f'<h2 id="s{n}">{n}. {esc(name)}</h2>')
         figs = graphs_html(page, n)
-        if n == check_items.EVENT:
+        if n == check_items.WANTS:
+            body.append(wants_html(page, by[n]))
+        elif n == check_items.EVENT:
             impact = [it for it in by[n] if check_items.findings_of(it)]
             rest = [it for it in by[n] if not check_items.findings_of(it)]
             if rest or not (impact or figs):

@@ -1,9 +1,9 @@
 ---
 name: hyp-goal-rehearsal
-description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build prints the output first. Switched builds, each a copy with one line changed, either keep every line or break one. One rule cuts each check from real output: what the trial build and every keeping build print, and a breaking build does not. A scratch store that no one keeps shows each land line. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when the owner says yes to a want, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides and which never loads this skill. Not for rethinking a concept, which hyp-rethinking owns."
-argument-hint: "[add | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
+description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build prints the output first. Switched builds, each a copy with one line changed, either keep every line or break one. One rule cuts each check from real output: what the trial build and every keeping build print, and a breaking build does not. A scratch store that no one keeps shows each land line. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives the id of a want item from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides and which never loads this skill. Not for rethinking a concept, which hyp-rethinking owns."
+argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.11.0
+  version: 0.12.0
 ---
 
 # Goal rehearsal
@@ -24,7 +24,7 @@ and only it.
 
 | What the owner gives | Flow | Read |
 |---|---|---|
-| `add`, or a yes to a want in this conversation | The coarse add | `add.md` |
+| `add`, `add WANT-ID`, or a yes to a want in this conversation | The coarse add | `add.md` |
 | `visualize #N`, or a request for output choices | The picks page | `visualize.md` |
 | `place #N PICKS`, picks in words, a hit, or a finer case | The place | `place.md` |
 | `place #N` with no picks | The picks page, then ask | `visualize.md` |
@@ -34,6 +34,9 @@ and only it.
 - Each pick is `N=WHAT`. N is the number of a choice on the picks page. WHAT is `build`,
   the name of a switched build such as `s2`, or the owner's own words in quotes. Each is
   a name that the page shows. Keep each pick as the owner typed it.
+- `WANT-ID` names a want item in section 11 of a rethink page's data file, under
+  `plans/visuals/`. That item is the owner's yes. Read it, its parts and each item they
+  rest on from the data files, never from a drawn page.
 - `add` with no want in this conversation: ask the owner which want, in plain text.
 - Any other request: take the flow that ends where the owner wants. A rehearsal of an add
   is `add`, and a question on what the examples do not separate is `visualize`.
@@ -58,7 +61,9 @@ Each rule below is the owner's. Do not drop or weaken one.
 
 - **At the owner's yes, a coarse add.** A want that the owner accepts enters the store at
   once, as an ordinary Goal with few lines. A want that waits in a page, a memory or a
-  folder gets lost. Drafting then refines the Goal by place and withdraw. Lines are fixed
+  folder gets lost. A want item of a rethink page is the one exception: it waits until
+  each want it needs has landed, and the chain check of `hyp-rethinking` lists it on each
+  run. Drafting then refines the Goal by place and withdraw. Lines are fixed
   at the add, so a line that must change needs a new Goal.
 - **The owner decides what an output shows.** Never pick between two outputs. Show both
   real outputs, plus H0's, and ask.

@@ -15,6 +15,7 @@ Write the sections in this order. Each one feeds the next.
 | 8 | Side by side | The three diagrams in one row, small, and the state diagrams small, one row per subject. Then one table with approaches as columns. Mark each row of the event as caught or missed. |
 | 9 | The lean | Tagged "a view, not a decision", with the condition under which it stops being right. |
 | 10 | Open questions | One to three, each one the owner can answer. |
+| 11 | The wants | Only on the top page of a chain, and only after the chain is settled. Each want and each of its parts, as `references/wants.md` says. |
 
 ## The data file
 
@@ -32,13 +33,13 @@ object with these fields, and no others:
 | `approaches` | The three approaches, each with where the concept sits, its steps and its state diagrams. |
 | `diagrams` | Optional. Diagrams of the event that are not the shared canvas, such as a commit graph. |
 
-An item is `{"id", "tag", "date", "text", "section", "source", "findings"}`. The tag is
-one of `Owner said`, `Proposed`, `Open`, `Fact` or `Hypothetical`. The date is the day
-its words were written. The section is the number of the section it sits in, 1 to 10;
-an item with no section is drawn under "Other items". `source` is optional: where the
-reader checks the item, such as a path with its line, a commit or a finding id; the page
-shows it after the text. `findings` is optional: the ids of the findings the item rests
-on.
+An item is `{"id", "tag", "date", "text", "section", "source", "findings", "want",
+"rests_on", "needs"}`. The tag is one of `Owner said`, `Proposed`, `Open`, `Fact` or
+`Hypothetical`. The date is the day its words were written. The section is the number of
+the section it sits in, 1 to 11; an item with no section is drawn under "Other items".
+`source` is optional: where the reader checks the item, such as a path with its line, a
+commit or a finding id; the page shows it after the text. `findings` is optional: the ids
+of the findings the item rests on. Only section 11 holds `want`, `rests_on` and `needs`.
 
 Four rules `scripts/check_items.py` checks:
 
@@ -252,8 +253,7 @@ are one picture with one part moved, not three pictures.
   highlighted concept drawn on top of an existing box hides that box's name. Render the
   page when a browser is available and fix overlaps; otherwise say you did not look.
 
-A diagram that only restates the approach table, such as boxes named after its rows, does
-not count.
+A diagram that only restates the approach table, such as one box per row, does not count.
 
 ## Three approaches that differ in kind
 

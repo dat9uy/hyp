@@ -52,6 +52,13 @@ class CheckPage(unittest.TestCase):
                 '<h2>8. Side</h2><svg></svg></body>')
         self.assertEqual(run(full), (0, ''))
 
+    def test_the_wants_are_section_11(self):
+        heads = ''.join(f'<h2>{n}. S</h2><p>T.</p>' for n in range(9, 12))
+        self.assertEqual(run('<body>' + heads + '<p>See section 11.</p></body>'), (0, ''))
+        code, out = run('<body><h2>10. S</h2><h2>12. S</h2></body>')
+        self.assertEqual(code, 1)
+        self.assertIn('section 12 follows section 10', out)
+
     def test_missing_file_exits_2(self):
         r = subprocess.run([sys.executable, SCRIPT, '/no/such/page.html'], capture_output=True)
         self.assertEqual(r.returncode, 2)
