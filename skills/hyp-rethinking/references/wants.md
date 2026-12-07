@@ -60,6 +60,19 @@ page with want items, it prints three reads:
 
 It exits 1 when an id of `rests_on` names no item of any page of the chain.
 
+`check_chain.py FOLDER --want ID` shows one want for its Goal rehearsal, and nothing
+else:
+
+- the want item ID;
+- each want item that ID needs;
+- each part of ID, in data order;
+- under each part, each item of its `rests_on`, from any page of the chain.
+
+Each line gives the item's id, tag, page and full text. An item that the read already
+showed has "shown above" in place of its text. The read exits 1 when an id of `needs` or
+`rests_on` names no item of the chain. Its line says so. The read exits 2 when ID names
+no want item.
+
 ## The drawing
 
 `scripts/draw_page.py` draws section 11 after section 10, only when the page holds an

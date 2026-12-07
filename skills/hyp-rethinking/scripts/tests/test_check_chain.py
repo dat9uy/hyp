@@ -76,6 +76,78 @@ def w_top(parts=None, extra=()):
             part('top-W2b', 'top-W2', ['top-K1'])])])
 
 
+# A chain for the read of one want. Its parts rest on items of both pages, and
+# rleaf-2 is named twice. The page alone is in no chain.
+R_LEAF = page('rleaf', [item('rleaf-1', 'Owner said', section=1, source='rtop-2'),
+                        item('rleaf-2', 'Owner said', 'Keep one set.'),
+                        item('rleaf-3', 'Fact', 'The log holds one set.')])
+R_ALONE = page('alone', [item('alone-1', 'Owner said', 'Not in the chain.')])
+
+
+def r_top(rests_on=('rleaf-2', 'rleaf-3')):
+    return page('rtop', [
+        item('rtop-1', 'Fact', section=1, source='a run'),
+        item('rtop-2', 'Owner said', 'Use one set.', section=10, source='the owner; rleaf'),
+        item('rtop-3', 'Owner said', 'Keep the key.'),
+        item('rtop-4', 'Owner said', 'The tool shows the key.', section=11),
+        dict(part('rtop-5', 'rtop-4', ['rtop-3', 'rleaf-2'], 'Owner said'),
+             text='One row shows the key.'),
+        dict(part('rtop-6', 'rtop-4', list(rests_on)), text='The row names its page.'),
+        want('rtop-7', needs=['rtop-4']), part('rtop-8', 'rtop-7', ['rtop-3'])])
+
+
+def run_want(pages, wid):
+    """Write the pages to a new folder, run the read of one want, and return
+    (code, out, err)."""
+    folder = tempfile.mkdtemp()
+    try:
+        for p in pages:
+            with open(os.path.join(folder, p['id'] + '.json'), 'w') as f:
+                json.dump(p, f)
+        r = subprocess.run([sys.executable, '-B', SCRIPT, folder, '--want', wid],
+                           capture_output=True, text=True)
+        return r.returncode, r.stdout, r.stderr
+    finally:
+        shutil.rmtree(folder)
+
+
+class WantRead(unittest.TestCase):
+    def test_the_read_shows_the_want_its_parts_and_what_they_rest_on(self):
+        code, out, err = run_want([r_top(), R_LEAF, R_ALONE], 'rtop-4')
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual(out.splitlines(), [
+            'want rtop-4 (Owner said, page rtop): The tool shows the key.',
+            '  part rtop-5 (Owner said, page rtop): One row shows the key.',
+            '    rests on rtop-3 (Owner said, page rtop): Keep the key.',
+            '    rests on rleaf-2 (Owner said, page rleaf): Keep one set.',
+            '  part rtop-6 (Proposed, page rtop): The row names its page.',
+            '    rests on rleaf-2 (Owner said, page rleaf), shown above',
+            '    rests on rleaf-3 (Fact, page rleaf): The log holds one set.'])
+
+    def test_the_read_shows_each_want_that_the_want_needs(self):
+        code, out, err = run_want([r_top(), R_LEAF], 'rtop-7')
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual(out.splitlines()[1],
+                         '  needs rtop-4 (Owner said, page rtop): The tool shows the key.')
+        self.assertEqual(out.splitlines()[2][:16], '  part rtop-8 (P')
+
+    def test_a_rests_on_id_that_names_no_item_of_the_chain_exits_1(self):
+        top = r_top(['rleaf-3', 'nowhere-9', 'alone-1'])
+        code, out, _ = run_want([top, R_LEAF, R_ALONE], 'rtop-4')
+        self.assertEqual(code, 1)
+        self.assertEqual(out.splitlines()[-3:], [
+            '    rests on rleaf-3 (Fact, page rleaf): The log holds one set.',
+            '    rests on nowhere-9: names no item of the chain from rtop',
+            '    rests on alone-1: names no item of the chain from rtop'])
+
+    def test_an_id_that_names_no_want_item_exits_2(self):
+        for wid in ('nowhere-1', 'rtop-5', 'rtop-3'):  # no item, a part, no section 11
+            code, out, err = run_want([r_top(), R_LEAF], wid)
+            self.assertEqual((code, out), (2, ''))
+            self.assertEqual(len(err.splitlines()), 1)
+            self.assertIn(f'{wid} names no want item', err)
+
+
 class CheckChain(unittest.TestCase):
     def test_line_chain_prints_top_page_first_with_waits(self):
         code, out = run([LEAF, MID, TOP])

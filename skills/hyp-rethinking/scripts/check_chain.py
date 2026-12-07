@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print the chains of rethink pages that the page data files of one folder hold.
 
-Usage: check_chain.py FOLDER
+Usage: check_chain.py FOLDER [--want ID]
 Reads every page data file of FOLDER (*.json; a .bak-* copy is not read) and writes
 nothing. The links come from fields that the pages already hold:
 
@@ -53,6 +53,17 @@ Exit 1 when a carried item, or its child item, is tagged Owner said and the two
 differ in tag or text. Exit 1 also when an id of a part's rests_on names no item of
 any page of its chain; the script lists each such id. Exit 2 when FOLDER cannot be
 read. Exit 0 otherwise. Python 3 standard library only.
+
+With --want ID, the script shows the read of one want, and nothing else:
+
+  want ID        the want item: an item of section 11 with no want field
+  part           each item of the page of ID whose want field is ID, in data order
+  rests on       under each part, each id of its rests_on
+
+Each line of an item gives its id, its tag, its page and its full text. An item that
+the read already showed gets "shown above" in place of its text. The items come from
+any page of the chain from the page of ID. Exit 1 when an id of a rests_on names no
+item of that chain; its line says so. Exit 2 when ID names no want item.
 """
 import json, os, re, sys
 
@@ -295,6 +306,50 @@ class Folder:
                 gone.append((p['id'], none))
         return not_under, soft, gone
 
+    def want_read(self, wid):
+        """The read of one want: the want item, each want it needs, each of its parts,
+        and each item that a part rests on, with its tag, its page and its full text. Return (lines, the ids
+        that name no item of the chain), or None when wid names no want item."""
+        hit = self.item.get(wid)
+        if hit is None or not in_wants(hit[1]) or 'want' in hit[1]:
+            return None
+        top = hit[0]
+        chain = self.chain_of(top)
+        lines, shown, gone = [], set(), []
+
+        def show(head, pid, it):
+            line = f'{head} {it["id"]} ({it.get("tag")}, page {pid})'
+            if it['id'] in shown:
+                return line + ', shown above'
+            shown.add(it['id'])
+            return f'{line}: {it.get("text")}'
+
+        lines.append(show('want', top, hit[1]))
+        for n in id_list(hit[1].get('needs')):
+            need = self.item.get(n)
+            if need is None or need[0] not in chain:
+                lines.append(f'  needs {n}: names no item of the chain from {top}')
+                gone.append(n)
+            else:
+                lines.append(show('  needs', *need))
+        parts = [it for it in self.pages[top]['items']
+                 if in_wants(it) and it.get('want') == wid]
+        if not parts:
+            lines.append(f'  no part names {wid}')
+        for p in parts:
+            lines.append(show('  part', top, p))
+            ids = id_list(p.get('rests_on'))
+            if not ids:
+                lines.append('    rests on: none')
+            for r in ids:
+                hit = self.item.get(r)
+                if hit is None or hit[0] not in chain:
+                    lines.append(f'    rests on {r}: names no item of the chain from {top}')
+                    gone.append(r)
+                else:
+                    lines.append(show('    rests on', *hit))
+        return lines, gone
+
 
 def tree(f, pid, depth, seen, lines):
     state, detail = f.state(pid)
@@ -376,8 +431,11 @@ def wants_report(f, top, lines):
 
 
 def main(argv):
+    want = None
+    if len(argv) == 3 and argv[1] == '--want':
+        argv, want = argv[:1], argv[2]
     if len(argv) != 1:
-        print('usage: check_chain.py FOLDER', file=sys.stderr)
+        print('usage: check_chain.py FOLDER [--want ID]', file=sys.stderr)
         return 2
     try:
         pages, notes = load_folder(argv[0])
@@ -386,6 +444,14 @@ def main(argv):
         return 2
     for n in notes:
         print(n, file=sys.stderr)
+    if want is not None:
+        read = Folder(pages).want_read(want)
+        if read is None:
+            print(f'{want} names no want item of a page in {argv[0]}.', file=sys.stderr)
+            return 2
+        lines, gone = read
+        print('\n'.join(lines))
+        return 1 if gone else 0
     lines, bad = report(Folder(pages))
     print('\n'.join(lines))
     return 1 if bad else 0
