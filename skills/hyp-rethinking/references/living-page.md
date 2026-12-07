@@ -1,7 +1,8 @@
 # Living page
 
-A rethink page often becomes the record of a long design talk: the owner decides item
-after item, and the page must say at every moment what is decided and what is proposed. Each rule below comes from a defect the owner found in such a page.
+A rethink page often becomes the record of a long design talk. The owner decides item
+after item. At every moment, the page must say what is decided and what is proposed.
+Each rule below guards against a defect of such a page.
 
 ## Where the page lives
 
@@ -9,7 +10,7 @@ after item, and the page must say at every moment what is decided and what is pr
   draw the page again from it. The data file in the project is the only source. A copy
   kept in a temporary folder is lost with the session.
 - Before each edit, copy the data file to a backup named for the change. A wrong edit is
-  then one copy away from undone, and the backups are the page's history.
+  then one copy away from undone. The backups are the page's history.
 - Make each edit a replacement that must match exactly once, and stop when it does not.
   A pattern that matches zero or two places means the page is not what you think it is.
 
@@ -23,9 +24,9 @@ after item, and the page must say at every moment what is decided and what is pr
 - **The page keeps its id.** A rewrite of the page, of any size, keeps the page id, so
   every item id that starts with it stays valid. A new concept gets a new page with a
   new id.
-- **A replaced item keeps its id.** When the owner replaces an item, a proposal or the
-  owner's own words, write the new words and the date of the owner's answer into that
-  item. The item keeps its id and shows only its new words and date. Add no "replaced"
+- **A replaced item keeps its id.** The owner can replace an item, a proposal or the
+  owner's own words. Then write the new words and the date of the owner's answer into
+  that item. The item keeps its id and shows only its new words and date. Add no "replaced"
   marker, no "later" tag and no field for the old words: the backups hold them.
 - Quote the owner exactly inside quote marks. A paraphrase is not a quote.
 - An item the owner left for later stays tagged "Open", not dropped.
@@ -37,13 +38,13 @@ contradicts the decision.
 
 - After a decision that removes or renames something, scan the whole page for it: the
   word, its synonyms, and rules that depend on it. For a long page, give the scan to a
-  subagent with the page as plain text, the list of what was removed, and the instruction
-  to quote each hit with its section.
-- When the page defines actors and their acts, the scan also checks both directions:
-  every action an actor takes maps to a defined act, and every state comes from an act.
-  A sentence saying the owner does something they have no act for is a defect.
+  subagent. Give it the page as plain text, the list of what was removed, and the
+  instruction to quote each hit with its section.
+- When the page defines actors and their acts, the scan also checks both directions.
+  Every action an actor takes maps to a defined act. Every state comes from an act. A
+  sentence saying the owner does something they have no act for is a defect.
 - Fix what needs no decision. Bring the rest to the owner as questions.
-- After a decision that adds or changes a step, a rule or a table cell of an approach,
+- A decision can add or change a step, a rule or a table cell of an approach. After it,
   check the new text against the project's principles and section 5 of the page. Fix a
   step that breaks one, or bring it to the owner.
 - When a review of the page arrives, sort each gap the same way. Apply a gap that
@@ -89,7 +90,7 @@ back up one page at a time.
 - Go down when the owner asks to rethink one fact of the page. Also go down when you
   cannot back a claim from the code, the spec or the model: that gap is the next event.
   Also go down when a part of an approach fits no state or move, as step 6 of SKILL.md
-  says: that part is the child page's concept.
+  says. That part is the child page's concept.
 - The fact gets a new page with a new id. Its section 1 names the parent page and the
   parent item as its event, in that item's `source`.
 - Only that item links the child to its parent. A section 1 item that only quotes the
@@ -115,50 +116,59 @@ back up one page at a time.
 - A page that is not a parent can hold a fact that the child changed. Sweep it as "After
   each decision, sweep the page" says, and name it in the reply.
 - Each Owner said item of the child enters the parent as a requirement, unless the
-  parent already holds that decision. It keeps the tag and the exact quote, and its
-  source is the child item. The item that records the child's chosen approach is one of them.
+  parent already holds that decision. It keeps the tag and the exact quote. Its source
+  is the child item. The item that records the child's chosen approach is one of them.
 - A carried Owner said item holds the child's words and no more. Write its check as a
-  separate Proposed item. Its id is the carried id with the letter z added, since
-  another letter can name a child item.
+  separate Proposed item, with an id from `scripts/mint_ids.py`. Its source names the
+  carried item it checks.
 - Each Proposed item of the child enters the parent as Proposed when it belongs to the
   chosen approach or answers an item of the parent. Its source is the child item. Put it in
   the section it had, or in section 9 when a check of that section refuses it.
-- A break of the child stays on the child page, and so does a question that is still Open.
-  A question the owner answered is an Owner said item, and it enters the parent.
-- An item of an approach the owner set aside stays on the child page too.
+- A break, a Fact and a question that is still Open stay on the child page. So does an
+  item of an approach that the owner set aside. A question the owner answered is an
+  Owner said item. It enters the parent.
 - Give the count of each tag that stayed, in one item of section 4 and in the reply.
 - After each carry, run `scripts/check_chain.py`. Fix each carried item of that carry
   that differs from its child item.
-- A carried item gets a new id: the parent page id, a dash, and the child item id in full.
-- A Fact of the child stays on the child page.
+- A carried item gets a new id from `scripts/mint_ids.py`, and a `carried_from` field
+  with the child item id. `scripts/check_chain.py` reads the carry from that field.
 - A source that points at another page of the chain names the item id, never the
-  page's file: the pages are local files, and a reader of another record sees only the
-  ids.
+  page's file. The pages are local files. A reader of another record sees only the ids.
 - Test each approach of the parent against those requirements again. Remove or rebuild
   an approach that breaks one, and say which in the reply. The page keeps its id.
 - The parent's Open item that raised the child stays Open. Show beside it, as Proposed,
   the answer you read from the child for that question, and ask the owner.
 - Check again each "today" fact of the parent that the child's work touched. Then sweep
   the parent, as "After each decision, sweep the page" says.
-- The chain is done when the top page, the one with the real event, is rewritten and its
-  open questions are in front of the owner. Write the combined page when the next
-  section asks for one.
+- The chain is done when the top page is rewritten and its open questions are in front
+  of the owner. The top page is the one with the real event. Write the combined page
+  when the next section asks for one.
 
 ### The combined page
 
 Write it when the owner asks for one report of the chain, or when two or more pages of
 the chain hold a chosen approach. It is a read for the owner. It is not a source: the
-data files of the chain are. Write it as one file
-beside the data files, in HTML or Markdown, in this order. It has no data file, and the
-page checks do not run on it.
+data files of the chain are. Write it as one file beside the data files, in HTML or
+Markdown, in this order. It has no data file. The page checks do not run on it.
 
 1. The one problem behind the pages, in three points or fewer.
 2. What was chosen: one block for each page, with the page, the approach, and only its
    Owner said items.
-3. Each open finding that the events name, against the chosen approaches: answered,
-   likely and not verified, needs a new rule or a new line of output, or outside. Give the count of each.
-4. The builds that the choices make, in the order they depend on each other. Mark the
-   order as proposed until the owner rules on it.
+3. Each open finding that the events name, sorted against the chosen approaches. The
+   kinds are: answered, likely and not verified, needs a new rule or a new line of
+   output, or outside. Give the count of each kind.
+4. The wants that the choices make. A want is the unit of work that one Goal rehearsal
+   takes. hyp's own word "build" names the bytes of one folder or commit. So the pages
+   never call a want a build.
+   - Before you write this page, write each want and its parts as items of section 11
+     of the top page's data file. `references/wants.md` gives their form. Each item is
+     Proposed until the owner accepts it.
+   - `needs` holds the order of the wants. The order is Proposed until the owner rules
+     on it.
+   - This page shows the want items and their parts by id. It holds no want of its own.
+   - Run `scripts/check_chain.py`. It lists the Owner said items that are "not under a
+     want". Name each of them in the `rests_on` of a part. Or show it to the owner on
+     this page as left out.
 5. What was not verified.
 6. What is left open, and who set it aside.
 

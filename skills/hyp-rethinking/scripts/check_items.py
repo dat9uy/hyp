@@ -9,10 +9,13 @@ the file, such as items[2] or approaches[0].concept_at. The codes:
   id-duplicate    an item repeats the id of an earlier item, or a state or a move
                   repeats a name of its state diagram
   id-prefix       an item id does not start with the page id and a dash
+  id-unminted     an item id that mint_ids.py did not give out: the page has no
+                  minted field, an id ends in a number above minted, or the page
+                  holds more ids of the old form than old_ids
   tag-unknown     an item tag is not one of the tags in TAGS
   date-missing    an item has no date
   text-missing    an item has no text
-  section-unknown an item names a section that is not 1 to 10, or a diagram one
+  section-unknown an item names a section that is not 1 to 11, or a diagram one
                   that is not 0 to 10
   picture-missing the page has no diagram of section 0, the picture of the problem
                   that is drawn above section 1
@@ -47,13 +50,42 @@ the file, such as items[2] or approaches[0].concept_at. The codes:
                   parent's move
   state-unreached more than one state that no move enters from outside it; only the
                   start state has no move in
+  want-tag        an item of section 11, "The wants", is not tagged Proposed or
+                  Owner said
+  want-unknown    a part names no want item of the page in its want field
+  parts-missing   a want item has no part: no part names it
+  needs-unknown   needs names an id that is no want item of the page
+  needs-cycle     a want needs itself, directly or through other wants
+  rests-on-missing a part has no rests_on, an empty one, or one that is not a list of
+                  item ids
+  rests-on-unknown rests_on names an id that starts with the page id and a dash, and
+                  the page holds no item with that id
+  field-misplaced want, rests_on or needs sits outside section 11, or on the wrong
+                  kind of item: needs only on a want item, rests_on only on a part
   field-unknown   a field this format does not hold, such as a "replaced" marker
   shape           a value of the wrong type, such as items that is not a list, or an
-                  approach that holds both state_diagram and state_diagrams
+                  approach that holds both state_diagram and state_diagrams; also a
+                  carried_from that names an item of this page
+
+An item id is the page id, a dash and a number that mint_ids.py gives out, such as
+demo-41. The number is a label with no meaning. What an item is lives in its tag,
+its section and its fields. mint_ids.py keeps two page fields: minted, the highest
+number it gave out, and old_ids, the count of ids of the old form, such as demo-K3,
+when it first ran on the page. An id of the old form stays as it is. The checker
+counts the ids of the old form, and it cannot tell which one is new.
+
+A carried item holds carried_from: the id of the child item it carries, on another
+page. check_chain.py reads the carry from it.
 
 An approach holds one state diagram in state_diagram, or a list of them in
 state_diagrams, one per subject. Every check of a state diagram runs on each one.
 An id-duplicate code also names a subject that one approach draws twice.
+
+Section 11, "The wants", holds two kinds of item and no diagram. A want item has no
+want field; its needs lists the want items of the page that must land before it. A
+part has a want field, which names a want item of the page, and a rests_on list of
+the item ids it rests on. An id of rests_on that names another page of the chain is
+checked by check_chain.py.
 
 Exit 0 when the file is whole, 1 with defects, 2 when the file cannot be read or
 is not JSON. Python 3 standard library only.
@@ -61,11 +93,17 @@ is not JSON. Python 3 standard library only.
 import json, sys
 
 TAGS = ('Owner said', 'Proposed', 'Open', 'Fact', 'Hypothetical')
-PAGE_FIELDS = ('id', 'title', 'concept', 'items', 'parties', 'approaches', 'diagrams')
-ITEM_FIELDS = ('id', 'tag', 'date', 'text', 'section', 'source', 'findings')
-SECTION_COUNT = 10
+PAGE_FIELDS = ('id', 'title', 'concept', 'minted', 'old_ids', 'items', 'parties',
+               'approaches', 'diagrams')
+ITEM_FIELDS = ('id', 'tag', 'date', 'text', 'section', 'source', 'findings', 'want',
+               'rests_on', 'needs', 'carried_from')
+COUNTS = ('minted', 'old_ids')  # the page fields that mint_ids.py writes
+SECTION_COUNT = 11
 EVENT, PURPOSE = 1, 2
 PICTURE = 0  # the section of the picture drawn above section 1
+WANTS = 11  # the section of the wants: want items and their parts, and no diagram
+WANT_TAGS = ('Proposed', 'Owner said')
+WANT_FIELDS = ('want', 'rests_on', 'needs')
 MAX_EVENT = 6
 PARTY_FIELDS = ('id', 'label')
 APPROACH_FIELDS = ('name', 'concept_at', 'steps', 'caption', 'table', 'state_diagram',
@@ -106,12 +144,51 @@ def findings_of(it):
     return [f for f in v if _text(f)] if isinstance(v, list) else []
 
 
-def _section(v, first=1):
-    return v in range(first, SECTION_COUNT + 1) and not isinstance(v, bool)
+def _section(v, first=1, last=SECTION_COUNT):
+    return v in range(first, last + 1) and not isinstance(v, bool)
+
+
+def _ids(v):
+    """True when v is a list of item ids."""
+    return isinstance(v, list) and all(_text(i) for i in v)
+
+
+def is_want_item(it):
+    """An item of section 11 with no want field: one want."""
+    return it.get('section') == WANTS and not isinstance(it.get('section'), bool) \
+        and 'want' not in it
+
+
+def is_part(it):
+    """An item of section 11 with a want field: one part of a want."""
+    return it.get('section') == WANTS and not isinstance(it.get('section'), bool) \
+        and 'want' in it
 
 
 def _number(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def is_count(v):
+    """True when v is a whole number, 0 or more."""
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+
+def minted_number(pid, iid):
+    """The number of an id that mint_ids.py gives out: the page id, a dash and a bare
+    number, such as demo-41. None for an id of the old form, such as demo-K3."""
+    if not (_text(pid) and _text(iid) and iid.startswith(pid + '-')):
+        return None
+    label = iid[len(pid) + 1:]
+    return int(label) if label.isascii() and label.isdigit() and label[0] != '0' else None
+
+
+def old_form_count(page):
+    """The count of the page's item ids of the old form: each id that is not the page
+    id, a dash and a bare number."""
+    items = page.get('items') if isinstance(page.get('items'), list) else []
+    return sum(1 for it in items if isinstance(it, dict) and _text(it.get('id'))
+               and minted_number(page.get('id'), it['id']) is None)
 
 
 def name_key(name):
@@ -279,6 +356,83 @@ def _check_states(sd, p, out):
                     + ' from outside it; only the start state has no move in'))
 
 
+def _reaches(start, goal, edges):
+    """True when goal is reached from start along one edge or more."""
+    stack, seen = list(edges.get(start, [])), set()
+    while stack:
+        cur = stack.pop()
+        if cur == goal:
+            return True
+        if cur not in seen:
+            seen.add(cur)
+            stack += edges.get(cur, [])
+    return False
+
+
+def _check_wants(items, pid, held, out):
+    """Check section 11: its tags, the place of its fields, and the links between the
+    want items and their parts. held is the set of the page's item ids."""
+    wants, parts = {}, []  # want id -> (path, item); [(path, part)]
+    for i, it in enumerate(items):
+        if not isinstance(it, dict):
+            continue
+        p = f'items[{i}]'
+        if not (is_want_item(it) or is_part(it)):
+            for k in WANT_FIELDS:
+                if k in it:
+                    out.append(('field-misplaced', f'{p}.{k}', f'{k} sits only on an item of '
+                                'section 11, "The wants"'))
+            continue
+        if it.get('tag') in TAGS and it.get('tag') not in WANT_TAGS:
+            out.append(('want-tag', p, f'an item of section 11, "The wants", is tagged '
+                        f'{it["tag"]}: it is Proposed until the owner accepts it, then '
+                        'Owner said'))
+        if is_part(it):
+            parts.append((p, it))
+            if 'needs' in it:
+                out.append(('field-misplaced', f'{p}.needs', 'needs sits only on a want '
+                            'item: an item of section 11 with no want field'))
+            if not (_ids(it.get('rests_on')) and it['rests_on']):
+                out.append(('rests-on-missing', p, 'the part names no item it rests on: '
+                            'rests_on is a list of one item id or more'))
+            continue
+        if _text(it.get('id')):
+            wants.setdefault(it['id'], (p, it))
+        if 'rests_on' in it:
+            out.append(('field-misplaced', f'{p}.rests_on', 'rests_on sits only on a part: '
+                        'an item of section 11 with a want field'))
+        if 'needs' in it and not _ids(it['needs']):
+            out.append(('shape', f'{p}.needs', 'needs is a list of want item ids'))
+    named = set()
+    for p, it in parts:
+        w = it['want']
+        if isinstance(w, str) and w in wants:
+            named.add(w)
+        else:
+            out.append(('want-unknown', f'{p}.want', f'{json.dumps(w)} is not a want item '
+                        'of this page'))
+    needs = {}
+    for wid, (p, it) in wants.items():
+        if wid not in named:
+            out.append(('parts-missing', p, f'want "{wid}" has no part: no item of section '
+                        '11 names it in its want field'))
+        v = it.get('needs') if _ids(it.get('needs')) else []
+        for n in v:
+            if n not in wants:
+                out.append(('needs-unknown', f'{p}.needs', f'{json.dumps(n)} is not a want '
+                            'item of this page'))
+        needs[wid] = [n for n in v if n in wants]
+    for wid, (p, _) in wants.items():
+        if _reaches(wid, wid, needs):
+            out.append(('needs-cycle', p, f'want "{wid}" needs itself, directly or through '
+                        'other wants'))
+    for p, it in parts:
+        for r in (it['rests_on'] if pid and _ids(it.get('rests_on')) else []):
+            if r.startswith(pid + '-') and r not in held:
+                out.append(('rests-on-unknown', f'{p}.rests_on', f'"{r}" starts with '
+                            f'"{pid}-", and the page holds no item with that id'))
+
+
 def check(page):
     """Return the defects of a page's data as (code, path, message) tuples."""
     out = []
@@ -289,7 +443,17 @@ def check(page):
     if not _text(pid):
         out.append(('id-missing', 'id', 'the page has no id'))
         pid = None
-    seen = {}
+    for k in COUNTS:
+        if k in page and not is_count(page[k]):
+            out.append(('shape', k, f'{k} is a whole number, 0 or more, that mint_ids.py '
+                        'writes'))
+    if 'minted' not in page:
+        out.append(('id-unminted', 'minted', 'the page has no minted field: run mint_ids.py '
+                    'PAGE.json 0 one time, then take each new id from it'))
+    elif 'old_ids' not in page:
+        out.append(('shape', 'old_ids', 'a page with minted holds old_ids too'))
+    minted = page['minted'] if is_count(page.get('minted')) else None
+    seen, carries = {}, []
     for i, it in enumerate(_list(page, 'items', out)):
         p = f'items[{i}]'
         if not isinstance(it, dict):
@@ -306,6 +470,16 @@ def check(page):
                 seen[iid] = p
             if pid and not iid.startswith(pid + '-'):
                 out.append(('id-prefix', p, f'id "{iid}" does not start with "{pid}-"'))
+            n = minted_number(pid, iid)
+            if n is not None and minted is not None and n > minted:
+                out.append(('id-unminted', p, f'id "{iid}" is above minted {minted}: take '
+                            'each new id from mint_ids.py'))
+        if 'carried_from' in it:
+            if _text(it['carried_from']):
+                carries.append((p, it['carried_from']))
+            else:
+                out.append(('shape', f'{p}.carried_from', 'carried_from is the id of the '
+                            'child item that this item carries'))
         if it.get('tag') not in TAGS:
             out.append(('tag-unknown', p, f'tag {json.dumps(it.get("tag"))} is not one of: '
                         + ', '.join(TAGS)))
@@ -328,7 +502,16 @@ def check(page):
             if not _text(it.get('source')):
                 out.append(('source-missing', p, 'an item of section 2, "What it is for", '
                             'has no source'))
+    for p, ref in carries:
+        if ref in seen:
+            out.append(('shape', f'{p}.carried_from', f'"{ref}" is an item of this page: '
+                        'carried_from names the child item on another page'))
+    old = old_form_count(page)
+    if is_count(page.get('old_ids')) and old > page['old_ids']:
+        out.append(('id-unminted', 'items', f'the page holds {old} ids of the old form, and '
+                    f'old_ids is {page["old_ids"]}: take each new id from mint_ids.py'))
     items = page.get('items') if isinstance(page.get('items'), list) else []
+    _check_wants(items, pid, set(seen), out)
     event = [it for it in items if isinstance(it, dict) and it.get('section') == EVENT]
     if event and not any(findings_of(it) for it in event):
         out.append(('impact-missing', 'items', 'section 1 holds no impact item: an item that '
@@ -418,9 +601,9 @@ def check(page):
         _unknown(dg, DIAGRAM_FIELDS, p, out)
         if not _text(dg.get('id')):
             out.append(('id-missing', p, 'the diagram has no id'))
-        if not _section(dg.get('section'), PICTURE):
+        if not _section(dg.get('section'), PICTURE, WANTS - 1):
             out.append(('section-unknown', f'{p}.section', f'section '
-                        f'{json.dumps(dg.get("section"))} is not 0 to {SECTION_COUNT}'))
+                        f'{json.dumps(dg.get("section"))} is not 0 to {WANTS - 1}'))
         for j, br in enumerate(_list(dg, 'bars', out, p)):
             bp = f'{p}.bars[{j}]'
             if not isinstance(br, dict):

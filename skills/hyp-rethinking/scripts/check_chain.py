@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Print the chains of rethink pages that the page data files of one folder hold.
 
-Usage: check_chain.py FOLDER
+Usage: check_chain.py FOLDER [--want ID]
 Reads every page data file of FOLDER (*.json; a .bak-* copy is not read) and writes
 nothing. The links come from fields that the pages already hold:
 
   parent link  an item of section 1 of a child page names an item id, or the page id,
                of another page in its source. That page is a parent of the child.
                A named item that only quotes the owner is no link: it is tagged
-               Owner said, its id is no question id (such as X-Q3), and its own
-               source names no item or page id of the child.
-  carried item an item of a parent whose id is the parent page id, a dash, and a child
-               item id in full. It also links the two pages.
+               Owner said, it sits outside section 10, the open questions, and its
+               own source names no item or page id of the child.
+  carried item an item of a parent whose carried_from field names a child item id.
+               An item with no carried_from is a carried item when its id is the
+               parent page id, a dash, and a child item id in full. It also links
+               the two pages.
   wait         an Open item of a parent that names the child page or a child item in
                its source, or the parent Open item that a child's section 1 names.
 
@@ -25,20 +27,62 @@ Each page of a chain gets one state:
 
 For each parent and child with a carried item, the script lists the child items that
 no parent item carries, by tag. It lists the carried-looking ids that name no child
-item in full, such as goal-model-check-up-ww-Q2, and does not guess their child. A
-page that names no link prints "no link found".
+item in full, such as goal-model-check-up-ww-Q2, and does not guess their child. It
+lists each item whose carried_from names no item of another page. A page that names
+no link prints "no link found".
+
+When the top page of a chain holds want items in section 11, "The wants", the script
+prints three reads of that chain. A page with no link and with want items is a chain
+of one page.
+
+  wants of CHAIN         each want item: its id, its tag, the want ids it needs, and
+                         its count of parts
+  not under a want in CHAIN
+                         the Owner said items of each page of the chain that the
+                         rests_on of no part names, all of them, grouped by page. A
+                         carried item and its child item count as one: a part that
+                         names either covers both, and the list names the carried
+                         item only. The items of section 11 are the wants, so the
+                         list leaves them out.
+  rests on a Proposed item
+                         each part and the ids of its rests_on whose item is not
+                         tagged Owner said; an item with another tag than Proposed
+                         shows its tag
 
 Exit 1 when a carried item, or its child item, is tagged Owner said and the two
-differ in tag or text. Exit 2 when FOLDER cannot be read. Exit 0 otherwise.
-Python 3 standard library only.
+differ in tag or text. Exit 1 also when an id of a part's rests_on names no item of
+any page of its chain; the script lists each such id. Exit 2 when FOLDER cannot be
+read. Exit 0 otherwise. Python 3 standard library only.
+
+With --want ID, the script shows the read of one want, and nothing else:
+
+  want ID        the want item: an item of section 11 with no want field
+  part           each item of the page of ID whose want field is ID, in data order
+  rests on       under each part, each id of its rests_on
+
+Each line of an item gives its id, its tag, its page and its full text. An item that
+the read already showed gets "shown above" in place of its text. The items come from
+any page of the chain from the page of ID. Exit 1 when an id of a rests_on names no
+item of that chain; its line says so. Exit 2 when ID names no want item.
 """
 import json, os, re, sys
 
 OWNER = 'Owner said'
 TAGS = ('Owner said', 'Proposed', 'Open', 'Fact', 'Hypothetical')
 TOKEN = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]|[A-Za-z0-9]')
-QUESTION = re.compile(r'-[Qq][0-9]+[a-z]*$')
 SHOWN = 5  # unresolved ids printed per page before "and N more"
+QUESTIONS = 10  # the section of the open questions
+WANTS = 11  # the section of the wants, on the top page of a settled chain
+
+
+def in_wants(it):
+    """True for an item of section 11: a want item, or a part with a want field."""
+    return it.get('section') == WANTS and not isinstance(it.get('section'), bool)
+
+
+def id_list(v):
+    """The ids of a list field, such as rests_on or needs; [] when it is no list."""
+    return [i for i in v if isinstance(i, str)] if isinstance(v, list) else []
 
 
 def load_folder(folder):
@@ -78,6 +122,7 @@ class Folder:
         self.children = {pid: [] for pid in pages}
         self.carried = {}     # (parent, child) -> [(carried item, child item)]
         self.unresolved = {}  # page id -> [ids]
+        self.lost = {}        # page id -> [ids of items whose carried_from names nothing]
         self.waits = {}       # (parent, child) -> set of parent Open item ids
         self._links()
 
@@ -102,16 +147,23 @@ class Folder:
             self.parents[child].append(parent)
 
     def _quote_only(self, ref, cid):
-        """True when the named item only quotes the owner: tagged Owner said, no
-        question id, and its own source names nothing of the child."""
+        """True when the named item only quotes the owner: tagged Owner said, outside
+        section 10, the open questions, and its own source names nothing of the child."""
         named = self.item[ref][1]
-        if named.get('tag') != OWNER or QUESTION.search(ref):
+        if named.get('tag') != OWNER or named.get('section') == QUESTIONS:
             return False
         return not any(p == cid for p, _ in self.names(named.get('source'), None))
 
-    def _carry_of(self, pid, iid):
-        """The child item id a carried id names in full, '' for the check item of a
-        carry, or None when the id names no child item."""
+    def _carry_of(self, pid, it):
+        """The child item id an item of page pid carries: its carried_from, or for an
+        item with no carried_from, the child item id its own id names in full. '' for
+        an item that carries nothing, such as the check item of a carry. None when
+        carried_from, or a carried-looking id, names no item of another page."""
+        if 'carried_from' in it:
+            ref = it['carried_from']
+            hit = self.item.get(ref) if isinstance(ref, str) else None
+            return ref if hit and hit[0] != pid else None
+        iid = it['id']
         rest = iid[len(pid) + 1:] if iid.startswith(pid + '-') else ''
         if '-' not in rest:
             return ''
@@ -135,9 +187,10 @@ class Folder:
                         self.waits.setdefault((pid, cid), set()).add(ref)
         for pid, page in self.pages.items():
             for it in page['items']:
-                child_id = self._carry_of(pid, it['id'])
+                child_id = self._carry_of(pid, it)
                 if child_id is None:
-                    self.unresolved.setdefault(pid, []).append(it['id'])
+                    lost = self.lost if 'carried_from' in it else self.unresolved
+                    lost.setdefault(pid, []).append(it['id'])
                 elif child_id:
                     cpage, child = self.item[child_id]
                     self._link(pid, cpage)
@@ -190,6 +243,113 @@ class Folder:
                 by_tag.setdefault(str(it.get('tag')), []).append(it['id'])
         return by_tag
 
+    def chain_of(self, top):
+        """The pages of the chain from top: top first, then each page under it."""
+        out, stack = [], [top]
+        while stack:
+            pid = stack.pop()
+            if pid not in out:
+                out.append(pid)
+                stack += reversed(self.children[pid])
+        return out
+
+    def wants(self, top):
+        """(want items, parts) of section 11 of a page, in data order."""
+        sec = [it for it in self.pages[top]['items'] if in_wants(it)]
+        return [it for it in sec if 'want' not in it], [it for it in sec if 'want' in it]
+
+    def under_wants(self, top):
+        """Read the parts of the top page against its chain. Return (not under, soft,
+        gone): the Owner said ids that no part covers, by page; each part with the ids
+        it rests on that are not Owner said; each part with the ids that name no item
+        of the chain."""
+        chain = self.chain_of(top)
+        _, parts = self.wants(top)
+        link, carriers = {}, {}  # a carried item and its child item count as one
+        for pairs in self.carried.values():
+            for it, child in pairs:
+                link.setdefault(it['id'], set()).add(child['id'])
+                link.setdefault(child['id'], set()).add(it['id'])
+                carriers.setdefault(child['id'], set()).add(it['id'])
+        covered = set()
+        stack = [r for p in parts for r in id_list(p.get('rests_on'))]
+        while stack:
+            i = stack.pop()
+            if i not in covered:
+                covered.add(i)
+                stack += link.get(i, ())
+        left = {}
+        for pid in chain:
+            for it in self.pages[pid]['items']:
+                if it.get('tag') == OWNER and it['id'] not in covered \
+                        and not (pid == top and in_wants(it)):
+                    left.setdefault(pid, []).append(it['id'])
+        listed = {i for ids in left.values() for i in ids}
+        not_under = {}
+        for pid, ids in left.items():
+            ids = [i for i in ids if not carriers.get(i, set()) & listed]
+            if ids:
+                not_under[pid] = ids
+        soft, gone = [], []
+        for p in parts:
+            weak, none = [], []
+            for r in id_list(p.get('rests_on')):
+                hit = self.item.get(r)
+                if hit is None or hit[0] not in chain:
+                    none.append(r)
+                elif hit[1].get('tag') != OWNER:
+                    tag = hit[1].get('tag')
+                    weak.append(r if tag == 'Proposed' else f'{r} ({tag})')
+            if weak:
+                soft.append((p['id'], weak))
+            if none:
+                gone.append((p['id'], none))
+        return not_under, soft, gone
+
+    def want_read(self, wid):
+        """The read of one want: the want item, each want it needs, each of its parts,
+        and each item that a part rests on, with its tag, its page and its full text. Return (lines, the ids
+        that name no item of the chain), or None when wid names no want item."""
+        hit = self.item.get(wid)
+        if hit is None or not in_wants(hit[1]) or 'want' in hit[1]:
+            return None
+        top = hit[0]
+        chain = self.chain_of(top)
+        lines, shown, gone = [], set(), []
+
+        def show(head, pid, it):
+            line = f'{head} {it["id"]} ({it.get("tag")}, page {pid})'
+            if it['id'] in shown:
+                return line + ', shown above'
+            shown.add(it['id'])
+            return f'{line}: {it.get("text")}'
+
+        lines.append(show('want', top, hit[1]))
+        for n in id_list(hit[1].get('needs')):
+            need = self.item.get(n)
+            if need is None or need[0] not in chain:
+                lines.append(f'  needs {n}: names no item of the chain from {top}')
+                gone.append(n)
+            else:
+                lines.append(show('  needs', *need))
+        parts = [it for it in self.pages[top]['items']
+                 if in_wants(it) and it.get('want') == wid]
+        if not parts:
+            lines.append(f'  no part names {wid}')
+        for p in parts:
+            lines.append(show('  part', top, p))
+            ids = id_list(p.get('rests_on'))
+            if not ids:
+                lines.append('    rests on: none')
+            for r in ids:
+                hit = self.item.get(r)
+                if hit is None or hit[0] not in chain:
+                    lines.append(f'    rests on {r}: names no item of the chain from {top}')
+                    gone.append(r)
+                else:
+                    lines.append(show('    rests on', *hit))
+        return lines, gone
+
 
 def tree(f, pid, depth, seen, lines):
     state, detail = f.state(pid)
@@ -229,21 +389,53 @@ def report(f):
         for tag in TAGS + tuple(t for t in sorted(by_tag) if t not in TAGS):
             if tag in by_tag:
                 lines.append(f'  {tag} {len(by_tag[tag])}: {", ".join(by_tag[tag])}')
+    gone = []
+    for top in tops + [p for p in f.pages if p not in linked]:
+        gone += wants_report(f, top, lines)
     for pid in sorted(f.unresolved):
         ids = f.unresolved[pid]
         more = f', and {len(ids) - SHOWN} more' if len(ids) > SHOWN else ''
         lines.append(f'{pid}: {len(ids)} carried-looking ids name no child item in full: '
                      f'{", ".join(ids[:SHOWN])}{more}')
+    for pid in sorted(f.lost):
+        lines.append(f'{pid}: {len(f.lost[pid])} items have a carried_from that names no '
+                     f'item of another page: {", ".join(f.lost[pid])}')
     bad = f.mismatches()
     if bad:
         lines.append(f'carried Owner said items that differ from their child item: {len(bad)}')
         lines += [f'  {b}' for b in bad]
-    return lines, bad
+    return lines, bad + gone
+
+
+def wants_report(f, top, lines):
+    """Add the three reads of the wants of the chain from top, when its top page holds
+    want items. Return the parts whose rests_on names no item of the chain."""
+    wants, parts = f.wants(top)
+    if not wants:
+        return []
+    lines.append(f'wants of {top}:')
+    for w in wants:
+        n = sum(1 for p in parts if p.get('want') == w['id'])
+        lines.append(f'  {w["id"]}: {w.get("tag")}; needs '
+                     f'{", ".join(id_list(w.get("needs"))) or "none"}; parts {n}')
+    not_under, soft, gone = f.under_wants(top)
+    lines.append(f'not under a want in {top}:' + ('' if not_under else ' none'))
+    for pid, ids in not_under.items():
+        lines.append(f'  {pid}, {OWNER} {len(ids)}: {", ".join(ids)}')
+    lines.append('rests on a Proposed item:' + ('' if soft else ' none'))
+    lines += [f'  {part}: {", ".join(ids)}' for part, ids in soft]
+    if gone:
+        lines.append(f'rests on no item of the chain from {top}: {len(gone)}')
+        lines += [f'  {part}: {", ".join(ids)}' for part, ids in gone]
+    return gone
 
 
 def main(argv):
+    want = None
+    if len(argv) == 3 and argv[1] == '--want':
+        argv, want = argv[:1], argv[2]
     if len(argv) != 1:
-        print('usage: check_chain.py FOLDER', file=sys.stderr)
+        print('usage: check_chain.py FOLDER [--want ID]', file=sys.stderr)
         return 2
     try:
         pages, notes = load_folder(argv[0])
@@ -252,6 +444,14 @@ def main(argv):
         return 2
     for n in notes:
         print(n, file=sys.stderr)
+    if want is not None:
+        read = Folder(pages).want_read(want)
+        if read is None:
+            print(f'{want} names no want item of a page in {argv[0]}.', file=sys.stderr)
+            return 2
+        lines, gone = read
+        print('\n'.join(lines))
+        return 1 if gone else 0
     lines, bad = report(Folder(pages))
     print('\n'.join(lines))
     return 1 if bad else 0

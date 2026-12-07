@@ -11,54 +11,74 @@ here.
    says.
 2. **Record each pick.** A pick `N=WHAT` belongs to choice N on the picks page. Record it
    with `rehearse.py pick CHOICE.json --words TEXT`, as the owner typed it. Write the page
-   again from the same choice files, in the same order, so that each number stays. A
-   picked keeping build becomes a breaking build of its line.
-3. **Fold the picks into one trial build** that prints every pick. Keep the old one beside
-   it. With `#N`, it is a copy of the candidate. Without `#N`, it is the trial build of the
-   add: run `switch --list` again after it changes, since each switched build is a copy.
+   again from the same choice files, in the same order, so that each number stays. Each
+   build of a picked choice with another output than the pick becomes a breaking build of
+   its line.
+3. **Fold the picks into one trial build** that replies with every pick. Keep the old one
+   beside it. With `#N`, it is a copy of the candidate. Without `#N`, it is the trial build
+   of the add. Add each pick to the patch of that trial build, and make it again from H0.
+   Step 2 of `references/add.md` says how. Take the entry of each picked switched build out
+   of the list file. Its `old` text is gone from the new trial build. Then run
+   `switch --list` again, since each switched build is a copy.
    - `N=build` takes the output of `build`, so it needs no change.
    - `N=s2` takes the output of switched build s2: add its change.
-   - `N="words"` takes an output that no build prints yet: add a change that prints it.
+   - `N="words"` takes an output that no build replies with yet: add a change that gives it.
 4. **Show the consequences of the picks.** A pick can reach outputs that no choice showed.
-   Look in each command that prints the same kind of line, and at each two picks that touch
-   one output. Read a temp copy of `~/.hyp` with the trial build. When the owner states a
-   rule with a pick, try every command against it, `get` and `show` too. A rule such as a
-   skip holds both where the store keeps a fact and where each command reads it. Before you
-   ask, check two things. When the pick's own words already say the output, record it
-   under that pick. When an owner decision already answers it, cite that decision. Ask only
-   what neither decides: a new choice on the picks page, with `choice --of` naming the pick.
+   Look in each call that replies with the same kind of row, and at each two picks that
+   touch one output. Read a temp copy of `~/.hyp` with the trial build. When the owner
+   states a rule with a pick, try every command against it, `get` and `show` too. A rule
+   such as a skip holds both where the store keeps a fact and where each command reads it.
+   Before you ask, check two things. When the pick's own words already say the output,
+   record it under that pick. When an owner decision already answers it, cite that
+   decision. Ask only what neither decides: a new choice on the picks page, with
+   `choice --of` naming the pick.
+
+## Names
+
+A new choice names its switched build as the picks page does:
+
+- by its call, the `$ COMMAND` row of its first call whose rows move;
+- then by its first moved row;
+- then by its source change.
+
+A run decides each part, never your reading. For a new choice of step 4, give `choice` the
+spec look with `--spec DIR`, as `references/visualize.md` says. A run then states whether
+the reply of the spec look is the same on the switched build and on `build`. On the checks
+page, each check of a gap line starts with its call. Each breaking build under it shows
+its source change.
 
 ## Write and cut the examples
 
 5. **Write each example** from one pick, one hit, or a finer case of a coarse line, with
    the owner's words. Write its look with `rehearse.py probe --key line-N/NAME`. The look
-   prints the app's own lines, as `SKILL.md` says.
-6. **Cut its checks**, as "Cut the checks" in `references/add.md` says. The folded trial
-   build is `--trial`. For each choice, each build with another output of that choice is
-   a `--break`, on the line that its draft names. With a pick of `build`, that is each
-   switched build of the choice. Give each one on the command line as `--break line-N=DIR`.
+   writes `$ COMMAND` before each call, then the app's own rows, as `SKILL.md` says.
+6. **Cut its checks**, as step 4 of `references/add.md`, "Cut the checks", says. The
+   folded trial build is `--trial`. On a gap line, H0 breaks each call that it replies to
+   otherwise. For each choice, each build with another output of that choice is also a
+   `--break`, on the line that its draft names. With a pick of `build`, that is each
+   switched build of the choice. Give each one to the cut as `--break line-N=DIR`.
 7. **Try each example on H0.** A gap example must fail there, and a guard example must be
    met.
-8. **Try each one on the candidate**, when status names one. Show the owner each line that
-   hyp prints. When one fails there, try it on a copy of the candidate with the fix. This
+8. **Try each one on the candidate**, when status names one. Show the owner each row of
+   the try. When one fails there, try it on a copy of the candidate with the fix. This
    shows that the example can be met. The builder writes the real fix.
 
 ## Rehearse the place on a copy
 
 9. **Place on a copy.** Copy `~/.hyp` to a temp folder COPY. Run
    `HYP_STORE=COPY HYP_ACTOR=owner ./judge/hyp place NAME --examples DIR`. Never copy the
-   place line that status prints: it names `~/.hyp`. Show the place line or the refusal,
+   place row of the reply of status: it names `~/.hyp`. Show the place row or the refusal,
    then the status of the copy.
 10. **Withdraw on the copy.** When a placed example replaces a coarse one, withdraw the
     coarse one on the same copy, after the place:
     `HYP_STORE=COPY HYP_ACTOR=owner ./judge/hyp withdraw NAME line-N/KEY --why TEXT`. hyp
     refuses a withdraw that empties a line, so the place comes first.
 11. **Show the checks page.** `rehearse.py checks-page` writes it from the cut's report,
-    the list file, and the words and lines that status prints. It shows each line's checks
-    as hyp printed them, and the breaking builds that each one fails on. It lists each part
-    that is free for the builder or not checked, and the owner's answers. The owner edits
-    or removes checks there. A placed example cannot change: an edited check is a new
-    example to place, and the old one is withdrawn.
+    the list file, and the words and lines of the reply of status. It shows each line's
+    checks as the cut wrote them, and the builds that each one fails on, H0 first. It
+    lists each part that is free for the builder or not checked, and the owner's answers.
+    The owner edits or removes checks there. A placed example cannot change: an edited
+    check is a new example to place, and the old one is withdrawn.
 12. **Give the owner the commands.** Only the owner places and withdraws in `~/.hyp`. Give
     the place command, with the examples in a folder that stays, and each withdraw
     command. Status then reads `open no candidate` until the owner starts the `/goal`
@@ -71,8 +91,10 @@ old add. `rehearse.py scratch` has no `--after`: rehearse that add by hand on a 
 
 - Each choice and each consequence has the owner's pick, in the owner's words, or waits on
   the picks page.
+- Each new choice names its switched build by its call, then its first moved row, then its
+  source change.
 - Each example failed or was met on H0 as its kind says.
-- The place on the copy printed no refusal, and so did each withdraw of a coarse example
+- The place on the copy gave no refusal, and so did each withdraw of a coarse example
   that it replaces.
-- The reply gives the checks page, the place command and each withdraw command, with the
-  examples in a folder that stays.
+- Your message gives the checks page, the place command and each withdraw command, with
+  the examples in a folder that stays.

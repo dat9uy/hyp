@@ -1,6 +1,6 @@
 """Run rehearse.py on a toy repo, judged by a hyp built from this repo's source.
 
-The toy app is greet. H0 prints hello. The trial build prints hi and the name
+The toy app is greet. H0 says hello. The trial build says hi and the name
 it reads, or nobody. Every store is a temp folder, and HYP_STORE names a decoy
 that must stay absent. The test skips when Go is missing, or when the skill
 does not sit inside the hyp repository.
@@ -15,9 +15,14 @@ H0 = "#!/bin/sh\necho hello\n"
 TRIAL = '#!/bin/sh\nname=$(cat name 2>/dev/null)\n[ -n "$name" ] || name=nobody\necho "hi, $name"\n'
 HI = ("-- words --\ngreet says hi to the name it reads.\n-- input/name --\nAnn\n"
       "-- look --\nsh greet.sh\n-- see --\nhi, Ann\n")
-QUIET = ("-- words --\ngreet prints no debug text.\n-- input/name --\nAnn\n"
+QUIET = ("-- words --\ngreet writes no debug text.\n-- input/name --\nAnn\n"
          "-- look --\nsh greet.sh\n-- see --\nexit 0\n-- never see --\ndebug\n")
 LINES = ["--line", "gap: greet says hi to the name it reads", "--line", "guard: greet prints no debug text"]
+# An app with calls: H0 says hello to each hi; the trial build greets a name, or refuses no name.
+APP_H0 = '#!/bin/sh\ncase "$1" in\nhi) echo hello; echo done;;\nver) echo v1;;\nspec) echo "rule hi/1: hi greets";;\nesac\n'
+APP_TRIAL = ('#!/bin/sh\ncase "$1" in\nhi) [ -n "$2" ] || { echo "no name"; exit 2; }; echo "hi, $2"; echo done;;\n'
+             'ver) echo v1;;\nspec) echo "rule hi/1: hi needs a name";;\nesac\n')
+CALLS = 'for a in "hi Ann" ver hi; do echo "$ sh app.sh $a"; sh app.sh $a; echo "exit $?"; done'
 
 
 def write(path, text):
@@ -56,6 +61,8 @@ class Rehearse(unittest.TestCase):
         cls.env.update(HOME=os.path.join(cls.root, "home"), HYP_STORE=cls.decoy, HYP_ACTOR="owner")
         write(os.path.join(cls.toy, "h0", "greet.sh"), H0)
         write(os.path.join(cls.toy, "trial", "greet.sh"), TRIAL)
+        write(os.path.join(cls.toy, "app", "h0", "app.sh"), APP_H0)
+        write(os.path.join(cls.toy, "app", "trial", "app.sh"), APP_TRIAL)
         write(os.path.join(cls.toy, "ex", "line-1", "hi.txtar"), HI)
         write(os.path.join(cls.toy, "ex", "line-2", "quiet.txtar"), QUIET)
         for name, text in (("1", "Ann\n"), ("2", "Bo\n"), ("3", "")):
@@ -99,13 +106,13 @@ class Rehearse(unittest.TestCase):
                                 "add b6e8647a494e: added rotab-vofur with H0 hyp=5a906f8be01d"])
         self.assertEqual(marks(a), ["hahij-jabas"])
         self.assertEqual(marks(b), ["zujag-zihat", "rotab-vofur"])
-        # Two lines that are not alike are marked whole, not word by word.
+        # Two rows that are not alike are marked whole, not word by word.
         a, b = rehearse.marked(["  output: when: b99975ff57aa + 0 results, hyp=82e49e52242d"],
                                ["  output: refused: no Goal named diroh-tatir"])
         self.assertEqual(marks(a), ["  output: when: b99975ff57aa + 0 results, hyp=82e49e52242d"])
         self.assertEqual(marks(b), ["  output: refused: no Goal named diroh-tatir"])
 
-    def test_differs_counts_no_line_that_differs_only_in_values(self):
+    def test_differs_counts_no_row_that_differs_only_in_values(self):
         sys.dont_write_bytecode = True
         sys.path.insert(0, os.path.dirname(SCRIPT))
         import rehearse
@@ -125,10 +132,10 @@ class Rehearse(unittest.TestCase):
         a2 = a[:2] + ["  output: refused: form: line-1/hello has no check", "  output: exit 1", "exit 0"]
         b2 = b[:2] + ["  output: refused: Lines: jogif-lidog has no gap line", "  output: exit 1", "exit 0"]
         self.assertEqual(rehearse.differs(a2, b2), (1, [a2[2]], [b2[2]]))
-        # A line that one side alone prints counts once.
+        # A row that one side alone holds counts once.
         self.assertEqual(rehearse.differs(a2, a2[:3] + ["  output: tail: x"] + a2[3:])[0], 1)
 
-    def test_choice_and_page_print_the_count_and_the_page_hides_it(self):
+    def test_choice_and_page_give_the_count_and_the_page_hides_it(self):
         code, out = self.run_script("switch", "trial", "s-same", "--file", "greet.sh",
                                     "--old", 'echo "hi, $name"', "--new", 'echo "hi, $name" # same output')
         self.assertEqual(code, 0, out)
@@ -139,7 +146,7 @@ class Rehearse(unittest.TestCase):
                                     "--question", "Does a comment change the greeting?")
         # A count of 0 warns and does not refuse.
         self.assertEqual(code, 0, out)
-        self.assertIn("lines that differ apart from hashes and Goal names: 0\n", out)
+        self.assertIn("rows that differ apart from hashes and Goal names: 0\n", out)
         self.assertIn("no consequence: build and s-same differ only in hashes or Goal names.", out)
         code, out = self.run_script("switch", "trial", "s-hey2", "--file", "greet.sh",
                                     "--old", 'echo "hi, $name"', "--new", 'echo "hey, $name"')
@@ -148,17 +155,17 @@ class Rehearse(unittest.TestCase):
                                     "--switched", "s-hey2", "--h0", "h0", "--out", "count-hey.json",
                                     "--question", "Which word starts the greeting?")
         self.assertEqual(code, 0, out)
-        self.assertIn("lines that differ apart from hashes and Goal names: 1\n"
+        self.assertIn("rows that differ apart from hashes and Goal names: 1\n"
                       "  build:   output: hi, Ann\n  s-hey2:   output: hey, Ann\n", out)
         self.assertNotIn("no consequence", out)
         code, out = self.run_script("page", "--goal", "greet", "--app", "greet", "--out", "count.html",
                                     "count-same.json", "count-hey.json")
         self.assertEqual(code, 0, out)
-        self.assertIn("choice 1, s-same: lines that differ apart from hashes and Goal names: 0\n", out)
-        self.assertIn("choice 2, s-hey2: lines that differ apart from hashes and Goal names: 1\n", out)
-        # The page shows hyp's lines and no count that a script decides.
+        self.assertIn("choice 1, s-same: rows that differ apart from hashes and Goal names: 0\n", out)
+        self.assertIn("choice 2, s-hey2: rows that differ apart from hashes and Goal names: 1\n", out)
+        # The page shows hyp's rows and no count that a script decides.
         page = visible(read(os.path.join(self.toy, "count.html")))
-        self.assertNotIn("lines that differ", page)
+        self.assertNotIn("rows that differ", page)
         self.assertNotIn("no consequence", page)
 
     def test_whole_words_match_a_see_as_hyp_holds_it(self):
@@ -175,23 +182,23 @@ class Rehearse(unittest.TestCase):
         self.assertTrue(w("hi, Ann\nexit 0\n", "Ann\nexit 0"))
         self.assertTrue(rehearse.seen("exit 0", ["hi", "exit 0"]))
 
-    def test_switch_changes_exactly_one_line(self):
+    def test_switch_changes_exactly_one_place(self):
         code, out = self.run_script("switch", "trial", "s-one", "--file", "greet.sh",
                                     "--old", 'echo "hi, $name"', "--new", 'echo "yo, $name"')
         self.assertEqual(code, 0, out)
         self.assertIn("greet.sh:4", out)
         code, out = self.run_script("switch", "trial", "s-none", "--file", "greet.sh",
-                                    "--old", "no such line", "--new", "x")
+                                    "--old", "no such text", "--new", "x")
         self.assertEqual(code, 1, out)
-        self.assertIn("0 lines of greet.sh equal --old", out)
+        self.assertIn("greet.sh holds --old in 0 places; a switch changes exactly one place", out)
         self.assertFalse(os.path.exists(os.path.join(self.toy, "s-none")))
 
-    def test_probe_writes_do_steps_and_a_try_prints_the_whole_output(self):
+    def test_probe_writes_do_steps_and_a_try_shows_the_whole_reply(self):
         code, out = self.run_script("probe", "p-do", "--do", "echo Bo > name", "--do", "true",
                                     "--look", "sh greet.sh", "--point", "s=0123abcd")
         self.assertEqual(code, 0, out)
         text = read(os.path.join(self.toy, "p-do", "line-1", "probe.txtar"))
-        self.assertEqual(text, "-- words --\nA probe. It has no check, so a try prints the whole output.\n"
+        self.assertEqual(text, "-- words --\nA probe. It has no check, so a try shows its whole reply.\n"
                                "-- point: s --\n0123abcd\n-- do --\necho Bo > name\ntrue\n-- look --\nsh greet.sh\n")
         code, out = self.run_script("probe", "p-run", "--do", "echo Bo > name", "--look", "sh greet.sh")
         self.assertEqual(code, 0, out)
@@ -202,7 +209,7 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(out.split("verdicts:\n", 1)[1].splitlines()[1].split(), ["line-1/probe", "unchecked"])
         code, out = self.run_script("probe", "p-two", "--look", "sh greet.sh\necho x")
         self.assertEqual(code, 2, out)
-        self.assertIn("--look must be one line", out)
+        self.assertIn("--look must hold text and no newline", out)
         self.assertFalse(os.path.exists(os.path.join(self.toy, "p-two")))
 
     def test_probe_key_puts_the_probe_of_each_line_in_one_folder(self):
@@ -225,7 +232,7 @@ class Rehearse(unittest.TestCase):
         self.assertIn("write line-N/NAME", out)
         self.assertFalse(os.path.exists(os.path.join(self.toy, "p-bad")))
 
-    def test_try_prints_each_verdict_by_build(self):
+    def test_try_shows_each_verdict_by_build(self):
         code, out = self.run_script("try", "--judge", self.judge, "--examples", "ex",
                                     "h0", "trial", "s-hey", "s-nobody")
         self.assertEqual(code, 0, out)
@@ -234,7 +241,7 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(rows[1].split(), ["line-1/hi", "failed", "met", "failed", "met"])
         self.assertEqual(rows[2].split(), ["line-2/quiet", "met", "met", "met", "met"])
 
-    def test_scratch_names_the_build_of_each_land_line(self):
+    def test_scratch_names_the_build_of_each_land_row(self):
         code, out = self.run_script("scratch", "--judge", self.judge, "--base", "h0",
                                     "--words", "greet says hi.", *LINES, "--examples", "ex", "--trial", "trial",
                                     "--switch", "s-hey", "--switch", "s-nobody",
@@ -242,8 +249,8 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(code, 0, out)
         summary = out.split("== the rehearsal\n", 1)[1]
         self.assertIn("state: open has a candidate", summary)
-        self.assertRegex(summary, r"\nname: [bdfghjklmnprstvz][aiou][bdfghjklmnprstvz][aiou][bdfghjklmnprstvz]-[a-z]{5} \(the add line printed it")
-        lands = summary.split("land lines:\n", 1)[1].split("no land line:\n", 1)[0]
+        self.assertRegex(summary, r"\nname: [bdfghjklmnprstvz][aiou][bdfghjklmnprstvz][aiou][bdfghjklmnprstvz]-[a-z]{5} \(from the reply of the add")
+        lands = summary.split("land rows:\n", 1)[1].split("no land row:\n", 1)[0]
         self.assertRegex(lands, r"trial build trial, build=\w{12}\n")
         self.assertRegex(lands, r"switched build s-nobody, build=\w{12}: the examples do not separate it")
         self.assertNotIn("s-hey", lands)
@@ -351,7 +358,9 @@ class Rehearse(unittest.TestCase):
         self.assertIn(f"build={rec['sides']['A']['hash']}", page)
         self.assertIn(f"build={rec['sides']['H0']['hash']}", page)
         self.assertIn("<details><summary>H0's output</summary>", sections[0])
-        self.assertIn("<details><summary>The example and the one-line change</summary>", sections[0])
+        self.assertIn("<details><summary>The example</summary>", sections[0])
+        self.assertIn('<dt>source change</dt><dd><pre>greet.sh:3\n&lt; [ -n "$name" ] || name=nobody\n&gt; :</pre>',
+                      sections[0])
         self.assertIsNone(re.search(r"\b(wrong|right|demo)\b", visible(page), flags=re.I))
         self.assertEqual(page.count("Your pick: not given yet."), 2)
 
@@ -365,7 +374,7 @@ class Rehearse(unittest.TestCase):
         self.assertIn("build · trial build", page)
         # Each side has a name the owner can type in a pick: build, the switched build's folder, H0.
         self.assertIn("s-nobody · switched build", page)
-        self.assertIn("The change, s-nobody against build:", page)
+        self.assertIn("<dt>switched build</dt><dd><b>s-nobody</b></dd>", page)
         self.assertIsNone(re.search(r">(A|B) ·|\bA and B\b", page))
 
         # From a /goal pull request, A is the builder's candidate, not an agent's trial build.
@@ -378,7 +387,7 @@ class Rehearse(unittest.TestCase):
         self.assertNotIn("trial build", page)
         self.assertNotIn("An agent wrote it", page)
 
-    def test_cut_keeps_what_every_keeping_build_prints_and_a_break_does_not(self):
+    def test_cut_keeps_what_every_keeping_build_holds_and_a_break_does_not(self):
         tagged = TRIAL + 'echo "run=0123456789ab"\n'
         write(os.path.join(self.toy, "c-trial", "greet.sh"), tagged)
         for dst, old, new in (("c-keep", 'echo "run=0123456789ab"', 'echo "run=ba9876543210"'),
@@ -393,14 +402,15 @@ class Rehearse(unittest.TestCase):
         code, out = self.run_script(*args)
         self.assertEqual(code, 0, out)
         self.assertIn("mask: run=H", out)
-        self.assertIn("line-1/probe: hi, Ann\n    fails on: c-hey", out)
+        # H0 lacks both rows, so the check runs to the masked one.
+        self.assertIn("line-1/probe: hi, Ann\n    | run=H\n    fails on: H0, c-hey", out)
         self.assertIn("mismatches: none", out)
         cut = read(os.path.join(self.toy, "c-out", "line-1", "probe.txtar"))
-        self.assertIn("-- see --\nhi, Ann\n", cut)
+        self.assertIn("-- see --\nhi, Ann\nrun=H\n", cut)
         self.assertIn("-- look --\n{ sh greet.sh; } >.rehearse-out 2>&1; c=$?; "
                       "sed -E 's/(run)=[0-9a-f]{12}/\\1=H/g' .rehearse-out; exit $c\n", cut)
         rep = json.loads(read(os.path.join(self.toy, "c-report.json")))
-        self.assertEqual(rep["lines"]["line-1"]["checks"][0]["fails_on"], ["c-hey"])
+        self.assertEqual(rep["lines"]["line-1"]["checks"][0]["fails_on"], ["H0", "c-hey"])
         code, out = self.run_script(*[x if x not in ("c-out", "c-report.json") else x + "2" for x in args],
                                     "--break", "line-1=c-same")
         self.assertEqual(code, 1, out)
@@ -430,7 +440,7 @@ class Rehearse(unittest.TestCase):
         self.assertIn("no switch --list made it", out)
         code, out = self.run_script("switch", "trial", "l-two", "--file", "greet.sh", "--old", "name", "--new", "x")
         self.assertEqual(code, 1, out)
-        self.assertIn("places hold it", out)
+        self.assertIn("a switch changes exactly one place", out)
         code, out = self.run_script("scratch", "--judge", self.judge, "--words", "greet says hi.",
                                     *LINES, "--examples", "ex", "--list", "l-builds.json")
         self.assertEqual(code, 0, out)
@@ -456,7 +466,7 @@ class Rehearse(unittest.TestCase):
         code, out = self.run_script("cut", "--judge", self.judge, "--examples", "cl-probe", "--list", "cl.json",
                                     "--out", "cl-out", "--report", "cl-report.json")
         self.assertEqual(code, 0, out)
-        self.assertIn("line-1/probe: hi, Ann\n    fails on: cl-sw/hey", out)
+        self.assertIn("line-1/probe: hi, Ann\n    fails on: H0, cl-sw/hey", out)
         rep = json.loads(read(os.path.join(self.toy, "cl-report.json")))
         self.assertEqual(rep["mismatches"], [])
         self.assertTrue(rep["judge"].startswith("hyp "))
@@ -471,6 +481,7 @@ class Rehearse(unittest.TestCase):
         self.assertIn("Free for the builder: the comma. Your line leaves it to the builder.", page)
         self.assertIn("Not checked yet: an empty name.", page)
         self.assertIn("Mismatches: none.", page)
+        self.assertIn("H0 , the Goal's starting build", page)
         self.assertIn("C1 The greeting “hi” Line-1's check.", page)
         code, out = self.run_script("checks-page", "--report", "cl-report.json", "--list", "cl.json",
                                     "--goal", "greet", "--words", "w", "--line", "gap: x", "--line", "gap: y",
@@ -499,7 +510,7 @@ class Rehearse(unittest.TestCase):
                                  "line-1/hi sh greet.sh see hi, Ann met failed failed"])
         kb = re.search(r'<pre class="kb">(.*?)</pre>', page, flags=re.S).group(1)
         ka = re.search(r'<pre class="ka">([^~]+?)</pre>', page).group(1)
-        # The verdict word that differs is marked on its own, and B's extra output lines are marked whole.
+        # The verdict word that differs is marked on its own, and B's extra output rows are marked whole.
         self.assertIn('<span class="met"><mark>met</mark> draft line-1/hi', ka)
         self.assertIn('<span class="failed"><mark>failed</mark> draft line-1/hi', kb)
         self.assertIn("<mark>  output: hey, Ann</mark>", kb)
@@ -522,6 +533,149 @@ class Rehearse(unittest.TestCase):
         self.assertLess(page.index("Which word starts"), page.index("Consequences of your picks"))
         self.assertLess(page.index("Consequences of your picks"), page.index("Does an empty name still greet?</h2>"))
         self.assertIn("Follows from: Which word starts the greeting?", visible(page))
+
+
+    def test_cut_keeps_one_check_for_each_call_that_differs_on_h0(self):
+        code, out = self.run_script("probe", "pc-probe", "--look", CALLS, "--key", "line-1/calls")
+        self.assertEqual(code, 0, out)
+        # No breaking build: H0 breaks the line.
+        code, out = self.run_script("cut", "--judge", self.judge, "--examples", "pc-probe",
+                                    "--trial", "app/trial", "--h0", "app/h0", "--out", "pc-out")
+        self.assertEqual(code, 0, out)
+        # Each check stops at the last row that H0 lacks; the call that H0 replies to alike gets none.
+        self.assertIn("line-1: 2 checks\n"
+                      "  line-1/calls: $ sh app.sh hi Ann\n    | hi, Ann\n    fails on: H0\n"
+                      "  line-1/calls: $ sh app.sh hi\n    | no name\n    | exit 2\n    fails on: H0\n", out)
+        self.assertNotIn("sh app.sh ver\n    |", out)
+        self.assertIn("mismatches: none", out)
+        cut = read(os.path.join(self.toy, "pc-out", "line-1", "calls.txtar"))
+        self.assertTrue(cut.endswith("-- see --\n$ sh app.sh hi Ann\nhi, Ann\n"
+                                     "-- see --\n$ sh app.sh hi\nno name\nexit 2\n"), cut)
+        # A breaking build stays optional. One that no call check fails on gets the fewest more checks.
+        code, out = self.run_script("switch", "app/trial", "pc-fin", "--file", "app.sh",
+                                    "--old", "echo done", "--new", "echo fin")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("cut", "--judge", self.judge, "--examples", "pc-probe", "--trial", "app/trial",
+                                    "--h0", "app/h0", "--break", "line-1=pc-fin", "--out", "pc-out2")
+        self.assertEqual(code, 0, out)
+        self.assertIn("line-1: 3 checks\n", out)
+        self.assertIn("  line-1/calls: hi, Ann\n    | done\n    fails on: H0, pc-fin\n", out)
+        self.assertIn("mismatches: none", out)
+
+    def test_choice_and_page_name_a_switched_build_by_its_call(self):
+        for dst, old, new in (("pn-word", 'echo "no name"', 'echo "name missing"'),
+                              ("pn-rule", "hi needs a name", "hi takes a name")):
+            code, out = self.run_script("switch", "app/trial", dst, "--file", "app.sh", "--old", old, "--new", new)
+            self.assertEqual(code, 0, out)
+        code, out = self.run_script("probe", "pn-probe", "--look", CALLS, "--key", "line-1/calls")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("probe", "pn-spec", "--look", "sh app.sh spec")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("choice", "--judge", self.judge, "--examples", "pn-probe", "--trial", "app/trial",
+                                    "--switched", "pn-word", "--h0", "app/h0", "--spec", "pn-spec",
+                                    "--question", "What does hi reply with no name?", "--out", "pn-word.json")
+        self.assertEqual(code, 0, out)
+        # The name: the call of the first moved segment, then its first moved row.
+        self.assertIn("name, pn-word: call $ sh app.sh hi\n"
+                      "  first moved row: 'name missing' on pn-word, 'no name' on build\n", out)
+        # A run decides whether the spec look's reply is the same on both builds.
+        self.assertIn("spec look sh app.sh spec: the same rows on pn-word and on build\n", out)
+        code, out = self.run_script("choice", "--judge", self.judge, "--examples", "pn-probe", "--trial", "app/trial",
+                                    "--switched", "pn-rule", "--h0", "app/h0", "--spec", "pn-spec",
+                                    "--question", "Which words does the rule row hold?", "--out", "pn-rule.json")
+        self.assertEqual(code, 0, out)
+        self.assertIn("name, pn-rule: no call moves apart from hashes and Goal names\n", out)
+        self.assertIn("spec look sh app.sh spec: other rows on pn-rule than on build\n"
+                      "  build: rule hi/1: hi needs a name\n  pn-rule: rule hi/1: hi takes a name\n", out)
+        rec = json.loads(read(os.path.join(self.toy, "pn-word.json")))
+        self.assertEqual(rec["name"], {"key": "line-1/calls", "call": "$ sh app.sh hi", "look": None,
+                                       "row": "name missing", "was": "no name"})
+        code, out = self.run_script("page", "--goal", "app", "--app", "app", "--out", "pn.html",
+                                    "pn-word.json", "pn-rule.json")
+        self.assertEqual(code, 0, out)
+        self.assertIn("choice 1, name, pn-word: call $ sh app.sh hi\n", out)
+        sections = re.findall(r'<section class="q".*?</section>', read(os.path.join(self.toy, "pn.html")), flags=re.S)
+        first = " ".join(visible(sections[0]).split())
+        # The page gives the call first, then the first moved row, then the source change.
+        self.assertIn("switched build pn-word call $ sh app.sh hi first moved row pn-word: name missing · build: no name "
+                      "source change app.sh:3", first)
+        self.assertIn("spec look sh app.sh spec : the same rows on pn-word and on build.", first)
+        second = " ".join(visible(sections[1]).split())
+        self.assertIn("call No call moves apart from hashes and Goal names.", second)
+        self.assertIn("other rows on pn-rule than on build: build: rule hi/1: hi needs a name "
+                      "pn-rule: rule hi/1: hi takes a name", second)
+
+    def test_choice_takes_h0_in_place_of_a_switched_build(self):
+        code, out = self.run_script("probe", "h0c-probe", "--look", "sh greet.sh", "--input", "name=inputs/1")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("choice", "--judge", self.judge, "--examples", "h0c-probe", "--trial", "trial",
+                                    "--h0", "h0", "--out", "h0c.json", "--question", "What does greet say to Ann?")
+        self.assertEqual(code, 0, out)
+        self.assertIn("change: none; H0 takes the place of the switched build\n", out)
+        self.assertIn("rows that differ apart from hashes and Goal names: 1\n"
+                      "  build:   output: hi, Ann\n  H0:   output: hello\n", out)
+        self.assertIn("name, H0: call the look of line-1/probe: sh greet.sh\n"
+                      "  first moved row: 'hello' on H0, 'hi, Ann' on build\n", out)
+        self.assertEqual(out.count("$ hyp try h0c-probe h0\n"), 1)
+        rec = json.loads(read(os.path.join(self.toy, "h0c.json")))
+        self.assertEqual(rec["change"], [])
+        self.assertEqual(rec["sides"]["B"], rec["sides"]["H0"])
+        code, out = self.run_script("page", "--goal", "greet", "--app", "greet", "--out", "h0c.html", "h0c.json")
+        self.assertEqual(code, 0, out)
+        self.assertIn("choice 1, H0: rows that differ apart from hashes and Goal names: 1\n", out)
+        page = read(os.path.join(self.toy, "h0c.html"))
+        shown = " ".join(visible(page).split()).replace(" ,", ",")
+        # H0 stands beside build once, by its name, with no source change of the trial build.
+        self.assertIn("H0 · the Goal's starting build", page)
+        self.assertIn("switched build none; H0 takes its place look sh greet.sh of line-1/probe "
+                      "first moved row H0: hello · build: hi, Ann build · trial build", shown)
+        self.assertIn("A choice with no switched build sets H0 beside build, with no source change.", shown)
+        self.assertNotIn("source change greet.sh", shown)
+        self.assertNotIn("<summary>H0's output</summary>", page)
+        self.assertIn('<pre class="kb">$ hyp try h0c-probe h0\n', page)
+        self.assertIn("<mark>  output: hello</mark>", page)
+
+    def test_cut_keeps_the_call_row_of_a_check_that_a_keeping_build_cuts_down(self):
+        write(os.path.join(self.toy, "kc", "h0", "app.sh"), '#!/bin/sh\ncase "$1" in\nhi) echo hello;;\nesac\n')
+        write(os.path.join(self.toy, "kc", "trial", "app.sh"),
+              '#!/bin/sh\ncase "$1" in\nhi) echo "hi, $2"\necho "id 7"\necho "welcome, $2, to the app, and have a good day";;\nesac\n')
+        for dst, old, new in (("kc/id", 'echo "id 7"', 'echo "id 8"'), ("kc/hey", 'echo "hi, $2"', 'echo "hey, $2"')):
+            code, out = self.run_script("switch", "kc/trial", dst, "--file", "app.sh", "--old", old, "--new", new)
+            self.assertEqual(code, 0, out)
+        code, out = self.run_script("probe", "kc-probe", "--look", 'echo "$ sh app.sh hi Ann"; sh app.sh hi Ann',
+                                    "--key", "line-1/one")
+        self.assertEqual(code, 0, out)
+        # The keeping build changes a row in the middle. The check keeps its call row and its start,
+        # not the longer tail that a run cut from the middle would give.
+        code, out = self.run_script("cut", "--judge", self.judge, "--examples", "kc-probe", "--trial", "kc/trial",
+                                    "--h0", "kc/h0", "--keep", "kc/id", "--out", "kc-out")
+        self.assertEqual(code, 0, out)
+        self.assertIn("line-1: 1 checks\n  line-1/one: $ sh app.sh hi Ann\n    | hi, Ann\n    | id\n    fails on: H0\n", out)
+        self.assertIn("mismatches: none", out)
+        # A keeping build that changes the first row H0 lacks leaves no start of the check apart from H0.
+        code, out = self.run_script("cut", "--judge", self.judge, "--examples", "kc-probe", "--trial", "kc/trial",
+                                    "--h0", "kc/h0", "--keep", "kc/hey", "--out", "kc-out2")
+        self.assertEqual(code, 1, out)
+        self.assertIn("line-1: 0 checks\n  line-1/one: no check for $ sh app.sh hi Ann: "
+                      "the keeping builds hold no start of it that H0's reply lacks\n", out)
+        self.assertNotIn("welcome", out.split("line-1: 0 checks", 1)[1].split("verdicts of the cut", 1)[0])
+        self.assertNotIn("no call of its probes replies otherwise on H0", out)
+        self.assertIn("kc/h0 line-1: -, must be failed", out)
+
+    def test_switch_list_names_each_stale_entry(self):
+        lst = {"trial": "trial", "h0": "h0", "dir": "st-sw",
+               "keep": [{"name": "fine", "file": "greet.sh", "old": 'echo "hi, $name"', "new": 'echo "hey, $name"'},
+                        {"name": "gone", "file": "greet.sh", "old": 'echo "yo, $name"', "new": 'echo "hey, $name"'}],
+               "break": [{"name": "gone2", "line": "line-1", "part": "nobody", "file": "greet.sh",
+                          "old": "name=anybody", "new": "name=somebody"}]}
+        write(os.path.join(self.toy, "st.json"), json.dumps(lst))
+        code, out = self.run_script("switch", "--list", "st.json")
+        self.assertEqual(code, 2, out)
+        self.assertIn("keep entry gone is stale: greet.sh of trial lacks its old text\n", out)
+        self.assertIn("break entry gone2 is stale: greet.sh of trial lacks its old text\n", out)
+        self.assertNotIn("entry fine", out)
+        self.assertIn("Take each stale entry out of the list file", out)
+        self.assertFalse(os.path.exists(os.path.join(self.toy, "st-sw")))
 
 
 if __name__ == "__main__":

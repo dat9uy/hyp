@@ -27,6 +27,10 @@ class CheckPage(unittest.TestCase):
         self.assertIn('duplicate id "x"', out)
         self.assertIn('30 words', out)
 
+    def test_quotation_with_an_arrow_counts_as_one_word(self):
+        quote = '“' + 'word ' * 30 + 'store -&gt; machine -&gt; representation”'
+        self.assertEqual(run('<body><p>The owner said ' + quote + ' on the event.</p></body>'), (0, ''))
+
     def test_quotation_counts_as_one_word(self):
         quote = '"' + 'word ' * 30 + 'end. More words here."'
         self.assertEqual(run('<body><p>The owner said ' + quote + ' on the event.</p></body>'), (0, ''))
@@ -51,6 +55,13 @@ class CheckPage(unittest.TestCase):
         full = ('<body><h2>7. Approaches</h2><svg></svg><svg></svg><pre class="mermaid">a</pre>'
                 '<h2>8. Side</h2><svg></svg></body>')
         self.assertEqual(run(full), (0, ''))
+
+    def test_the_wants_are_section_11(self):
+        heads = ''.join(f'<h2>{n}. S</h2><p>T.</p>' for n in range(9, 12))
+        self.assertEqual(run('<body>' + heads + '<p>See section 11.</p></body>'), (0, ''))
+        code, out = run('<body><h2>10. S</h2><h2>12. S</h2></body>')
+        self.assertEqual(code, 1)
+        self.assertIn('section 12 follows section 10', out)
 
     def test_missing_file_exits_2(self):
         r = subprocess.run([sys.executable, SCRIPT, '/no/such/page.html'], capture_output=True)
