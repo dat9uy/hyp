@@ -1,24 +1,29 @@
 #!/usr/bin/env python3
 """Run the mechanical steps of a hyp Goal rehearsal with one judge hyp.
 
-Each step runs the judge and prints its real output. Python 3 standard
+Each step runs the judge and shows its real reply. Python 3 standard
 library only; macOS and Linux (hyp runs each example with /bin/sh).
 
   switch SRC DST --file PATH --old TEXT --new TEXT
-      Copy the build folder SRC to the new folder DST and change one line.
-      --old is a whole line, or a part that the file holds only once.
+      Copy the build folder SRC to the new folder DST and make one source
+      change. --old and --new hold no newline. --old names one place of the
+      file: the only span between newlines that equals it, or else the only
+      part of the file that holds it.
   switch --list FILE
       Make each switched build of the list file (below). When its folder
       exists and an earlier switch --list made it, make each build again.
+      An entry is stale when its file lacks its old text, as after the fold
+      of its pick. switch --list then names each stale entry, makes no
+      build, and exits 2, as for a bad list.
   probe DIR --look TEXT [--do STEP]... [--input PATH=FILE]... [--point PATH=ID]
         [--words TEXT] [--key line-N/NAME]
       Write the draft DIR/KEY.txtar in the example form: its inputs, at most
       one point, its do steps, one look, and no check. KEY is line-1/probe
       unless --key gives it. DIR may exist, but DIR/KEY.txtar must not, so
-      one DIR holds the probe of each line. A try prints a probe as an
-      unchecked line, with the whole output under it.
+      one DIR holds the probe of each line. A try shows a probe as an
+      unchecked row, with its whole reply under it.
   try --judge HYP --examples DIR BUILD...
-      Run `hyp try DIR BUILD` on each build, then print a table of verdicts.
+      Run `hyp try DIR BUILD` on each build, then write a table of verdicts.
       An example's cell is failed when one of its checks fails.
   cut --judge HYP --examples DIR --trial BUILD --h0 BUILD [--keep BUILD]...
       [--break line-N=BUILD]... [--guard line-N]... [--store DIR] --out DIR
@@ -33,39 +38,46 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       On a --guard line, a check is output that H0 holds and some --break
       build of its line lacks; the line keeps the fewest such checks.
       Each check holds on the trial build and on each --keep build, on
-      whole words as a see holds. Write the probes of DIR with those checks,
-      each a see, to --out, then try --out on every build and give the
-      verdicts. With --store, each try reads a temp copy of DIR's store.
+      whole words as a see holds. A check keeps its `$ COMMAND` row: for a
+      --keep build that lacks it, the check becomes its longest start that
+      the build holds. When H0's reply holds that start too, the cut drops
+      the check and names its call. Write the probes of DIR with those
+      checks, each a see, to --out, then try --out on every build and give
+      the verdicts. With --store, each try reads a temp copy of DIR's store.
       --jobs tries that many builds at once (default 1). --list FILE gives
       --trial, --h0, --keep and --break.
   scratch --judge HYP --base H0 --words TEXT --line KIND:TEXT...
           --examples DIR --trial BUILD [--switch BUILD]...
           [--h0-switch line-N=BUILD]... [--store DIR] [--keep DIR] [--new-hyp]
       Add the Goal in a new scratch store, run each build, read status and
-      name the build of each land line. With --store, the scratch store
+      name the build of each land row. With --store, the scratch store
       starts as a copy of DIR, for an example with a point; DIR is only
       read. The store is deleted unless --keep names a new folder. --new-hyp
       goes to the add, for a judge that no earlier owner act names. It also
-      prints the Goal's name that the add line printed. That name holds only
+      gives the Goal's name from the reply of the add. That name holds only
       for the same add: the same words, lines, examples, base, hyp and flags.
       --list FILE gives --trial, --base, --switch and --h0-switch.
   search --judge HYP --look TEXT [--do STEP]... --input-path PATH --inputs DIR
          --trial BUILD --switched BUILD --out DIR
       Try one probe for each file of --inputs on both builds. Write the first
-      probe whose output differs in more than hashes and Goal names to --out.
-  choice --judge HYP --examples DIR --trial BUILD --switched BUILD --h0 BUILD
-       --question TEXT [--note TEXT] [--spec DIR] --out CHOICE.json
-      Try one draft on the three builds and keep the lines and the change.
-      --trial is `build`: the build that replies as the Goal wants now. The
-      page names the switched build by the last part of its folder, such as
-      s2, then by its call: the `$ COMMAND` row of its first call whose rows
-      differ from build's, apart from hashes and Goal names. Then it gives
-      the first such row, then the source change.
+      probe whose reply differs in more than hashes and Goal names to --out.
+  choice --judge HYP --examples DIR --trial BUILD [--switched BUILD] --h0 BUILD
+       --question TEXT [--note TEXT] [--spec DIR] [--of TEXT] --out CHOICE.json
+      Try one draft on the three builds and keep their replies and the
+      change. --trial is `build`: the build that replies as the Goal wants
+      now. The page names the switched build by the last part of its
+      folder, such as s2, then by its call: the `$ COMMAND` row of its first
+      call whose rows differ from build's, apart from hashes and Goal names.
+      Then it gives the first such row, then the source change.
+      With no --switched, H0 takes the place of the switched build, for a
+      pick that no other wording challenges. The page then sets H0 beside
+      build, named H0, with no source change: the owner reads replies, not
+      the patch of a trial build.
       --spec DIR is a probe folder whose look reads the app's own words,
       such as `hyp spec`. A try of it on both builds decides whether that
       reply is the same on the switched build and on build.
-      Give the count of lines that differ between `build` and the switched
-      build apart from hashes and Goal names, and each such line. A line that
+      Give the count of rows that differ between `build` and the switched
+      build apart from hashes and Goal names, and each such row. A row that
       differs only in how its values repeat counts as no difference. A count
       of 0 gives a warning: the choice has no consequence. It does not refuse.
   pick CHOICE.json --words TEXT
@@ -99,18 +111,18 @@ has no breaking build yet.
 
 No HYP_ variable of the environment reaches the judge. Only `scratch` and
 `cut --store` set HYP_STORE, to a new store or a temp copy. Exit 0 when done;
-1 when hyp refuses an act, a switch matches no single line, a search finds no
+1 when hyp refuses an act, --old names no single place, a search finds no
 input, or a cut leaves a --break build that no check fails on or a verdict
-that its build must not have; 2 for bad arguments; 3 when the judge cannot
-run.
+that its build must not have; 2 for bad arguments, a bad list or a stale list
+entry; 3 when the judge cannot run.
 """
 import argparse, difflib, html, json, os, re, shlex, shutil, subprocess, sys, tempfile, unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
-PROBE_WORDS = "A probe. It has no check, so a try prints the whole output."
-# A try prints one line for each check, and an unchecked line for a draft with no check.
+PROBE_WORDS = "A probe. It has no check, so a try shows its whole reply."
+# A try writes one verdict row for each check, and an unchecked row for a draft with no check.
 VERDICT = re.compile(r"^(met|failed|unchecked) draft (line-\d+/[a-z0-9-]+) pair=\w+ (?:check=\w+ )?build=(\w+) judge=(\w+)", re.M)
-# A run prints one result line for each check.
+# A run writes one result row for each check.
 RESULT = re.compile(r"^result \w+: (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=\w+ build=(\w+) judge=\w+", re.M)
 CHECK_SECTIONS = ("see", "never see", "see only")
 LAND = re.compile(r"hyp land \S+ \S+ # build=(\w+)")
@@ -166,32 +178,32 @@ def new_folder(path, what):
 # switch
 
 def switch_one(src, dst, file, old, new):
-    """Copy src to dst and change one line of file; give its number, and the line before and after."""
+    """Copy src to dst and make one change in file; give the number of the changed span
+    between newlines, and its text before and after."""
     if not os.path.isdir(src):
         raise Fail(2, f"{src} is not a folder")
     if not old or "\n" in old or "\n" in new or old == new:
-        raise Fail(2, "--old and --new must be two different single lines")
+        raise Fail(2, "--old and --new must be two different texts, each with no newline")
     new_folder(dst, "a switched build")
     try:
-        lines = read_bytes(os.path.join(src, file)).split(b"\n")
+        spans = read_bytes(os.path.join(src, file)).split(b"\n")
     except OSError:
         raise Fail(2, f"{file} is not a file of {src}")
     o, n = old.encode(), new.encode()
-    hits = [i for i, ln in enumerate(lines) if ln == o]
-    parts = [i for i, ln in enumerate(lines) for _ in range(ln.count(o))]
+    hits = [i for i, s in enumerate(spans) if s == o]
+    parts = [i for i, s in enumerate(spans) for _ in range(s.count(o))]
     if len(hits) == 1:
         i, after = hits[0], n
     elif not hits and len(parts) == 1:
         i = parts[0]
-        after = lines[i].replace(o, n)
+        after = spans[i].replace(o, n)
     else:
-        raise Fail(1, f"{len(hits)} lines of {file} equal --old, and {len(parts)} places hold it; "
-                      "a switch changes exactly one line")
-    before = lines[i]
+        raise Fail(1, f"{file} holds --old in {len(parts)} places; a switch changes exactly one place")
+    before = spans[i]
     shutil.copytree(src, dst, symlinks=True)
-    lines[i] = after
+    spans[i] = after
     with open(os.path.join(dst, file), "wb") as f:
-        f.write(b"\n".join(lines))
+        f.write(b"\n".join(spans))
     return i + 1, before.decode(errors="replace"), after.decode(errors="replace")
 
 
@@ -231,8 +243,26 @@ def load_list(path):
             "free": raw.get("free", []), "unchecked": raw.get("unchecked", [])}
 
 
+def stale_entries(lst):
+    """Each entry of a list whose file lacks its old text, such as after the fold of its pick."""
+    stale = []
+    for b in lst["builds"]:
+        try:
+            held = b["old"].encode() in read_bytes(os.path.join(b["src"], b["file"]))
+        except OSError:
+            stale.append(f"{b['kind']} entry {b['name']} is stale: {b['file']} is not a file of {b['src']}")
+            continue
+        if not held:
+            stale.append(f"{b['kind']} entry {b['name']} is stale: {b['file']} of {b['src']} lacks its old text")
+    return stale
+
+
 def switch_list(path):
     lst = load_list(path)
+    stale = stale_entries(lst)
+    if stale:
+        raise Fail(2, f"--list {path}:\n" + "".join(f"  {s}\n" for s in stale)
+                   + "Take each stale entry out of the list file, or give it old text that its file holds.")
     d = lst["dir"]
     if os.path.lexists(d):
         if not os.path.isfile(os.path.join(d, MARK)):
@@ -264,29 +294,29 @@ def cmd_switch(a):
 
 # probe
 
-def one_line(what, text):
+def no_newline(what, text):
     if not text.strip() or "\n" in text:
-        raise Fail(2, f"{what} must be one line")
+        raise Fail(2, f"{what} must hold text and no newline")
     return text
 
 
 def probe_text(look, do, inputs, words, point=None):
-    """A draft in the example form with no check, so a try prints its whole output."""
+    """A draft in the example form with no check, so a try shows its whole reply."""
     text = f"-- words --\n{words}\n"
     for path, data in inputs:
         if HEADER.search(data):
-            raise Fail(2, f"input {path} holds a line that reads as a section header")
+            raise Fail(2, f"input {path} holds a section header")
         if data and not data.endswith("\n"):
-            data += "\n"  # a section ends at a line end
+            data += "\n"  # a section ends at a newline
         text += f"-- input/{path} --\n{data}"
     if point:
         path, sep, at = point.partition("=")
         if not sep or not path:
             raise Fail(2, f"--point {point}: write PATH=ID")
-        text += f"-- point: {path} --\n{one_line('--point ID', at)}\n"
+        text += f"-- point: {path} --\n{no_newline('--point ID', at)}\n"
     if do:
-        text += "-- do --\n" + "".join(one_line("a --do step", s) + "\n" for s in do)
-    return text + f"-- look --\n{one_line('--look', look)}\n"
+        text += "-- do --\n" + "".join(no_newline("a --do step", s) + "\n" for s in do)
+    return text + f"-- look --\n{no_newline('--look', look)}\n"
 
 
 def is_probe(text):
@@ -371,19 +401,19 @@ def cmd_try(a):
 TRY_HEAD = re.compile(r"^(met|failed|unchecked) draft (line-(\d+)/[a-z0-9-]+) ")
 
 
-def replies(lines):
-    """{key: rows} of one try: the first block of output rows under each draft's line.
+def replies(rows):
+    """{key: rows} of one try: the first block of output rows under each draft's verdict row.
 
-    That line is an unchecked line, or a failed one. Each failed check repeats the rows."""
+    That verdict row is an unchecked row, or a failed one. Each failed check repeats the rows."""
     out, key = {}, None
-    for ln in lines:
-        m = TRY_HEAD.match(ln)
+    for r in rows:
+        m = TRY_HEAD.match(r)
         if m:
             key = m.group(2) if m.group(2) not in out else None
             if key:
                 out[key] = []
-        elif key and ln.startswith("  output: "):
-            out[key].append(ln[len("  output: "):])
+        elif key and r.startswith("  output: "):
+            out[key].append(r[len("  output: "):])
     return out
 
 
@@ -429,9 +459,12 @@ def call_cut(probes):
 
     probes: [(key, trial, keeps, h0, {break: rows})], each masked. A check is the call's `$ `
     row, then its rows up to its last row that H0's reply of that call lacks. It must hold on
-    each keeping build as a see holds, so a run that a keeping build changes is cut away, as
-    common_run cuts it. Give [(key, check, the builds it fails on)], with H0 first."""
-    checks = []
+    each keeping build as a see holds. For a keeping build that lacks it, the check becomes
+    its longest start that the build holds, so it keeps its `$ ` row. A run cut from the
+    middle would lose the call, and its rows could then be met under another call. When H0's
+    reply holds that start too, the check is dropped. Give [(key, check, the builds it fails
+    on)], with H0 first, and [(key, call, why)] for each dropped check."""
+    checks, dropped = [], []
     for key, t, ks, h0, bs in probes:
         theirs = by_call(segments(h0))
         for call, i, rows in segments(t):
@@ -442,11 +475,17 @@ def call_cut(probes):
             c = "\n".join(([call] if call else []) + rows[:lack[-1] + 1])
             for kl in ks:
                 if c and not seen(c, kl):
-                    c = common_run(c, ["\n".join(kl)]).strip()
+                    c = common_start(c, kl) if call else common_run(c, ["\n".join(kl)]).strip()
+            if call and not c.startswith(call):
+                dropped.append((key, call, "a keeping build changes its `$` row"))
+                continue
+            if call and seen(c, h0):
+                dropped.append((key, call, "the keeping builds hold no start of it that H0's reply lacks"))
+                continue
             if (c and any(map(is_word, c)) and not seen(c, h0)
                     and all((key, c) != (k, x) for k, x, _ in checks)):
                 checks.append((key, c, ["H0"] + sorted(b for b, bl in bs.items() if not seen(c, bl))))
-    return checks
+    return checks, dropped
 
 
 def toks(s):
@@ -476,15 +515,15 @@ def whole_words(s, text):
         i = at + 1
 
 
-def seen(text, lines):
-    """Whether the output of lines holds text as a see holds it."""
-    return whole_words("\n".join(lines) + "\n", text)
+def seen(text, rows):
+    """Whether the reply of rows holds text as a see holds it."""
+    return whole_words("\n".join(rows) + "\n", text)
 
 
-def masked(keys, lines):
+def masked(keys, rows):
     for k in sorted(keys):
-        lines = [re.sub(rf"\b{k}=[0-9a-f]{{12}}", f"{k}=H", ln) for ln in lines]
-    return lines
+        rows = [re.sub(rf"\b{k}=[0-9a-f]{{12}}", f"{k}=H", r) for r in rows]
+    return rows
 
 
 def mask_keys(trial, keep):
@@ -499,20 +538,30 @@ def mask_keys(trial, keep):
     return keys
 
 
-def common_run(text, lines):
-    """The longest run of text's tokens that one of lines holds."""
+def common_run(text, rows):
+    """The longest run of text's tokens that one of rows holds."""
     best, tt = "", toks(text)
-    for ln in lines:
-        tl = toks(ln)
-        m = difflib.SequenceMatcher(a=tt, b=tl, autojunk=False).find_longest_match(0, len(tt), 0, len(tl))
+    for r in rows:
+        tr = toks(r)
+        m = difflib.SequenceMatcher(a=tt, b=tr, autojunk=False).find_longest_match(0, len(tt), 0, len(tr))
         run = "".join(tt[m.a:m.a + m.size]).strip(" ,:")
-        if len(run) > len(best) and seen(run, [ln]):
+        if len(run) > len(best) and seen(run, [r]):
             best = run
     return best
 
 
+def common_start(text, rows):
+    """The longest start of text, cut at the end of a token, that the reply of rows holds."""
+    tt = toks(text)
+    for n in range(len(tt), 0, -1):
+        run = "".join(tt[:n]).rstrip(" ,:\n\t")
+        if run and seen(run, rows):
+            return run
+    return ""
+
+
 def line_cut(probes, guard):
-    """probes: [(key, trial, keeps, h0, {break: lines})], each masked. Give checks and the uncaught breaks."""
+    """probes: [(key, trial, keeps, h0, {break: rows})], each masked. Give checks and the uncaught breaks."""
     cands, kills = [], {}
 
     def keep(c, key, h0, bs):
@@ -531,8 +580,8 @@ def line_cut(probes, guard):
 
     left = set().union(*(set(bs) for *_, bs in probes)) if probes else set()
     for key, t, ks, h0, bs in probes:
-        for ln in t:
-            c = ln
+        for r in t:
+            c = r
             for kl in ks:
                 if c and not seen(c, kl):
                     c = common_run(c, kl)
@@ -561,9 +610,9 @@ MASK_OUT = ".rehearse-out"
 
 
 def mask_look(look, keys):
-    """One look line that prints what look prints, with the 12-hex value after each KEY= masked as KEY=H.
+    """One look that writes what look writes, with the 12-hex value after each KEY= masked as KEY=H.
 
-    It keeps the look's exit code, so the output still ends with the same exit line."""
+    It keeps the look's exit code, so the reply still ends with the same exit row."""
     pat = "s/(" + "|".join(sorted(keys)) + ")=[0-9a-f]{12}/\\1=H/g"
     look = look.rstrip().rstrip(";").rstrip()
     group = f"{{ {look} }}" if look.endswith("&") else f"{{ {look}; }}"
@@ -617,12 +666,13 @@ def cmd_cut(a):
         probes = [(key, m(a.trial, key), [m(k, key) for k in a.keep], m(a.h0, key),
                    {b: m(b, key) for b, ns in breaks.items() if n in ns})
                   for key in sorted(trial) if key.startswith(f"line-{n}/")]
+        dropped = []
         if n in guards:
             checks, left = line_cut(probes, True)
         else:
             # H0 breaks each call it replies to otherwise. A breaking build that those checks
             # miss gets the fewest more checks, cut as on a line with breaking builds alone.
-            checks = call_cut(probes)
+            checks, dropped = call_cut(probes)
             caught = {b for *_, f in checks for b in f}
             more, left = line_cut([(k, t, ks, h0, {b: bl for b, bl in bs.items() if b not in caught})
                                    for k, t, ks, h0, bs in probes], False)
@@ -633,9 +683,11 @@ def cmd_cut(a):
                                "checks": [{"probe": k, "text": c, "fails_on": f} for k, c, f in checks],
                                "uncaught": left}
         print(f"\nline-{n}: {len(checks)} checks")
-        if not checks:
+        if not checks and not dropped:
             print("  no check: " + ("a guard line takes its checks from its --break builds"
                                     if n in guards else "no call of its probes replies otherwise on H0"))
+        for key, call, why in dropped:
+            print(f"  {key}: no check for {call}: {why}")
         for key, c, f in checks:
             print(f"  {key}: " + c.replace("\n", "\n    | ") + f"\n    fails on: {', '.join(f)}")
         for b in left:
@@ -656,6 +708,7 @@ def cmd_cut(a):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             with open(dst, "w", encoding="utf-8") as fh:
                 fh.write(cut_probe(read_text(src), mine, keys))
+    os.makedirs(a.out, exist_ok=True)  # a cut that keeps no check still gets its verdicts and mismatches
     print("\nverdicts of the cut:")
     rows, bad = [["build"] + sorted(report)], []
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
@@ -764,11 +817,11 @@ def scratch(a, judge, store, kinds, h0_switches):
     state = STATE.search(out)
     lands = LAND.findall(out)
     print("== the rehearsal")
-    print(f"state: {state.group(1) if state else 'not printed'}")
+    print(f"state: {state.group(1) if state else 'no state row'}")
     print(f"H0: build={h0}")
-    print(f"name: {named or 'not found'}" + (" (the add line printed it; it holds only for this add, on this store, base and hyp)" if named else ""))
+    print(f"name: {named or 'not found'}" + (" (from the reply of the add; it holds only for this add, on this store, base and hyp)" if named else ""))
     name = lambda r: f"{r['role']} {r['path']}, build={r['hash']}"
-    print("land lines:")
+    print("land rows:")
     for r in ran:
         if r["hash"] in lands:
             tail = "" if r["role"] == "trial build" else ": the examples do not separate it from the trial build"
@@ -776,7 +829,7 @@ def scratch(a, judge, store, kinds, h0_switches):
     for h in lands:
         if not any(r["hash"] == h for r in ran):
             print(f"  build={h}: no build of this rehearsal")
-    print("no land line:")
+    print("no land row:")
     for r in ran:
         if r["hash"] in lands:
             continue
@@ -804,9 +857,9 @@ def scratch(a, judge, store, kinds, h0_switches):
 
 # search
 
-def output_lines(out):
-    """The output lines of a try, each without its hashes and Goal names, as `choice` counts them."""
-    return [bare(ln) for ln in out.splitlines() if ln.startswith("  output: ")]
+def output_rows(out):
+    """The output rows of a try, each without its hashes and Goal names, as `choice` counts them."""
+    return [bare(r) for r in out.splitlines() if r.startswith("  output: ")]
 
 
 def cmd_search(a):
@@ -827,17 +880,17 @@ def cmd_search(a):
         out, code = hyp(judge, ["try", folder, build])
         if code != 0:
             raise Fail(1, f"the try was refused on {build}:\n{out}")
-        return output_lines(out)
+        return output_rows(out)
 
     try:
         first = read_text(os.path.join(a.inputs, names[0]))
         if not HEADER.search(first) and look(a.trial, first) != look(a.trial, first):
-            print("The look prints another output on each try of the trial build. A search cannot compare it.")
+            print("The look gives another reply on each try of the trial build. A search cannot compare it.")
             return 1
         for i, n in enumerate(names, 1):
             data = read_text(os.path.join(a.inputs, n))
             if HEADER.search(data):
-                print(f"skipped {n}: it holds a line that reads as a section header")
+                print(f"skipped {n}: it holds a section header")
                 continue
             if look(a.trial, data) != look(a.switched, data):
                 write_probe(a.out, a.look, a.do, [(a.input_path, data)])
@@ -875,30 +928,30 @@ def tree(folder):
 
 
 def change(a, b):
-    """The lines that differ from folder a to folder b."""
+    """The source change from folder a to folder b: each file:N, then the text before and after."""
     if not (os.path.isdir(a) and os.path.isdir(b)):
         return ["The two builds are not both folders, so no change is shown."]
-    ta, tb, lines = tree(a), tree(b), []
+    ta, tb, out = tree(a), tree(b), []
     for rel in sorted(set(ta) | set(tb)):
         if rel not in tb:
-            lines.append(f"only in A: {rel}")
+            out.append(f"only in A: {rel}")
             continue
         if rel not in ta:
-            lines.append(f"only in B: {rel}")
+            out.append(f"only in B: {rel}")
             continue
         x, y = read_bytes(ta[rel]), read_bytes(tb[rel])
         if x == y:
             continue
         try:
-            xl, yl = x.decode().split("\n"), y.decode().split("\n")
+            xs, ys = x.decode().split("\n"), y.decode().split("\n")
         except UnicodeDecodeError:
-            lines.append(f"{rel}: the bytes differ")
+            out.append(f"{rel}: the bytes differ")
             continue
-        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, xl, yl, autojunk=False).get_opcodes():
+        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, xs, ys, autojunk=False).get_opcodes():
             if op != "equal":
-                lines.append(f"{rel}:{i1 + 1}")
-                lines += ["< " + s for s in xl[i1:i2]] + ["> " + s for s in yl[j1:j2]]
-    return lines
+                out.append(f"{rel}:{i1 + 1}")
+                out += ["< " + s for s in xs[i1:i2]] + ["> " + s for s in ys[j1:j2]]
+    return out
 
 
 def cmd_choice(a):
@@ -910,28 +963,38 @@ def cmd_choice(a):
     out, _ = hyp(judge, ["version"])
     version = out.split()
     sides = {}
-    names = {"A": "build", "B": switched_name(a.switched), "H0": "H0"}
-    for key, build in (("A", a.trial), ("B", a.switched), ("H0", a.h0)):
+    # With no --switched, H0 takes the place of the switched build: one try of H0 serves both.
+    if a.switched == a.h0:
+        a.switched = None
+    switched = a.switched or a.h0
+    names = {"A": "build", "B": switched_name(a.switched) if a.switched else "H0", "H0": "H0"}
+    tries = (("A", a.trial), ("B", a.switched), ("H0", a.h0)) if a.switched else (("A", a.trial), ("H0", a.h0))
+    for key, build in tries:
         args = ["try", a.examples, build]
         out, code = hyp(judge, args)
         print(f"== {names[key]}\n{block(args, out, code)}")
         m = VERDICT.search(out)
         sides[key] = {"build": build, "hash": m.group(3) if m else None, "judge": m.group(4) if m else None,
                       "lines": block(args, out, code)}
+    if not a.switched:
+        sides["B"] = dict(sides["H0"])
     draft = draft_files(a.examples)
     rec = {"question": a.question, "note": a.note, "of": a.of or None, "pick": None,
            "judge": version[1] if len(version) > 1 else None,
-           "draft": draft, "change": change(a.trial, a.switched), "sides": sides,
-           "name": call_name(judge, draft, sides, a.trial, a.switched),
-           "spec": spec_of(judge, a.spec, a.trial, a.switched) if a.spec else None}
+           "draft": draft, "change": change(a.trial, a.switched) if a.switched else [], "sides": sides,
+           "name": call_name(judge, draft, sides, a.trial, switched),
+           "spec": spec_of(judge, a.spec, a.trial, switched) if a.spec else None}
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=1, ensure_ascii=False)
         f.write("\n")
-    print(f"change, {names['B']} against build:\n" + "\n".join("  " + ln for ln in rec["change"]))
-    print_differs(rec, names)
-    print(name_line(rec["name"], names))
+    if a.switched:
+        print(f"change, {names['B']} against build:\n" + "\n".join("  " + s for s in rec["change"]))
+    else:
+        print("change: none; H0 takes the place of the switched build")
+    show_differs(rec, names)
+    print(name_text(rec["name"], names))
     if rec["spec"]:
-        print(spec_line(rec["spec"], names))
+        print(spec_text(rec["spec"], names))
     print(f"wrote {a.out}")
 
 
@@ -964,14 +1027,14 @@ def spec_of(judge, folder, trial, switched):
         out, code = hyp(judge, ["try", folder, build])
         if code != 0:
             raise Fail(1, f"the try of --spec was refused on {build}:\n{out}")
-        rows[side] = [ln for ln in out.splitlines() if ln.startswith("  output: ")]
-    n, la, lb = differs(rows["A"], rows["B"])
-    cut = lambda ls: [ln[len("  output: "):] for ln in ls]
+        rows[side] = [r for r in out.splitlines() if r.startswith("  output: ")]
+    n, ra, rb = differs(rows["A"], rows["B"])
+    cut = lambda rs: [r[len("  output: "):] for r in rs]
     return {"look": "; ".join(look_of(f["text"]) for f in files), "same": n == 0,
-            "build": cut(la), "switched": cut(lb)}
+            "build": cut(ra), "switched": cut(rb)}
 
 
-def spec_line(spec, names):
+def spec_text(spec, names):
     """What the try of the spec look decided, for the agent."""
     if spec["same"]:
         return f"spec look {spec['look']}: the same rows on {names['B']} and on build"
@@ -1005,9 +1068,9 @@ def cmd_pick(a):
 
 # page
 
-STYLE = """:root{--bg:#f7f6f2;--fg:#1d1c1a;--muted:#5f5b53;--line:#d9d5cb;--card:#fffefa;--term:#efede6;--a:#2f5d8a;--b:#8a4b2f;--met:#2e6b3a;--fail:#a3322a;--hl:#f3dc8c}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171614;--fg:#ebe8e1;--muted:#a49f95;--line:#38352f;--card:#1f1e1b;--term:#12110f;--a:#86b1dc;--b:#dca386;--met:#7fc58d;--fail:#ee8a80;--hl:#5c4a12;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#171614;--fg:#ebe8e1;--muted:#a49f95;--line:#38352f;--card:#1f1e1b;--term:#12110f;--a:#86b1dc;--b:#dca386;--met:#7fc58d;--fail:#ee8a80;--hl:#5c4a12;color-scheme:dark}
+STYLE = """:root{--bg:#f7f6f2;--fg:#1d1c1a;--muted:#5f5b53;--edge:#d9d5cb;--card:#fffefa;--term:#efede6;--a:#2f5d8a;--b:#8a4b2f;--met:#2e6b3a;--fail:#a3322a;--hl:#f3dc8c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171614;--fg:#ebe8e1;--muted:#a49f95;--edge:#38352f;--card:#1f1e1b;--term:#12110f;--a:#86b1dc;--b:#dca386;--met:#7fc58d;--fail:#ee8a80;--hl:#5c4a12;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171614;--fg:#ebe8e1;--muted:#a49f95;--edge:#38352f;--card:#1f1e1b;--term:#12110f;--a:#86b1dc;--b:#dca386;--met:#7fc58d;--fail:#ee8a80;--hl:#5c4a12;color-scheme:dark}
 body{background:var(--bg);color:var(--fg);font:15px/1.55 "IBM Plex Sans",system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 64px}
 main{max-width:1080px;margin:0 auto}
 h1{font-size:1.7rem;margin:0 0 .3rem;text-wrap:balance}
@@ -1015,19 +1078,19 @@ h2{font-size:1.15rem;margin:0 0 .4rem;text-wrap:balance}
 .lede{color:var(--muted);max-width:68ch;margin:0 0 1.6rem}
 code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92em;background:var(--term);padding:.05em .3em;border-radius:3px}
 ol.index{margin:0 0 2rem;padding-left:1.4rem}
-dl.src{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem;max-width:80ch;margin:0 0 1.6rem;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+dl.src{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem;max-width:80ch;margin:0 0 1.6rem;padding:12px 14px;border:1px solid var(--edge);border-radius:8px;background:var(--card)}
 dl.src dt{font-weight:600;font-family:"IBM Plex Mono",monospace}
 dl.src dd{margin:0;min-width:0}
 ol.index li{margin:.15rem 0}
 ol.index a{color:inherit}
-section.q{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px 18px 14px;margin:0 0 22px}
+section.q{background:var(--card);border:1px solid var(--edge);border-radius:8px;padding:18px 18px 14px;margin:0 0 22px}
 .num{font-family:"IBM Plex Mono",monospace;color:var(--muted);margin-right:.4rem}
 .note{color:var(--muted);max-width:72ch;margin:0 0 .9rem}
 .choice{display:grid;grid-template-columns:1fr;gap:12px}
 .choice>div{min-width:0}
 .label{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;font-weight:600;margin:0 0 .3rem}
 .la{color:var(--a)}.lb{color:var(--b)}
-pre{background:var(--term);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:0;overflow-x:auto;font:12.5px/1.5 "IBM Plex Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+pre{background:var(--term);border:1px solid var(--edge);border-radius:6px;padding:10px 12px;margin:0;overflow-x:auto;font:12.5px/1.5 "IBM Plex Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .ka{border-left:3px solid var(--a)}.kb{border-left:3px solid var(--b)}
 .met{color:var(--met)}.failed{color:var(--fail)}
 .unchecked{color:var(--muted)}
@@ -1036,7 +1099,7 @@ mark{background:var(--hl);color:inherit;border-radius:2px;padding:0 .1em}
 .verdicts .vk{font-weight:600}.verdicts .sep{color:var(--muted);margin:0 .35rem}
 .tw{overflow-x:auto;margin:.8rem 0 0}
 table{border-collapse:collapse;font-size:.9rem}
-th,td{text-align:left;padding:.3rem .9rem .3rem 0;border-bottom:1px solid var(--line);vertical-align:top}
+th,td{text-align:left;padding:.3rem .9rem .3rem 0;border-bottom:1px solid var(--edge);vertical-align:top}
 th{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase}
 td.v{font-family:"IBM Plex Mono",monospace;font-weight:600}
 details{margin-top:.8rem}
@@ -1064,27 +1127,27 @@ def term(s):
     return re.sub(r"^(failed draft.*)$", r'<span class="failed">\1</span>', s, flags=re.M)
 
 
-LINE_VERDICT = re.compile(r"(met|failed|unchecked) draft (line-\d+/\S+)")
+ROW_VERDICT = re.compile(r"(met|failed|unchecked) draft (line-\d+/\S+)")
 RUN_HASH = re.compile(r"\b(build|judge)=[0-9a-f]+")
 
 
-def verdict_of(line):
-    """The verdict word a try line starts with, or None."""
-    m = LINE_VERDICT.match(line)
+def verdict_of(row):
+    """The verdict word a try row starts with, or None."""
+    m = ROW_VERDICT.match(row)
     if m:
         return m.group(1)
-    return "refused" if line.startswith("refused:") else None
+    return "refused" if row.startswith("refused:") else None
 
 
-def norm(line):
-    """A try line with the parts that differ by design blanked: the command, and each build and judge hash."""
-    return "$" if line.startswith("$ ") else RUN_HASH.sub(r"\1=", line)
+def norm(row):
+    """A try row with the parts that differ by design blanked: the command, and each build and judge hash."""
+    return "$" if row.startswith("$ ") else RUN_HASH.sub(r"\1=", row)
 
 
-def paint(line, marks=None):
-    """One try line as HTML: its verdict colour, with <mark> on each token that differs."""
-    body = esc(line) if marks is None else "".join(f"<mark>{esc(s)}</mark>" if m else esc(s) for s, m in marks)
-    v = verdict_of(line)
+def paint(row, marks=None):
+    """One try row as HTML: its verdict colour, with <mark> on each token that differs."""
+    body = esc(row) if marks is None else "".join(f"<mark>{esc(s)}</mark>" if m else esc(s) for s, m in marks)
+    v = verdict_of(row)
     cls = "failed" if v == "refused" else v
     return f'<span class="{cls}">{body}</span>' if cls else body
 
@@ -1094,19 +1157,19 @@ C, V = "[bdfghjklmnprstvz]", "[aiou]"
 NAME_VALUE = re.compile(rf"\b{C}{V}{C}{V}{C}-{C}{V}{C}{V}{C}\b")
 
 
-def numbering(lines):
+def numbering(rows):
     """Number each hash and each proquint name of one side by its first appearance, one count for each kind."""
     seen = {}
-    for line in lines:
+    for row in rows:
         for kind, rx in (("h", HASH_VALUE), ("n", NAME_VALUE)):
-            for v in rx.findall(norm(line)):
+            for v in rx.findall(norm(row)):
                 if v not in seen:
                     seen[v] = f"{kind}{sum(1 for k in seen.values() if k[0] == kind) + 1}"
     return seen
 
 
 def canon(s, seen):
-    """A line or a word with each value it holds replaced by its number on its own side."""
+    """A row or a word with each value it holds replaced by its number on its own side."""
     s = norm(s)
     for rx in (HASH_VALUE, NAME_VALUE):
         s = rx.sub(lambda m: "#" + seen.get(m.group(0), "?"), s)
@@ -1114,7 +1177,7 @@ def canon(s, seen):
 
 
 def marked(xs, ys):
-    """A's and B's try lines as HTML, with each line and word that differs between them marked.
+    """A's and B's try rows as HTML, with each row and word that differs between them marked.
     Values that each build makes from a hash, such as ids and Goal names, compare by their order
     of first appearance on their own side, so only a difference in how they relate is marked."""
     nx, ny = numbering(xs), numbering(ys)
@@ -1125,12 +1188,12 @@ def marked(xs, ys):
             oa += [paint(x) for x in xs[i1:i2]]
             ob += [paint(y) for y in ys[j1:j2]]
         else:
-            # Lines that differ pair up in order and are marked word by word; the extra lines are marked whole.
+            # Rows that differ pair up in order and are marked word by word; the extra rows are marked whole.
             n = min(i2 - i1, j2 - j1) if tag == "replace" else 0
             for x, y in zip(xs[i1:i1 + n], ys[j1:j1 + n]):
-                bare = lambda line, seen: re.sub(r"^\s*output:\s*", "", canon(line, seen))
+                bare = lambda row, seen: re.sub(r"^\s*output:\s*", "", canon(row, seen))
                 if difflib.SequenceMatcher(a=bare(x, nx), b=bare(y, ny), autojunk=False).ratio() < 0.5:
-                    # Two lines that are not alike: mark each whole, not the words they share by chance.
+                    # Two rows that are not alike: mark each whole, not the words they share by chance.
                     oa.append(paint(x, [(x, True)]))
                     ob.append(paint(y, [(y, True)]))
                     continue
@@ -1159,34 +1222,34 @@ def plain(s):
     return " ".join(s.split())
 
 
-def bare(line):
-    """A try line with the parts that differ by design blanked, each hash and each Goal name
+def bare(row):
+    """A try row with the parts that differ by design blanked, each hash and each Goal name
     taken out, and each run of spaces made one."""
-    return plain(norm(line))
+    return plain(norm(row))
 
 
 def differs(xs, ys):
-    """The count of try lines that differ between A and B apart from hashes and Goal names,
-    and those lines of each side. A line that differs only in how its values repeat counts
+    """The count of try rows that differ between A and B apart from hashes and Goal names,
+    and those rows of each side. A row that differs only in how its values repeat counts
     as no difference: the owner cannot pick between two names."""
     bx, by = [bare(x) for x in xs], [bare(y) for y in ys]
-    n, la, lb = 0, [], []
+    n, ra, rb = 0, [], []
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=bx, b=by, autojunk=False).get_opcodes():
         if tag != "equal":
             n += max(i2 - i1, j2 - j1)
-            la += xs[i1:i2]
-            lb += ys[j1:j2]
-    return n, la, lb
+            ra += xs[i1:i2]
+            rb += ys[j1:j2]
+    return n, ra, rb
 
 
-def print_differs(rec, names, head=""):
-    """Print, for the agent only, the count of lines that differ apart from values, and each line."""
+def show_differs(rec, names, head=""):
+    """Show, for the agent only, the count of rows that differ apart from values, and each row."""
     s = rec["sides"]
-    n, la, lb = differs(s["A"]["lines"].splitlines(), s["B"]["lines"].splitlines())
-    print(f"{head}lines that differ apart from hashes and Goal names: {n}")
-    for name, lines in ((names["A"], la), (names["B"], lb)):
-        for ln in lines:
-            print(f"  {name}: {ln}")
+    n, ra, rb = differs(s["A"]["lines"].splitlines(), s["B"]["lines"].splitlines())
+    print(f"{head}rows that differ apart from hashes and Goal names: {n}")
+    for name, rows in ((names["A"], ra), (names["B"], rb)):
+        for r in rows:
+            print(f"  {name}: {r}")
     if n == 0:
         print(f"{head}no consequence: {names['A']} and {names['B']} differ only in hashes or Goal names. "
               "Change the input, or send the choice to the builder.")
@@ -1198,7 +1261,7 @@ def switched_name(path):
 
 
 def look_of(text):
-    """The look of a draft, as one line of text."""
+    """The look of a draft, as one text with no newline."""
     return "; ".join(b.replace("\n", "; ") for n, b in txtar_sections(text) if n == "look")
 
 
@@ -1229,16 +1292,16 @@ def moved(a, b, looks):
 def without_checks(text):
     """A draft's text with each check section taken out, so that a try gives its whole reply."""
     out, drop = [], False
-    for ln in text.splitlines(keepends=True):
-        m = HEADER.match(ln.rstrip("\n"))
+    for s in text.splitlines(keepends=True):
+        m = HEADER.match(s.rstrip("\n"))
         if m:
-            drop = ln.strip()[3:-3] in CHECK_SECTIONS
+            drop = s.strip()[3:-3] in CHECK_SECTIONS
         if not drop:
-            out.append(ln)
+            out.append(s)
     return "".join(out)
 
 
-def name_line(nm, names):
+def name_text(nm, names):
     """The name of a switched build for the agent: its call, then its first moved row."""
     if not nm:
         return f"name, {names['B']}: no call moves apart from hashes and Goal names"
@@ -1248,15 +1311,26 @@ def name_line(nm, names):
             f"  first moved row: {show(nm['row'])} on {names['B']}, {show(nm['was'])} on build")
 
 
+def h0_side(sides):
+    """Whether H0 takes the place of the switched build in a choice."""
+    return sides["B"]["build"] == sides["H0"]["build"]
+
+
+def side_keys(sides):
+    """The sides a page shows once each: build, the switched build unless H0 takes its place, and H0."""
+    return ("A", "H0") if h0_side(sides) else ("A", "B", "H0")
+
+
 def side_names(rec):
     """The names the page gives a choice's three sides: build, the switched build's name, and H0."""
-    return {"A": "build", "B": switched_name(rec["sides"]["B"]["build"]), "H0": "H0"}
+    b = "H0" if h0_side(rec["sides"]) else switched_name(rec["sides"]["B"]["build"])
+    return {"A": "build", "B": b, "H0": "H0"}
 
 
 def verdict_row(sides, names):
-    """One row with each build's verdicts, in the order its try printed them."""
+    """One row with each build's verdicts, in the order of its try."""
     parts = []
-    for key in ("A", "B", "H0"):
+    for key in side_keys(sides):
         vs = [v for v in map(verdict_of, sides[key]["lines"].splitlines()) if v]
         words = ", ".join(f'<span class="{"failed" if v == "refused" else v}">{v}</span>' for v in vs) or "no verdict"
         parts.append(f'<span class="vk">{esc(names[key])}</span> {words}')
@@ -1270,10 +1344,10 @@ def txtar_sections(text):
 
 def example_table(draft, sides, names):
     """One row per example: its do and look, its checks, and the verdicts of build, the switched build and H0."""
-    per = {}
-    for key in ("A", "B", "H0"):
-        for line in sides[key]["lines"].splitlines():
-            m = LINE_VERDICT.match(line)
+    keys, per = side_keys(sides), {}
+    for key in keys:
+        for row in sides[key]["lines"].splitlines():
+            m = ROW_VERDICT.match(row)
             if m:
                 per.setdefault(m.group(2), {}).setdefault(key, []).append(m.group(1))
     rows = []
@@ -1283,10 +1357,11 @@ def example_table(draft, sides, names):
         look = "; ".join(b.replace("\n", "; ") for n, b in secs if n in ("do", "look"))
         checks = "; ".join(f"{n} {b}" for n, b in secs if n in CHECK_SECTIONS)
         cells = "".join(f'<td class="v {" ".join(per.get(name, {}).get(k, []))}">{", ".join(per.get(name, {}).get(k, [])) or "none"}</td>'
-                        for k in ("A", "B", "H0"))
+                        for k in keys)
         rows.append(f"<tr><td><code>{esc(name)}</code></td><td><code>{esc(look)}</code></td><td><code>{esc(checks)}</code></td>{cells}</tr>")
+    heads = {"A": f'<th class="la">{esc(names["A"])}</th>', "B": f'<th class="lb">{esc(names["B"])}</th>', "H0": "<th>H0</th>"}
     return ('<div class="tw"><table><thead><tr><th>Example</th><th>Look</th><th>Check</th>'
-            f'<th class="la">{esc(names["A"])}</th><th class="lb">{esc(names["B"])}</th><th>H0</th></tr></thead><tbody>'
+            + "".join(heads[k] for k in keys) + "</tr></thead><tbody>"
             + "".join(rows) + "</tbody></table></div>")
 
 
@@ -1326,9 +1401,11 @@ def cmd_page(a):
             "It marks one only where one side repeats an earlier value and the other shows a new one. "
             "To pick, give the choice's number and the name of the output you want, or your own words: "
             "<code>N=build</code>, <code>N=NAME</code> or <code>N=\"your words\"</code>.")
+    if any(h0_side(r["sides"]) for r in recs):
+        lede += " A choice with no switched build sets H0 beside <code>build</code>, with no source change."
     if probe:
         lede += (" The agent wrote only how to look: each do, look and input. "
-                 "A try shows a draft with no check as an unchecked row, with the whole output under it.")
+                 "A try shows a draft with no check as an unchecked row, with its whole reply under it.")
     w.append(f'<p class="lede">{lede}</p>')
     w.append('<dl class="src">')
     a_build = f", <code>build={esc(a_hash)}</code>" if a_hash else ""
@@ -1365,28 +1442,30 @@ def cmd_page(a):
         if r.get("note"):
             w.append(f'<p class="note">{code(r["note"])}</p>')
         probed = all(is_probe(f["text"]) for f in r["draft"])
-        names = side_names(r)
+        names, h0b = side_names(r), h0_side(s)
         w.append(name_block(r, names))
         if not probed:
             w.append(verdict_row(s, names))
         ha, hb = marked(s["A"]["lines"].splitlines(), s["B"]["lines"].splitlines())
+        b_label = "the Goal's starting build" if h0b else "switched build"
         w.append(f'<div class="choice"><div><p class="label la">build · {a_label}</p><pre class="ka">{ha}</pre></div>'
-                 f'<div><p class="label lb">{esc(names["B"])} · switched build</p><pre class="kb">{hb}</pre></div></div>')
+                 f'<div><p class="label lb">{esc(names["B"])} · {b_label}</p><pre class="kb">{hb}</pre></div></div>')
         if not probed and len(r["draft"]) > 1:
             w.append(example_table(r["draft"], s, names))
         example = "".join(f"--- {f['path']}\n{f['text']}" for f in r["draft"])
-        for title, text in (("The example", example), ("H0's output", s["H0"]["lines"])):
+        folds = [("The example", example)] + ([] if h0b else [("H0's output", s["H0"]["lines"])])
+        for title, text in folds:
             w.append(f"<details><summary>{esc(title)}</summary><pre>{term(text)}</pre></details>")
         pick = esc(r["pick"]) if r.get("pick") else "not given yet."
         w.append(f'<p class="answer">Your pick: {pick}</p></section>')
     w.append("</main>")
     with open(a.out, "w", encoding="utf-8") as f:
         f.write("\n".join(w) + "\n")
-    # The count is for the agent only: the page shows hyp's lines and no count that a script decides.
+    # The count is for the agent only: the page shows hyp's rows and no count that a script decides.
     for i, r in enumerate(recs, 1):
         names = side_names(r)
-        print_differs(r, names, head=f"choice {i}, {names['B']}: ")
-        print(f"choice {i}, " + name_line(rec_name(r), names))
+        show_differs(r, names, head=f"choice {i}, {names['B']}: ")
+        print(f"choice {i}, " + name_text(rec_name(r), names))
     print(f"wrote {a.out}")
 
 
@@ -1401,10 +1480,12 @@ def rec_name(rec):
 
 def name_block(rec, names):
     """A switched build's name on the page: its call, then its first moved row, then its source
-    change, then what the try of the spec look decided."""
-    nm, b = rec_name(rec), esc(names["B"])
+    change, then what the try of the spec look decided. When H0 takes the place of the switched
+    build, there is no source change: the owner reads replies, not the patch of a trial build."""
+    nm, b, h0b = rec_name(rec), esc(names["B"]), h0_side(rec["sides"])
     row = lambda r: "no row" if r is None else f"<code>{esc(r)}</code>"
-    w = [f'<dl class="src name"><dt>switched build</dt><dd><b>{b}</b></dd>']
+    w = [f'<dl class="src name"><dt>switched build</dt><dd>'
+         + ("none; <b>H0</b> takes its place" if h0b else f"<b>{b}</b>") + "</dd>"]
     if not nm:
         w.append("<dt>call</dt><dd>No call moves apart from hashes and Goal names.</dd>")
     else:
@@ -1413,7 +1494,8 @@ def name_block(rec, names):
         else:
             w.append(f"<dt>look</dt><dd><code>{esc(nm['look'])}</code> of {esc(nm['key'])}</dd>")
         w.append(f"<dt>first moved row</dt><dd>{b}: {row(nm['row'])} · build: {row(nm['was'])}</dd>")
-    w.append(f"<dt>source change</dt><dd><pre>{esc(chr(10).join(rec['change']))}</pre></dd>")
+    if not h0b:
+        w.append(f"<dt>source change</dt><dd><pre>{esc(chr(10).join(rec['change']))}</pre></dd>")
     spec = rec.get("spec")
     if spec:
         if spec["same"]:
@@ -1563,8 +1645,9 @@ def main(argv=None):
     p.set_defaults(func=cmd_search)
 
     p = sub.add_parser("choice")
-    for f in ("--judge", "--examples", "--trial", "--switched", "--h0", "--question", "--out"):
+    for f in ("--judge", "--examples", "--trial", "--h0", "--question", "--out"):
         p.add_argument(f, required=True)
+    p.add_argument("--switched", help="the switched build; with none, H0 takes its place")
     p.add_argument("--note", default="")
     p.add_argument("--spec", help="a probe folder whose look reads the app's own words, such as hyp spec")
     p.add_argument("--of", default="", help="the pick this choice follows from, when it is a consequence of one")

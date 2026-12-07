@@ -96,6 +96,9 @@ patch that makes it from H0.
      changes. Change the probe's look, for example to show an exit code.
    - `no output row holds what it changes`: the change hides in a masked value or in an
      order. Make the look show it, for example number each hash by its first appearance.
+   - `KEY: no check for CALL: WHY`: a keeping build replies to CALL otherwise. No start of
+     the check holds on it and fails on H0. A keeping build that changes a part the line
+     names is a breaking build. Move it to `break`.
 
    A call that H0 replies to alike gets no check. When the owner wants a part of that call
    pinned, add a breaking build for it, from step 3. `no check: KEY is left out` means that
@@ -105,8 +108,9 @@ patch that makes it from H0.
 5. **Show the picks that the checks hold.** A check can hold rows that the owner picks, such
    as the words of a row or the name of a command. After the add, an example cannot change,
    so show such rows on the picks page before the scratch add. Make one keeping build for
-   each other wording that a decision item or the owner names. Capture each with
-   `rehearse.py choice`, and write the page with `rehearse.py page` and no `--pr`, as
+   each other wording that a decision item or the owner names. When none is named, give
+   `choice` no `--switched`. H0 then takes the place of the switched build. Capture each
+   with `rehearse.py choice`, and write the page with `rehearse.py page` and no `--pr`, as
    `references/visualize.md` says. The owner picks as `N=build`, `N=s2` or `N="words"`. Fold
    the pick into the patch of the trial build, and make it again from H0. In the list file,
    take out the entry of a picked switched build. Its `old` text is gone from the new trial
