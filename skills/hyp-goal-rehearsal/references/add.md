@@ -43,14 +43,32 @@ patch that makes it from H0.
    said, with the trial build's output under that reading. A case that no part names goes
    under "Not covered" in your message, not into a new line.
 
+   When `plans/spikes/WANT-ID/` existed before this rehearsal, an earlier rehearsal of
+   this want left it. Keep its probes, its list file, its patch and its saved tries.
+   Change only what the want, the owner or this skill changed since that rehearsal.
+
    When the want item has `needs`, first write one probe for each want it needs. Its look
    makes a call whose reply holds a row that only that want made. Try it on H0. When the
    reply of H0 lacks that row, stop and show the try: that want has not landed.
 2. **Write a trial build** when no build replies as the Goal wants yet. Try each probe on
-   it and on H0 with `rehearse.py try`. Keep it so that one saved file makes it again from
-   a fresh copy of H0, such as `diff -ruN h0 trial > trial.patch` and `patch -p1`. A reset,
-   and each fold of picks, then starts from H0. Stop at the first failed change: a compile
-   of a half-changed copy shows nothing.
+   it and on H0 with `rehearse.py try`. Save the reply of each try in the scratch folder,
+   such as with `| tee try1.out`. Keep the trial build so that one saved file makes it
+   again from a fresh copy of H0, such as `diff -ruN h0 trial > trial.patch` and
+   `patch -p1`. A reset, and each fold of picks, then starts from H0. Stop at the first
+   failed change: a compile of a half-changed copy shows nothing. With an earlier
+   rehearsal's folder, make the trial build again from the current H0 with its saved
+   patch. A hunk that does not apply is a failed change. The owner's earlier picks stand,
+   because the patch holds them. Show the owner each reply that differs from that
+   rehearsal's saved try.
+
+   Then find the open Goals that this Goal touches. `HYP_STORE=~/.hyp ./judge/hyp status`
+   names each open Goal. The reply of its `status NAME` has a row
+   `example ID: NAME line-N/KEY` for each example. Get each one with
+   `HYP_STORE=~/.hyp ./judge/hyp get ID ./ex-ID`. Try it on H0 and on the trial build.
+   Another verdict on the trial build, or another row apart from hashes and Goal names,
+   shows a reply that both Goals change. Compare the rows too, because a gap example can
+   fail on both builds. Also read each open Goal's lines for a reply that this Goal's
+   lines change.
 3. **Make switched builds.** A switched build is a copy with exactly one source change.
    Write each one into one list file, and make them all with `rehearse.py switch --list
    FILE`. Its `old` must name exactly one place of the file. There are three kinds:
@@ -152,5 +170,7 @@ picks, hits and finer examples to `references/place.md`.
 - With a want item: each line cites its part's ids, and each probe of a needed want was
   met on H0.
 - Each pick that the checks hold reached the owner on the picks page before the scratch add.
+- Your message names each reply that this Goal and an open Goal both change, with the try
+  or the line that shows it. Otherwise it says that no try and no line shows one.
 - Your message gives the owner one add command, with the base as a commit hash and the
   name that the scratch gave.
