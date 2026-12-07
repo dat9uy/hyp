@@ -39,7 +39,7 @@ Write in ASD-STE100 Simplified Technical English. It is technical reading, not a
 
 ## Hard no
 
-The owner rejected each of these in a real review:
+Never write any of these:
 
 - **Clichés and sales patterns.** "This problem is not new, and good answers already
   exist", "With X, your Y becomes Z", "cannot be bent", "the magic of", "seamless".

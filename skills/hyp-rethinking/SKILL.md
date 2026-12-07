@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.13.0
+  version: 2.13.1
 ---
 
 # Rethinking
@@ -95,15 +95,6 @@ rethink below only when a slot has no home, or the owner asks for it.
      that joins two independent conditions, or one that names its own act, is not
      atomic: split it. A part that fits no state or move becomes a smaller concept for
      its own rethink, never prose.
-
-     Owner, 2026-12-01, on the states of one page: "should 'selected' be state anyway,
-     since 'open selected' = 'exactly one build meets every example' sounds like a mix
-     of two state to me"; "the state 'landed` = 'the owner landed a build that meets
-     every example' sounds self-referring logic to me"; "What is the 'result', outside
-     of meaning that 'result' is just another state?". Then: "either it should be
-     represent as state machine, if you cannot, your idea is not atomic enough, and it
-     worth another sub-agent of /hyp-rethinking to split the idea more. don't use prose
-     to fill the gap".
    - **Write them as the approach's state diagrams**, in the data file, as
      `references/page-shape.md`, "The state diagram", says. Each state has its
      condition, its events and its parent. Each move has its name, its act and its
@@ -112,16 +103,13 @@ rethink below only when a slot has no home, or the owner asks for it.
      an act never takes the act's own name. The page draws each diagram as boxes in
      parent frames, with the move's name on each arrow. Under the diagram, a table of
      states and a table of moves give each state and each move a row. The moves table
-     names each move's act first. Owner, on a page whose moves showed only as arrow
-     labels: "I think the skill has to mention all the act in the state chart in the
-     table, I don't see any, it makes it hard to understand". Then, on a move named
-     after its act: "btw, I dont' know the different between withdraw and
-     withdraw-meets act".
+     names each move's act first, because an arrow label alone hides which act a move
+     takes. A move named after its act reads as a second act.
      `scripts/check_items.py` refuses the parts of this rule that a script can check.
    - **One diagram per subject.** An approach can need the states of more than one
      subject, for example a Goal and one of its events. Give it one diagram per
-     subject, and name the subject in each. On one page, a second subject replaced the
-     first diagram, and section 8 then compared diagrams of different subjects.
+     subject, and name the subject in each. Otherwise section 8 compares diagrams of
+     different subjects.
 7. **Prefer what exists.** When an approach lands on an existing concept of the system,
    say so and reuse it. Two approaches that collapse into one existing concept become
    one approach; name why.
@@ -132,15 +120,15 @@ rethink below only when a slot has no home, or the owner asks for it.
    hyp-bayes-thinking, says so.
 9. **End with the open questions** the owner must answer to choose. One to three.
 
-## Rules that came from real reviews
+## Rules for every rethink
 
 - **Fill an approach from recorded events only.** For each state the approach holds,
   name the events it is calculated from. A state read off another system's history (git
-  log, a merge, a file's presence) is a break, not a detail of the approach. Owner, after
-  such a fill: "I don't like derived state based on side-effect".
+  log, a merge, a file's presence) rests on a side effect. It is a break, not a detail
+  of the approach.
 - **Clear before you propose.** An answer that patches the current mechanism ("add a
-  field to X", "change the trigger of Y") is not a rethink. The owner rejected such
-  advice because it "doesn't move the architecture forward".
+  field to X", "change the trigger of Y") is not a rethink. A patch leaves the concept
+  that breaks in place.
 - **Tag every claim's source.** "Owner said" for what the owner stated or accepted in
   this conversation, "Proposed" for yours, "Open" for an undecided point, "Fact" for a
   "today" claim with its source, and "Hypothetical" for an example that no event
@@ -153,9 +141,8 @@ rethink below only when a slot has no home, or the owner asks for it.
   when it turns up inside a full rethink.
 - **Settle the concept before the name.** Use the owner's placeholder name if given.
   Do not reuse a word the discussion already used in another sense.
-- **Draw each approach on one shared canvas.** Owner, after a page of three text-only
-  approaches: "always have visualization for me to differentiate between options". Each
-  approach gets a diagram, and the three use the same parties at the same places, so the
+- **Draw each approach on one shared canvas.** The owner tells approaches apart by
+  their diagrams, not by their text. Each approach gets a diagram, and the three use the same parties at the same places, so the
   only thing that moves is where the concept lives. Section 8 is visual too. The rules are
   in `references/page-shape.md`, "The diagrams".
 - **Separate fact from interpretation.** A test result is a fact; deciding which rule

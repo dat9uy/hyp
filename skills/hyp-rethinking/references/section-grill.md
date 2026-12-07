@@ -27,27 +27,25 @@ all apply here.
   work, ask whether the concept it rests on earns its place: name what on the
   page reads it. An item such as "does a line keep a mark?" hides that
   question. A warning or a limit rests on the concept it guards, so ask about
-  that concept, not only the warning: in a real grill, "does the warning past
-  three gap lines stay?" hid "do we need a coarse Goal at all?". The owner
-  reframed both items that way: "the question should be asked is if we needed
-  this split at all". The options must be at that level too. A question that
+  that concept, not only the warning. For example, "does the warning past three
+  gap lines stay?" hides "is this split needed at all?". The options must be at
+  that level too. A question that
   opens "is X needed at all?" and then offers four ways to build X is still a
   question about mechanisms.
 - **Start from the problem, in the owner's words.** Open each prompt with the
   problem the item serves, quoted from the owner's earlier answers or the page.
-  Then ask. Options are choices about that problem, not designs for it. In a
-  real walk the owner rescoped six of nine questions ("wrong scope", "Need to
-  reframe the problem") because each one asked who writes a thing or what a
-  thing holds before the problem was stated.
+  Then ask. Options are choices about that problem, not designs for it. A
+  question that asks who writes a thing, or what a thing holds, before it states
+  the problem has the wrong scope.
 - **Keep the prompt short.** The problem in one or two sentences, then two to
   four options of one line each, with the consequence. Mark one as your lean
   with one reason. The owner may answer outside them.
 - **Re-read before each lean.** Read the owner's answers so far and the page's
   removed words (its "words that leave" table) before you offer a lean. A lean
   must not stretch an answer past what the owner said, and must not bring back
-  a removed concept under a new name. In a real walk, a lean turned "no coding
-  session to run an example" into "no code at all", and an option offered the
-  removed reviewer as "an agent adds examples".
+  a removed concept under a new name. For example, a lean must not turn "no
+  coding session runs an example" into "no code at all". An option must not
+  offer a removed reviewer as "an agent adds examples".
 - **No approval tables and no read-backs.** Do not show a rewritten section and
   ask "is this right?". The owner decides better from consequences than from
   drafts.
