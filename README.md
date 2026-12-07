@@ -36,7 +36,7 @@ flowchart LR
   C -- "owner: close" --> X
 ```
 
-A candidate is a build other than H0 that is met on every check of every example the Goal holds, with no failed verdict from any judge. `hyp spec` prints every state, move, guard and rule, as the code acts on them.
+A candidate is a build other than H0 that is met on every check of every example the Goal holds, with no failed verdict from any judge. `hyp spec` shows every state, move, guard and rule, as the code acts on them.
 
 ## An example
 
@@ -64,9 +64,9 @@ debug
 - `-- never see --`: a text that the output must not hold as whole words.
 - `-- see only --`: the whole output.
 
-The output is what the look prints, then a line `exit N` with its exit code. A step that exits 0 adds nothing. A step that exits other than 0 adds its lines and its `exit N` first. Each check gets its own verdict, named by the hash of the do + look pair and the hash of the check. The words stay out of both hashes, so new words keep each verdict.
+The output is the reply of each call of the look, then a row `exit N` with its exit code. A step that exits 0 adds nothing. A step that exits other than 0 adds its rows and its `exit N` first. Each check gets its own verdict, named by the hash of the do + look pair and the hash of the check. The words stay out of both hashes, so new words keep each verdict.
 
-`hyp try` prints a line for each check, and the output under each failed line. It prints a draft with no check as an `unchecked` line, with its output. An add or a place refuses an example with no check. An examples folder holds one folder for each line: `line-1/greeting-says-hi.txtar`.
+`hyp try` shows a row for each check, and the output under each failed row. It shows a draft with no check as an `unchecked` row, with its output. An add or a place refuses an example with no check. An examples folder holds one folder for each line: `line-1/greeting-says-hi.txtar`.
 
 ## How a Goal runs
 
@@ -82,15 +82,15 @@ hyp try ex H0
 
 # 3. Add the Goal. hyp runs the examples on H0 and keeps H0's bytes. The add
 #    takes no name: it names the Goal by the proquint of the first 4 bytes of
-#    the sha256 of its add event, with the name empty, and prints that name on
-#    its add line, such as "added nutoz-vitih". NAME below is that name.
+#    the sha256 of its add event, with the name empty, and shows that name in
+#    its add row, such as "added nutoz-vitih". NAME below is that name.
 HYP_ACTOR=owner hyp add --base H0 --words "Say hi." \
   --line "gap: the greeting says hi" --examples ex
 
 # 4. A builder offers a build, a folder or a commit, and runs it.
 HYP_ACTOR=bot hyp run NAME b1
 
-# 5. Status prints the state, every event, and each act it allows as a command line.
+# 5. Status shows the state, every event, and each act it allows as a command.
 hyp status NAME             # state: open has a candidate
 
 # 6. Land the candidate. The land runs nothing, and it keeps the build's bytes.
@@ -126,9 +126,9 @@ Switched builds run only at a try or in a scratch store, never in your store. Th
 
 The skill `skills/hyp-goal-rehearsal` runs these steps with one script. It writes a page of the choices you pick from: two builds' replies for one input, with H0's.
 
-Each owner act may name, with `--after ID`, the earlier events that taught it. `hyp log` prints your acts in order, each with the events it names.
+Each owner act may name, with `--after ID`, the earlier events that taught it. `hyp log` shows your acts in order, each with the events it names.
 
-hyp v3 itself landed this way on 2026-12-04, as the Goal `kernel`. It has 10 gap lines and 56 examples, in [bootstrap/examples](bootstrap/examples). They use the form before `do`, `look` and the checks, so hyp now cannot read them. hyp skips each owner act that it cannot read, with every act of that act's Goal, and each read prints one `past` line for each act it skips.
+hyp v3 itself landed this way on 2026-12-04, as the Goal `kernel`. It has 10 gap lines and 56 examples, in [bootstrap/examples](bootstrap/examples). They use the form before `do`, `look` and the checks, so hyp now cannot read them. hyp skips each owner act that it cannot read, with every act of that act's Goal, and each read shows one `past` row for each act it skips.
 
 ## Commands
 
@@ -141,15 +141,15 @@ hyp v3 itself landed this way on 2026-12-04, as the Goal `kernel`. It has 10 gap
 | `take` | anyone | copies results from another store, such as a clone, into this one |
 | `land` | owner | ends a Goal on a candidate, and keeps its bytes |
 | `close` | owner | ends a Goal with no land, with a reason |
-| `try` | a read | runs draft examples on a build, and prints each verdict; writes nothing |
-| `status` | a read | prints every Goal, or one Goal with its state, events and allowed acts |
-| `log` | a read | prints each owner act in order, with the events it names |
-| `show` | a read | prints one event, or one example, by its id |
+| `try` | a read | runs draft examples on a build, and shows each verdict; writes nothing |
+| `status` | a read | shows every Goal, or one Goal with its state, events and allowed acts |
+| `log` | a read | shows each owner act in order, with the events it names |
+| `show` | a read | shows one event, or one example, by its id |
 | `get` | a read | writes a kept build, a kept hyp or an example into a new folder |
 | `clone` | a read | copies the store into a new folder that takes runs only |
-| `spec` | a read | prints the machine that the code acts on |
-| `help` | a read | prints one usage line for each command |
-| `version` | a read | prints the hash of this hyp |
+| `spec` | a read | shows the machine that the code acts on |
+| `help` | a read | shows one usage row for each command |
+| `version` | a read | shows the hash of this hyp |
 
 `HYP_ACTOR` names who acts: the name `owner` is the owner, and any other name is a builder. hyp exits 0 when done, 1 when it refuses an act, 2 for bad arguments, and 3 when the environment fails.
 
@@ -174,7 +174,7 @@ A store knows each hyp that one of your acts used. The first act in a new store 
 
 ## Status
 
-hyp v3 is experimental. One author builds and tests it. Its kernel landed on 2026-12-04, and a Claude Code session built it. `hyp version` prints a hash, not a version number.
+hyp v3 is experimental. One author builds and tests it. Its kernel landed on 2026-12-04, and a Claude Code session built it. `hyp version` shows a hash, not a version number.
 
 hyp v2 used a different model. Its code, docs and records are kept on the `v2` branch. hyp v1 is kept at the `v1` tag.
 
