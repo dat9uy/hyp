@@ -1,9 +1,9 @@
 ---
 name: hyp-goal-rehearsal
-description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build prints the output first. Switched builds, each a copy with one line changed, either keep every line or break one. One rule cuts each check from real output: what the trial build and every keeping build print, and a breaking build does not. A scratch store that no one keeps shows each land line. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives the id of a want item from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides and which never loads this skill. Not for rethinking a concept, which hyp-rethinking owns."
+description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build prints the output first. Switched builds, each a copy with one line changed, either keep every line or break one. One rule cuts each check from real output: what the trial build and every keeping build print, and a breaking build does not. A scratch store shows each land line. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.12.0
+  version: 0.12.1
 ---
 
 # Goal rehearsal
@@ -19,8 +19,8 @@ the `/goal` builder, which never loads it, or for a concept that feels wrong.
 
 ## Select a flow
 
-The text after the skill name selects one flow. Read that flow's file in `references/`,
-and only it.
+The text after the skill name selects one flow. Read that flow's file in `references/`.
+Read another flow's file only for a step that the first file names.
 
 | What the owner gives | Flow | Read |
 |---|---|---|
@@ -62,9 +62,9 @@ Each rule below is the owner's. Do not drop or weaken one.
 - **At the owner's yes, a coarse add.** A want that the owner accepts enters the store at
   once, as an ordinary Goal with few lines. A want that waits in a page, a memory or a
   folder gets lost. A want item of a rethink page is the one exception: it waits until
-  each want it needs has landed, and the chain check of `hyp-rethinking` lists it on each
-  run. Drafting then refines the Goal by place and withdraw. Lines are fixed
-  at the add, so a line that must change needs a new Goal.
+  each want it needs has landed. The chain check of `hyp-rethinking` lists it on each run.
+  Drafting then refines the Goal by place and withdraw. Lines are fixed at the add, so a
+  line that must change needs a new Goal.
 - **The owner decides what an output shows.** Never pick between two outputs. Show both
   real outputs, plus H0's, and ask.
 - **One rule cuts each check, and the owner may edit it.** You write only how to look (`do`,

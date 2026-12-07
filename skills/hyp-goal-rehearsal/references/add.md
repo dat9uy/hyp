@@ -34,8 +34,8 @@ sees it. Only its output counts. Keep it in the scratch folder, with its source.
    input, such as `hi, Ann` and `hi, Bo`.
 
    With a want item, the want's text gives the Goal's words. Write one line for each part,
-   and cite the ids in its `rests_on`. Read the whole data file and each page it names, the
-   later wants too, so that no line takes an output that a later want owns. Show the
+   and cite the ids in its `rests_on`. Read the whole data file and each page it names,
+   the later wants too. No line may take an output that a later want owns. Show the
    owner each part that rests on an item not tagged Owner said, with the trial build's
    output under that reading. A case that no part names goes under "Not covered" in the
    reply, not into a new line.
@@ -70,8 +70,9 @@ sees it. Only its output counts. Keep it in the scratch folder, with its source.
 4. **Cut the checks.** `rehearse.py cut --list FILE`, with `--guard line-N` for each guard
    line, tries each probe on every build, and applies "A check holds both sides" of
    `SKILL.md` on whole words, as a `see` holds. It writes the probes, each check as a
-   `see`, then tries them on every build again. It names each breaking build that no
-   check fails on, and why:
+   `see`, then tries them on every build again. So a long list runs for minutes. Give it
+   `--jobs N`, and run it in the background. It names each breaking build that no check
+   fails on, and why:
    - "its output is the same as the trial build's": the probe does not look where the build
      changes. Change the probe's look, for example to print an exit code.
    - "no output line holds what it changes": the change hides in a masked value or in an

@@ -28,8 +28,8 @@ Get them first.
    print the build that the body names.
 3. **Each switched build**, in a folder with its name. With `#N`, it is `build` with the
    change that the body gives it. Make a one-line change with `rehearse.py switch`, and a
-   change of more than one line by hand. Without `#N`, make the keeping builds of "Make
-   switched builds" in `references/add.md`, and run `rehearse.py scratch` with them. A
+   change of more than one line by hand. Without `#N`, make the keeping builds of step 3
+   of `references/add.md`, "Make switched builds". Run `rehearse.py scratch` with them. A
    land line that names a keeping build marks a choice. Find its input with
    `rehearse.py search`, which tries each input on both builds. It takes a difference only
    in hashes or Goal names as none. When the search finds no input, name that switched

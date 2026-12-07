@@ -33,10 +33,11 @@ here.
 5. **Write each example** from one pick, one hit, or a finer case of a coarse line, with
    the owner's words. Write its look with `rehearse.py probe --key line-N/NAME`. The look
    prints the app's own lines, as `SKILL.md` says.
-6. **Cut its checks**, as "Cut the checks" in `references/add.md` says. The folded trial
-   build is `--trial`. For each choice, each build with another output of that choice is
-   a `--break`, on the line that its draft names. With a pick of `build`, that is each
-   switched build of the choice. Give each one on the command line as `--break line-N=DIR`.
+6. **Cut its checks**, as step 4 of `references/add.md`, "Cut the checks", says. The
+   folded trial build is `--trial`. For each choice, each build with another output of
+   that choice is a `--break`, on the line that its draft names. With a pick of `build`,
+   that is each switched build of the choice. Give each one on the command line as
+   `--break line-N=DIR`.
 7. **Try each example on H0.** A gap example must fail there, and a guard example must be
    met.
 8. **Try each one on the candidate**, when status names one. Show the owner each line that
