@@ -118,8 +118,8 @@ back up one page at a time.
   parent already holds that decision. It keeps the tag and the exact quote, and its
   source is the child item. The item that records the child's chosen approach is one of them.
 - A carried Owner said item holds the child's words and no more. Write its check as a
-  separate Proposed item. Its id is the carried id with the letter z added, since
-  another letter can name a child item.
+  separate Proposed item, with an id from `scripts/mint_ids.py`. Its source names the
+  carried item it checks.
 - Each Proposed item of the child enters the parent as Proposed when it belongs to the
   chosen approach or answers an item of the parent. Its source is the child item. Put it in
   the section it had, or in section 9 when a check of that section refuses it.
@@ -129,7 +129,8 @@ back up one page at a time.
 - Give the count of each tag that stayed, in one item of section 4 and in the reply.
 - After each carry, run `scripts/check_chain.py`. Fix each carried item of that carry
   that differs from its child item.
-- A carried item gets a new id: the parent page id, a dash, and the child item id in full.
+- A carried item gets a new id from `scripts/mint_ids.py`, and a `carried_from` field
+  with the child item id. `scripts/check_chain.py` reads the carry from that field.
 - A Fact of the child stays on the child page.
 - A source that points at another page of the chain names the item id, never the
   page's file: the pages are local files, and a reader of another record sees only the

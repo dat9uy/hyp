@@ -216,6 +216,49 @@ class CheckChain(unittest.TestCase):
             '  alone-W1: Proposed; needs none; parts 1', 'not under a want in alone:',
             '  alone, Owner said 1: alone-K2', 'rests on a Proposed item: none'])
 
+    def test_carried_from_links_a_carry_with_minted_ids(self):
+        # mid-7 carries leaf-Y1 by its field; mid-8, its check, names it in its source
+        mid = page('mid', MID['items'] + [
+            dict(item('mid-7', 'Owner said', 'Keep one set.', source='leaf-Y1'),
+                 carried_from='leaf-Y1'),
+            item('mid-8', 'Proposed', 'Check: two reads show one set.', source='mid-7')])
+        code, out = run([TOP, mid, LEAF])
+        self.assertEqual(code, 0)
+        self.assertIn('leaf: carried; into mid', out)
+        self.assertIn('  Owner said 1: leaf-E1\n  Proposed 2: leaf-R1, leaf-R2', out)
+        self.assertNotIn('carried-looking', out)
+        self.assertNotIn('carried_from', out)
+        mid['items'][-2]['text'] = 'Keep one set. Check: two reads.'
+        code, out = run([TOP, mid, LEAF])
+        self.assertEqual(code, 1)
+        self.assertIn('mid-7 text differs from leaf-Y1', out)
+
+    def test_carried_from_wins_over_the_id_and_one_that_names_nothing_is_listed(self):
+        mid = page('mid', MID['items'] + [
+            dict(item('mid-leaf-Y1', 'Proposed', source='leaf-R1'), carried_from='leaf-R1'),
+            dict(item('mid-9', 'Proposed'), carried_from='gone-K1'),
+            dict(item('mid-10', 'Proposed'), carried_from='mid-E1')])
+        code, out = run([TOP, mid, LEAF])
+        self.assertEqual(code, 0)
+        self.assertIn('  Owner said 2: leaf-E1, leaf-Y1\n  Proposed 1: leaf-R2', out)
+        self.assertIn('mid: 2 items have a carried_from that names no item of another page: '
+                      'mid-9, mid-10', out)
+
+    def test_a_question_is_an_item_of_section_10_whatever_its_id(self):
+        top = page('top', [item('top-1', 'Fact', section=1, source='a run'),
+                           item('top-3', 'Owner said', 'Use one set.', section=10,
+                                source='the owner')])
+        leaf = page('leaf', [item('leaf-1', 'Owner said', section=1, source='top-3')])
+        self.assertEqual(run([top, leaf])[1].splitlines(), [
+            'chain from top:', '  top: settled; no Open item; concept: the top',
+            '    leaf: settled; no Open item; concept: the leaf'])
+        # other-Q1 sits in section 5: it only quotes the owner, so it is no parent
+        other = page('other', [item('other-Q1', 'Owner said', 'Keep it small.')])
+        leaf = page('leaf', [item('leaf-1', 'Owner said', section=1, source='top-3; other-Q1')])
+        out = run([top, other, leaf])[1]
+        self.assertIn('other: no link found', out)
+        self.assertNotIn('parents:', out)
+
     def test_missing_folder_exits_2(self):
         r = subprocess.run([sys.executable, '-B', SCRIPT, '/no/such/folder'],
                            capture_output=True)

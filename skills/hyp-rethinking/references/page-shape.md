@@ -25,7 +25,8 @@ object with these fields, and no others:
 
 | Field | Holds |
 |---|---|
-| `id` | The page id, such as `finding-key`. Every item id starts with it and a dash. The id stays the same when the page is rewritten, so an item id names the same item in every version of the page. |
+| `id` | The page id, such as `finding-key`. An item id is the page id, a dash and a label. The label of a new item is a number that `scripts/mint_ids.py` gives out, such as `finding-key-41`. The label has no meaning. What an item is lives in its tag, its section and its fields. An id of the old form has letters in its label, such as `finding-key-K3`. It stays as it is, because records outside the page cite it. The page id stays the same when the page is rewritten, so an item id names the same item in every version of the page. |
+| `minted`, `old_ids` | Only `scripts/mint_ids.py` writes them. `minted` is the highest number it gave out on the page. It never gives out a number twice. `old_ids` is the count of item ids of the old form when it first ran on the page. `scripts/check_items.py` refuses a label above `minted`, and more ids of the old form than `old_ids` (`id-unminted`). |
 | `title` | Optional. The page title. |
 | `concept` | Optional. The concept's name, as the diagrams label it. |
 | `items` | Every claim of the page, in reading order. |
@@ -34,12 +35,13 @@ object with these fields, and no others:
 | `diagrams` | Optional. Diagrams of the event that are not the shared canvas, such as a commit graph. |
 
 An item is `{"id", "tag", "date", "text", "section", "source", "findings", "want",
-"rests_on", "needs"}`. The tag is one of `Owner said`, `Proposed`, `Open`, `Fact` or
-`Hypothetical`. The date is the day its words were written. The section is the number of
-the section it sits in, 1 to 11; an item with no section is drawn under "Other items".
-`source` is optional: where the reader checks the item, such as a path with its line, a
-commit or a finding id; the page shows it after the text. `findings` is optional: the ids
-of the findings the item rests on. Only section 11 holds `want`, `rests_on` and `needs`.
+"rests_on", "needs", "carried_from"}`. The tag is one of `Owner said`, `Proposed`, `Open`,
+`Fact` or `Hypothetical`. The date is the day its words were written. The section is the
+number of the section it sits in, 1 to 11; an item with no section is drawn under "Other
+items". `source` is optional: where the reader checks the item, such as a path with its
+line, a commit or a finding id; the page shows it after the text. `findings` is optional:
+the ids of the findings the item rests on. Only section 11 holds `want`, `rests_on` and
+`needs`. `carried_from` is optional: the child item id that a carried item holds.
 
 Four rules `scripts/check_items.py` checks:
 
@@ -171,15 +173,13 @@ recorded ones. Read each condition: a state that joins two independent condition
 two states.
 
 ```json
-{"id": "demo", "concept": "the run",
- "items": [{"id": "demo-I1", "tag": "Owner said", "date": "2026-12-01",
+{"id": "demo", "minted": 3, "old_ids": 0, "concept": "the run",
+ "items": [{"id": "demo-1", "tag": "Owner said", "date": "2026-12-01",
             "text": "Keep the words of the owner.", "section": 1},
-           {"id": "demo-I2", "tag": "Fact", "date": "2026-12-01", "section": 1,
-            "text": "The owner meets the refusal at the first land.",
-            "source": "F-1", "findings": ["F-1"]},
-           {"id": "demo-I3", "tag": "Fact", "date": "2026-12-01", "section": 2,
-            "text": "A candidate is a build that meets every example.",
-            "source": "docs/glossary.md"}],
+           {"id": "demo-2", "tag": "Fact", "date": "2026-12-01", "section": 1, "source": "F-1",
+            "text": "The owner meets the refusal at the first land.", "findings": ["F-1"]},
+           {"id": "demo-3", "tag": "Fact", "date": "2026-12-01", "section": 2,
+            "text": "A candidate is a build that meets every example.", "source": "docs/glossary.md"}],
  "diagrams": [{"id": "problem", "section": 0, "caption": "The land is refused",
                "nodes": [{"id": "land", "label": "land"}, {"id": "refused", "label": "refused"}],
                "edges": [{"from": "land", "to": "refused"}]},

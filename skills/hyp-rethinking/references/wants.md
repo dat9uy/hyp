@@ -20,15 +20,15 @@ Each item of section 11 is tagged `Proposed` until the owner accepts it. Then it
 tagged `Owner said`.
 
 ```json
-{"id": "demo-W1", "tag": "Proposed", "date": "2026-12-01", "section": 11,
+{"id": "demo-21", "tag": "Proposed", "date": "2026-12-01", "section": 11,
  "text": "The tool prints the key of each Goal."},
-{"id": "demo-W1a", "tag": "Proposed", "date": "2026-12-01", "section": 11,
- "want": "demo-W1", "rests_on": ["demo-K1", "demo-child-K3"],
+{"id": "demo-22", "tag": "Proposed", "date": "2026-12-01", "section": 11,
+ "want": "demo-21", "rests_on": ["demo-4", "child-3"],
  "text": "One line of the status prints the key."},
-{"id": "demo-W2", "tag": "Proposed", "date": "2026-12-01", "section": 11,
- "needs": ["demo-W1"], "text": "The tool refuses a key that it cannot read."},
-{"id": "demo-W2a", "tag": "Proposed", "date": "2026-12-01", "section": 11,
- "want": "demo-W2", "rests_on": ["child-K4"], "text": "The refusal names the key."}
+{"id": "demo-23", "tag": "Proposed", "date": "2026-12-01", "section": 11,
+ "needs": ["demo-21"], "text": "The tool refuses a key that it cannot read."},
+{"id": "demo-24", "tag": "Proposed", "date": "2026-12-01", "section": 11,
+ "want": "demo-23", "rests_on": ["child-4"], "text": "The refusal names the key."}
 ```
 
 ## The checks

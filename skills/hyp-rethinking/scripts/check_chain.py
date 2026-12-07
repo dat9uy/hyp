@@ -8,10 +8,12 @@ nothing. The links come from fields that the pages already hold:
   parent link  an item of section 1 of a child page names an item id, or the page id,
                of another page in its source. That page is a parent of the child.
                A named item that only quotes the owner is no link: it is tagged
-               Owner said, its id is no question id (such as X-Q3), and its own
-               source names no item or page id of the child.
-  carried item an item of a parent whose id is the parent page id, a dash, and a child
-               item id in full. It also links the two pages.
+               Owner said, it sits outside section 10, the open questions, and its
+               own source names no item or page id of the child.
+  carried item an item of a parent whose carried_from field names a child item id.
+               An item with no carried_from is a carried item when its id is the
+               parent page id, a dash, and a child item id in full. It also links
+               the two pages.
   wait         an Open item of a parent that names the child page or a child item in
                its source, or the parent Open item that a child's section 1 names.
 
@@ -25,8 +27,9 @@ Each page of a chain gets one state:
 
 For each parent and child with a carried item, the script lists the child items that
 no parent item carries, by tag. It lists the carried-looking ids that name no child
-item in full, such as goal-model-check-up-ww-Q2, and does not guess their child. A
-page that names no link prints "no link found".
+item in full, such as goal-model-check-up-ww-Q2, and does not guess their child. It
+lists each item whose carried_from names no item of another page. A page that names
+no link prints "no link found".
 
 When the top page of a chain holds want items in section 11, "The wants", the script
 prints three reads of that chain. A page with no link and with want items is a chain
@@ -56,8 +59,8 @@ import json, os, re, sys
 OWNER = 'Owner said'
 TAGS = ('Owner said', 'Proposed', 'Open', 'Fact', 'Hypothetical')
 TOKEN = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]|[A-Za-z0-9]')
-QUESTION = re.compile(r'-[Qq][0-9]+[a-z]*$')
 SHOWN = 5  # unresolved ids printed per page before "and N more"
+QUESTIONS = 10  # the section of the open questions
 WANTS = 11  # the section of the wants, on the top page of a settled chain
 
 
@@ -108,6 +111,7 @@ class Folder:
         self.children = {pid: [] for pid in pages}
         self.carried = {}     # (parent, child) -> [(carried item, child item)]
         self.unresolved = {}  # page id -> [ids]
+        self.lost = {}        # page id -> [ids of items whose carried_from names nothing]
         self.waits = {}       # (parent, child) -> set of parent Open item ids
         self._links()
 
@@ -132,16 +136,23 @@ class Folder:
             self.parents[child].append(parent)
 
     def _quote_only(self, ref, cid):
-        """True when the named item only quotes the owner: tagged Owner said, no
-        question id, and its own source names nothing of the child."""
+        """True when the named item only quotes the owner: tagged Owner said, outside
+        section 10, the open questions, and its own source names nothing of the child."""
         named = self.item[ref][1]
-        if named.get('tag') != OWNER or QUESTION.search(ref):
+        if named.get('tag') != OWNER or named.get('section') == QUESTIONS:
             return False
         return not any(p == cid for p, _ in self.names(named.get('source'), None))
 
-    def _carry_of(self, pid, iid):
-        """The child item id a carried id names in full, '' for the check item of a
-        carry, or None when the id names no child item."""
+    def _carry_of(self, pid, it):
+        """The child item id an item of page pid carries: its carried_from, or for an
+        item with no carried_from, the child item id its own id names in full. '' for
+        an item that carries nothing, such as the check item of a carry. None when
+        carried_from, or a carried-looking id, names no item of another page."""
+        if 'carried_from' in it:
+            ref = it['carried_from']
+            hit = self.item.get(ref) if isinstance(ref, str) else None
+            return ref if hit and hit[0] != pid else None
+        iid = it['id']
         rest = iid[len(pid) + 1:] if iid.startswith(pid + '-') else ''
         if '-' not in rest:
             return ''
@@ -165,9 +176,10 @@ class Folder:
                         self.waits.setdefault((pid, cid), set()).add(ref)
         for pid, page in self.pages.items():
             for it in page['items']:
-                child_id = self._carry_of(pid, it['id'])
+                child_id = self._carry_of(pid, it)
                 if child_id is None:
-                    self.unresolved.setdefault(pid, []).append(it['id'])
+                    lost = self.lost if 'carried_from' in it else self.unresolved
+                    lost.setdefault(pid, []).append(it['id'])
                 elif child_id:
                     cpage, child = self.item[child_id]
                     self._link(pid, cpage)
@@ -330,6 +342,9 @@ def report(f):
         more = f', and {len(ids) - SHOWN} more' if len(ids) > SHOWN else ''
         lines.append(f'{pid}: {len(ids)} carried-looking ids name no child item in full: '
                      f'{", ".join(ids[:SHOWN])}{more}')
+    for pid in sorted(f.lost):
+        lines.append(f'{pid}: {len(f.lost[pid])} items have a carried_from that names no '
+                     f'item of another page: {", ".join(f.lost[pid])}')
     bad = f.mismatches()
     if bad:
         lines.append(f'carried Owner said items that differ from their child item: {len(bad)}')

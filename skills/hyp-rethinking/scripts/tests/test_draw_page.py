@@ -28,7 +28,7 @@ STATES = {
 }
 
 WHOLE = {
-    'id': 'demo', 'concept': 'the key',
+    'id': 'demo', 'minted': 0, 'old_ids': 4, 'concept': 'the key',  # 4 ids of the old form
     'items': [
         {'id': 'demo-I1', 'tag': 'Owner said', 'date': '2026-11-27',
          'text': 'Keep the words of the owner.', 'section': 1},
@@ -99,6 +99,7 @@ def with_wants():
         want_item('demo-W2a', 'The refusal names the key.', want='demo-W2',
                   rests_on=['demo-I3']),
     ]
+    page['old_ids'] = 9
     return page
 
 
@@ -429,6 +430,62 @@ class CheckItems(unittest.TestCase):
         out = run(CHECK, write(page)[1])[1]
         self.assertIn('section-unknown diagrams[1].section: section 11 is not 0 to 10', out)
         self.assertIn('section-unknown items[1]: section 12 is not 1 to 11', out)
+
+    def new_items(self, ids, **fields):
+        """WHOLE with one Proposed item per id after its four items."""
+        page = json.loads(json.dumps(WHOLE))
+        page['items'] += [dict({'id': i, 'tag': 'Proposed', 'date': 'd', 'text': 't'}, **fields)
+                          for i in ids]
+        return page
+
+    def test_a_page_with_no_minted_field_is_refused(self):
+        page = json.loads(json.dumps(WHOLE))
+        del page['minted'], page['old_ids']
+        self.assertEqual(run(CHECK, write(page)[1]), (1, 'id-unminted minted: the page has no '
+                         'minted field: run mint_ids.py PAGE.json 0 one time, then take each '
+                         'new id from it\n'))
+
+    def test_a_number_above_minted_is_refused(self):
+        page = self.new_items(['demo-1', 'demo-2', 'demo-3'])
+        page['minted'] = 2
+        self.assertEqual(run(CHECK, write(page)[1]), (1, 'id-unminted items[6]: id "demo-3" is '
+                         'above minted 2: take each new id from mint_ids.py\n'))
+        page['minted'] = 3
+        self.assertEqual(run(CHECK, write(page)[1]), (0, ''))
+
+    def test_a_new_id_of_the_old_form_is_refused(self):
+        # a label with letters, a leading zero or no digit at all is of the old form
+        for iid in ('demo-K18', 'demo-07', 'demo-0', 'demo-4a', 'demo-٣'):
+            self.assertEqual(run(CHECK, write(self.new_items([iid]))[1]),
+                             (1, 'id-unminted items: the page holds 5 ids of the old form, '
+                              'and old_ids is 4: take each new id from mint_ids.py\n'), iid)
+        page = self.new_items(['demo-K18'])
+        page['items'].pop(0)  # one old id deleted and one added: the count cannot tell
+        self.assertEqual(run(CHECK, write(page)[1]), (0, ''))
+
+    def test_minted_and_old_ids_are_counts(self):
+        for k, v in (('minted', -1), ('minted', '3'), ('old_ids', True), ('old_ids', 2.0)):
+            page = json.loads(json.dumps(WHOLE))
+            page[k] = v
+            self.assertIn(f'shape {k}: {k} is a whole number, 0 or more',
+                          run(CHECK, write(page)[1])[1])
+        page = json.loads(json.dumps(WHOLE))
+        del page['old_ids']
+        self.assertEqual(run(CHECK, write(page)[1]),
+                         (1, 'shape old_ids: a page with minted holds old_ids too\n'))
+
+    def test_carried_from_names_one_child_item_on_another_page(self):
+        # demo-child-3 starts with "demo-", but no item of this page has that id
+        page = self.new_items(['demo-1', 'demo-2', 'demo-3'])
+        page['minted'] = 3
+        for it, ref in zip(page['items'][4:], ('child-7', 'demo-child-3', 'demo-I1')):
+            it['carried_from'] = ref
+        page['items'][1]['carried_from'] = ['child-7']
+        self.assertEqual(run(CHECK, write(page)[1])[1].splitlines(), [
+            'shape items[1].carried_from: carried_from is the id of the child item that this '
+            'item carries',
+            'shape items[6].carried_from: "demo-I1" is an item of this page: carried_from names '
+            'the child item on another page'])
 
 
 class DrawPage(unittest.TestCase):

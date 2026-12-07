@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.12.0
+  version: 2.13.0
 ---
 
 # Rethinking
@@ -171,7 +171,9 @@ the project.
 
 The page is data first. Write its items, parties and approaches in a data file, as
 `references/page-shape.md`, "The data file", says, under the project's plans or visuals
-folder (for example `plans/visuals/<concept-slug>.json`). Then:
+folder (for example `plans/visuals/<concept-slug>.json`). Take the id of each new item
+from `python3 scripts/mint_ids.py <page>.json COUNT`. It prints COUNT new ids. Never
+write an item id by hand. Then:
 
 1. Run `python3 scripts/check_items.py <page>.json` from the skill folder. Fix each
    defect it names, by its code and path, until it exits 0.
@@ -228,6 +230,9 @@ read `references/section-grill.md`.
   want items, their parts, and their checks. Read it before you write the wants.
 - The data file, its checker and its drawing take their ideas from ak-render (MIT). No
   code is copied from it, and no AgentKit tool is needed.
+- `scripts/mint_ids.py <page>.json [COUNT]`: prints COUNT new item ids, 1 when COUNT is
+  left out, and keeps the page fields `minted` and `old_ids`. It touches no item. Exit 1
+  when the page has no id or a bad count, 2 when the file cannot be read or written.
 - `scripts/check_items.py <page>.json`: refuses a data file with exit 1 and names each
   defect by its code and path; the codes are listed in the script's header. Exit 2 when
   the file cannot be read.

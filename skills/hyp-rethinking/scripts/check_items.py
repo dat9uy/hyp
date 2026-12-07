@@ -9,6 +9,9 @@ the file, such as items[2] or approaches[0].concept_at. The codes:
   id-duplicate    an item repeats the id of an earlier item, or a state or a move
                   repeats a name of its state diagram
   id-prefix       an item id does not start with the page id and a dash
+  id-unminted     an item id that mint_ids.py did not give out: the page has no
+                  minted field, an id ends in a number above minted, or the page
+                  holds more ids of the old form than old_ids
   tag-unknown     an item tag is not one of the tags in TAGS
   date-missing    an item has no date
   text-missing    an item has no text
@@ -61,7 +64,18 @@ the file, such as items[2] or approaches[0].concept_at. The codes:
                   kind of item: needs only on a want item, rests_on only on a part
   field-unknown   a field this format does not hold, such as a "replaced" marker
   shape           a value of the wrong type, such as items that is not a list, or an
-                  approach that holds both state_diagram and state_diagrams
+                  approach that holds both state_diagram and state_diagrams; also a
+                  carried_from that names an item of this page
+
+An item id is the page id, a dash and a number that mint_ids.py gives out, such as
+demo-41. The number is a label with no meaning. What an item is lives in its tag,
+its section and its fields. mint_ids.py keeps two page fields: minted, the highest
+number it gave out, and old_ids, the count of ids of the old form, such as demo-K3,
+when it first ran on the page. An id of the old form stays as it is. The checker
+counts the ids of the old form, and it cannot tell which one is new.
+
+A carried item holds carried_from: the id of the child item it carries, on another
+page. check_chain.py reads the carry from it.
 
 An approach holds one state diagram in state_diagram, or a list of them in
 state_diagrams, one per subject. Every check of a state diagram runs on each one.
@@ -79,9 +93,11 @@ is not JSON. Python 3 standard library only.
 import json, sys
 
 TAGS = ('Owner said', 'Proposed', 'Open', 'Fact', 'Hypothetical')
-PAGE_FIELDS = ('id', 'title', 'concept', 'items', 'parties', 'approaches', 'diagrams')
+PAGE_FIELDS = ('id', 'title', 'concept', 'minted', 'old_ids', 'items', 'parties',
+               'approaches', 'diagrams')
 ITEM_FIELDS = ('id', 'tag', 'date', 'text', 'section', 'source', 'findings', 'want',
-               'rests_on', 'needs')
+               'rests_on', 'needs', 'carried_from')
+COUNTS = ('minted', 'old_ids')  # the page fields that mint_ids.py writes
 SECTION_COUNT = 11
 EVENT, PURPOSE = 1, 2
 PICTURE = 0  # the section of the picture drawn above section 1
@@ -151,6 +167,28 @@ def is_part(it):
 
 def _number(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def is_count(v):
+    """True when v is a whole number, 0 or more."""
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+
+def minted_number(pid, iid):
+    """The number of an id that mint_ids.py gives out: the page id, a dash and a bare
+    number, such as demo-41. None for an id of the old form, such as demo-K3."""
+    if not (_text(pid) and _text(iid) and iid.startswith(pid + '-')):
+        return None
+    label = iid[len(pid) + 1:]
+    return int(label) if label.isascii() and label.isdigit() and label[0] != '0' else None
+
+
+def old_form_count(page):
+    """The count of the page's item ids of the old form: each id that is not the page
+    id, a dash and a bare number."""
+    items = page.get('items') if isinstance(page.get('items'), list) else []
+    return sum(1 for it in items if isinstance(it, dict) and _text(it.get('id'))
+               and minted_number(page.get('id'), it['id']) is None)
 
 
 def name_key(name):
@@ -405,7 +443,17 @@ def check(page):
     if not _text(pid):
         out.append(('id-missing', 'id', 'the page has no id'))
         pid = None
-    seen = {}
+    for k in COUNTS:
+        if k in page and not is_count(page[k]):
+            out.append(('shape', k, f'{k} is a whole number, 0 or more, that mint_ids.py '
+                        'writes'))
+    if 'minted' not in page:
+        out.append(('id-unminted', 'minted', 'the page has no minted field: run mint_ids.py '
+                    'PAGE.json 0 one time, then take each new id from it'))
+    elif 'old_ids' not in page:
+        out.append(('shape', 'old_ids', 'a page with minted holds old_ids too'))
+    minted = page['minted'] if is_count(page.get('minted')) else None
+    seen, carries = {}, []
     for i, it in enumerate(_list(page, 'items', out)):
         p = f'items[{i}]'
         if not isinstance(it, dict):
@@ -422,6 +470,16 @@ def check(page):
                 seen[iid] = p
             if pid and not iid.startswith(pid + '-'):
                 out.append(('id-prefix', p, f'id "{iid}" does not start with "{pid}-"'))
+            n = minted_number(pid, iid)
+            if n is not None and minted is not None and n > minted:
+                out.append(('id-unminted', p, f'id "{iid}" is above minted {minted}: take '
+                            'each new id from mint_ids.py'))
+        if 'carried_from' in it:
+            if _text(it['carried_from']):
+                carries.append((p, it['carried_from']))
+            else:
+                out.append(('shape', f'{p}.carried_from', 'carried_from is the id of the '
+                            'child item that this item carries'))
         if it.get('tag') not in TAGS:
             out.append(('tag-unknown', p, f'tag {json.dumps(it.get("tag"))} is not one of: '
                         + ', '.join(TAGS)))
@@ -444,6 +502,14 @@ def check(page):
             if not _text(it.get('source')):
                 out.append(('source-missing', p, 'an item of section 2, "What it is for", '
                             'has no source'))
+    for p, ref in carries:
+        if ref in seen:
+            out.append(('shape', f'{p}.carried_from', f'"{ref}" is an item of this page: '
+                        'carried_from names the child item on another page'))
+    old = old_form_count(page)
+    if is_count(page.get('old_ids')) and old > page['old_ids']:
+        out.append(('id-unminted', 'items', f'the page holds {old} ids of the old form, and '
+                    f'old_ids is {page["old_ids"]}: take each new id from mint_ids.py'))
     items = page.get('items') if isinstance(page.get('items'), list) else []
     _check_wants(items, pid, set(seen), out)
     event = [it for it in items if isinstance(it, dict) and it.get('section') == EVENT]
