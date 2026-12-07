@@ -4,87 +4,117 @@ Read this for `visualize #N`, for `place #N` with no picks, or when the owner as
 output choices to pick from. The page shows each choice, and the owner picks there. Get
 the judge first, as `SKILL.md` says. Its rules hold here.
 
-Three rules of `SKILL.md`, "What a check is, and what reaches the owner", decide what a
-choice shows: "A look prints the app's own lines", "Ask at the level of the want" and
-"Ask only with a consequence". The page holds no pick and no lean.
+Three rules of `SKILL.md` decide what a choice shows. They are in "What a check is, and
+what reaches the owner":
+
+- "A look shows the app's own rows";
+- "Ask at the level of the want";
+- "Ask only with a consequence".
+
+The page holds no pick and no lean.
 
 ## The builds
 
 Each choice shows the output of three builds, each by its name:
 
-- **`build`** prints what the Goal wants now.
-- **A switched build** is `build` with one line changed, such as `s2`.
+- **`build`** replies as the Goal wants now.
+- **A switched build** is `build` with one source change, such as `s2`.
 - **H0** is the Goal's starting build.
 
 Get them first.
 
 1. **H0.** Run `HYP_STORE=~/.hyp ./judge/hyp get H0BUILD ./h0`, with the H0 build that
-   `status NAME` prints.
+   the reply of `status NAME` holds.
 2. **`build`.** Without `#N`, it is the trial build of the add. With `#N`, run
    `gh pr view N` in the app's repository. The body gives the actor, the build and each
    choice, and the Goal NAME is the end of the branch `feat/goal-NAME`. `git archive` its
    head commit into a new folder, such as `./cand`, with no binary in it. Get each example
-   of the Goal with `hyp get ID ./ex-ID`. Then `./judge/hyp try ./ex-ID ./cand` must
-   print the build that the body names.
+   of the Goal with `hyp get ID ./ex-ID`. Then the reply of
+   `./judge/hyp try ./ex-ID ./cand` must name the build that the body names.
 3. **Each switched build**, in a folder with its name. With `#N`, it is `build` with the
-   change that the body gives it. Make a one-line change with `rehearse.py switch`, and a
-   change of more than one line by hand. Without `#N`, make the keeping builds of step 3
-   of `references/add.md`, "Make switched builds". Run `rehearse.py scratch` with them. A
-   land line that names a keeping build marks a choice. Find its input with
+   change that the body gives it. Make a change of one place with `rehearse.py switch`,
+   and a larger change by hand. Without `#N`, make the keeping builds of step 3 of
+   `references/add.md`, "Make switched builds". Run `rehearse.py scratch` with them. A
+   land row that names a keeping build marks a choice. Find its input with
    `rehearse.py search`, which tries each input on both builds. It takes a difference only
    in hashes or Goal names as none. When the search finds no input, name that switched
    build, and say that the search proves nothing.
 
+## Names
+
+The page names each switched build by its call first. The call is the `$ COMMAND` row of
+the first call whose rows differ from the rows of `build`. Then the page gives the first
+row of that call that moves, with the row of `build` in its place. The source change comes
+under them. Rows compare apart from hashes and Goal names, as the count of `choice` does.
+
+- A run decides each part of the name, never your reading. `choice` finds it from the
+  replies of the two builds.
+- The name holds across builds, because the call is text of the example.
+- A look with no `$ COMMAND` row has no call. The page then names the look of the draft.
+
+A switched build can change what the app does while the app's own words read the same. A
+run must show this, so give `choice` a spec look with `--spec DIR`. DIR holds a probe from
+`rehearse.py probe`, whose look reads the app's own words, such as `$ hyp spec`. `choice`
+tries it on `build` and on the switched build. The page then states whether that reply is
+the same on both builds, with each row that differs.
+
 ## Steps
 
 1. **Write one draft for each choice.** With `#N`, start from the choice's draft in the
-   body, under the line it names. When the body quotes the app's lines for the choice,
+   body, under the line it names. When the body quotes the app's rows for the choice,
    start from them too. When the body gives only prose or no line, write the draft with
    `rehearse.py probe`, and name the line you chose. Take its inputs and `do` steps from
    the Goal's examples. Its words state no output, because the look shows it. Its look
-   prints the app's own lines, as `SKILL.md` says.
+   writes `$ COMMAND` before each call, then the app's own rows, as `SKILL.md` says.
 
-   Then read the one-line change of the switched build. Find what it moves: a step, a
-   value or an order. Pick an input that reaches that part of the code. The two builds
-   must then print a line that differs in more than a hash or a Goal name. For example,
-   when the change moves the order of two checks, give the input one fault for each
-   check. Each build then prints the refusal of another check. A draft from the body can
-   differ in one name only, because a search stops at the first difference. Change the
-   input of such a draft. More commands that print more names add no difference.
+   Then read the source change of the switched build. Find what it moves: a step, a value
+   or an order. Pick an input that reaches that part of the code. The two builds must then
+   reply with a row that differs in more than a hash or a Goal name. For example, when the
+   change moves the order of two checks, give the input one fault for each check. Each
+   build then replies with the refusal of another check. A draft from the body can differ
+   in one name only, because a search stops at the first difference. Change the input of
+   such a draft. More calls that show more names add no difference.
 
-   Keep only the commands that the question and the note need, and drop a command whose
-   output is the same on every build. The page blanks each `build=` and `judge=` hash, and
-   each line that starts with `$ `. Each build makes its own hashes, ids and Goal names, so
+   Keep only the calls that the question and the note need, and drop a call whose reply is
+   the same on every build. The page blanks each `build=` and `judge=` hash, and the
+   `$ hyp try` row of each side. Each build makes its own hashes, ids and Goal names, so
    the page compares each one by where it first appears. It marks one only where one side
    repeats an earlier value and the other shows a new one. A mark on such a value alone is
-   no consequence. A line unlike its partner is marked whole. With fewer commands, the
-   line of the choice stands out.
-2. **Run `rehearse.py choice`** for each switched build that prints another output.
-   `--trial` is `build`. `--question` asks at the level of the want, as `SKILL.md` says.
-   `--note` gives the consequence: what a reader or a later act does differently. Each
-   fact in it is a line that one build prints and the other does not, as "Ask only with a
-   consequence" says. When two switched builds of one choice print the same output, run
-   `choice` for one, and name the other in `--note`. `choice` prints the count of lines
-   that differ apart from hashes and Goal names, and each such line. A count of 0 means
-   that the choice has no consequence. Then change the input as step 1 says, or send the
-   choice to the builder.
+   no consequence. A row unlike its partner is marked whole. With fewer calls, the row of
+   the choice stands out.
+2. **Run `rehearse.py choice`** for each switched build that replies otherwise. `--trial`
+   is `build`. `--question` asks at the level of the want, as `SKILL.md` says. `--note`
+   gives the consequence: what a reader or a later act does differently. Each fact in it
+   is a row that one build replies with and the other does not, as "Ask only with a
+   consequence" says. Give `--spec DIR` when the app has a look that reads its own words,
+   as "Names" says. When two switched builds of one choice reply alike, run `choice` for
+   one, and name the other in `--note`.
+
+   `choice` gives the count of rows that differ apart from hashes and Goal names, and each
+   such row. A count of 0 means that the choice has no consequence. Then change the input
+   as step 1 says, or send the choice to the builder. `choice` also gives the name of the
+   switched build, and the result of `--spec`.
 3. **Write the page** with `rehearse.py page`, and with `--pr N` for a pull request. It
    numbers the choices in the order of the choice files that you give it. Keep that order:
-   the place writes the page again from the same files. `page` prints the count of each
-   choice again. The count is for your check only. The page does not show it.
-4. **Check each choice, then give the owner the page.** For each choice, name the line
-   that differs, as hyp printed it, from the lines that `page` printed. Never check from a
-   screenshot of the page. A screenshot read can return nothing. The check then passes
-   unseen. Give the page and the pick form with no pick in it, with one number for each
-   choice: `place #N 1=… 2=…`. Without `#N`, ask for each pick by its number.
+   the place writes the page again from the same files. `page` gives the count and the name
+   of each choice again. The count is for your check only. The page does not show it.
+4. **Check each choice, then give the owner the page.** For each choice, name the row that
+   differs, as hyp wrote it, from the output of `page`. Never check from a screenshot of
+   the page. A screenshot read can return nothing. The check then passes unseen. Give the
+   page and the pick form with no pick in it, with one number for each choice:
+   `place #N 1=… 2=…`. Without `#N`, ask for each pick by its number.
 
 When the owner changes the method, write the page again at once, in the new method. Do
 not add a question about the change to the old page.
 
 ## Done when
 
-- Each land line of a keeping build has a choice on the page, or a search named as proving
+- Each land row of a keeping build has a choice on the page, or a search named as proving
   nothing.
 - Each choice shows a consequence that a run shows. A choice with none went to the
   builder, as "Ask only with a consequence" says.
-- The page holds no pick and no lean, and the reply gives the pick form with no pick in it.
+- Each choice names its switched build by its call, then its first moved row, then its
+  source change, as `choice` found them.
+- When the app has a spec look, each choice holds the result of `choice --spec`.
+- The page holds no pick and no lean, and your message gives the pick form with no pick
+  in it.
