@@ -130,6 +130,15 @@ back up one page at a time.
 - Give the count of each tag that stayed, in one item of section 4 and in the reply.
 - After each carry, run `scripts/check_chain.py`. Fix each carried item of that carry
   that differs from its child item.
+- A child that is already carried can gain a decision later. When it holds no Open item,
+  carry each new Owner said item up in the same step, into each parent. While it holds
+  one, the carry waits for the owner's answer. `scripts/check_chain.py` lists each such
+  item under "not carried" until it is carried.
+- A combined page is a page of the chain. Each carry that reaches the top page reaches
+  the combined page too. Its script can hold lists that you wrote by hand. A new run
+  does not change them. So rewrite each of its sections that the carry changes: what was
+  chosen, the wants, the decisions under no want, and what is left open. Its count of
+  decisions under no want then equals the count that `scripts/check_chain.py` lists.
 - A carried item gets a new id from `scripts/mint_ids.py`, and a `carried_from` field
   with the child item id. `scripts/check_chain.py` reads the carry from that field.
 - A source that points at another page of the chain names the item id, never the
@@ -148,7 +157,8 @@ back up one page at a time.
 
 Write it when the owner asks for one report of the chain, or when two or more pages of
 the chain hold a chosen approach. It is a read for the owner. It is not a source: the
-data files of the chain are. Write it as one file beside the data files, in HTML or
+data files of the chain are. It is still a page of the chain, so each carry reaches it,
+as "Coming back up" says. Write it as one file beside the data files, in HTML or
 Markdown, in this order. It has no data file. The page checks do not run on it.
 
 1. The one problem behind the pages, in three points or fewer.
