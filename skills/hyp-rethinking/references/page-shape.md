@@ -37,11 +37,12 @@ object with these fields, and no others:
 An item is `{"id", "tag", "date", "text", "section", "source", "findings", "want",
 "rests_on", "needs", "carried_from"}`. The tag is one of `Owner said`, `Proposed`, `Open`,
 `Fact` or `Hypothetical`. The date is the day its words were written. The section is the
-number of the section it sits in, 1 to 11; an item with no section is drawn under "Other
-items". `source` is optional: where the reader checks the item, such as a path with its
-line, a commit or a finding id; the page shows it after the text. `findings` is optional:
-the ids of the findings the item rests on. Only section 11 holds `want`, `rests_on` and
-`needs`. `carried_from` is optional: the child item id that a carried item holds.
+number of the section it sits in, 1 to 11. An item with no section is drawn under "Other
+items". `source` is optional. It says where the reader checks the item, such as a path
+with its line, a commit or a finding id. The page shows it after the text. `findings` is
+optional: the ids of the findings the item rests on. Only section 11 holds `want`,
+`rests_on` and `needs`. `carried_from` is optional: the child item id that a carried
+item holds.
 
 Four rules `scripts/check_items.py` checks:
 
@@ -52,34 +53,32 @@ Four rules `scripts/check_items.py` checks:
 - **Section 1 is short.** It holds at most six items besides the one impact item
   (`event-too-long`).
 - **Section 1 names who meets the problem.** When section 1 holds items, one of them is
-  the impact item: it names the `findings` that show who meets the problem on the normal
+  the impact item. It names the `findings` that show who meets the problem on the normal
   path. The page draws it under "Who meets it". A section 1 with items and no impact item
   is refused (`impact-missing`).
 - **Section 2 holds only facts.** Each item of section 2 is tagged `Fact` and has a
   `source` (`purpose-not-fact`, `source-missing`).
 
-A diagram is `{"id", "section", "caption", "nodes", "edges"}`, with `section` 0 to 10. Each node is
-`{"id", "label"}`, and each edge `{"from", "to"}` names two nodes of the same diagram. The
-page draws it in its section, left to right, each node one column right of the nodes its
-edges come from; an edge that skips a column arcs above the boxes. Use one diagram per
-shape the event can take, each with a caption that names its verdict, so the owner sees
-why the two shapes differ.
+A diagram is `{"id", "section", "caption", "nodes", "edges"}`, with `section` 0 to 10.
+Each node is `{"id", "label"}`. Each edge `{"from", "to"}` names two nodes of the same
+diagram. The page draws it in its section, left to right. Each node sits one column right
+of the nodes its edges come from. An edge that skips a column arcs above the boxes. Use
+one diagram per shape the event can take. Give each a caption that names its verdict, so
+the owner sees why the two shapes differ.
 
 A diagram of numbers is `{"id", "section", "caption", "bars", "limit"}` in place of nodes
 and edges. Each bar is `{"label", "value"}` and `limit` is `{"label", "value"}`. The page
-draws each bar to scale with its number, marks "over" on each bar above the limit, and
-draws the limit as a line. A bar or a limit with no number is refused
-(`bar-number-missing`).
+draws each bar to scale with its number, marks "over" on each bar above the limit, and draws
+the limit as a line. A bar or a limit with no number is refused (`bar-number-missing`).
 
 An approach is `{"name", "concept_at", "steps", "caption", "table", "state_diagram"}`.
-`concept_at` is the id of the party where the concept lives. `steps` are the numbered
-steps of the event: a text, or `{"text", "from", "to", "mark"}`, where `from` and `to`
-are party ids and `mark` is `caught` or `missed`; such a step is drawn as a numbered
-arrow. `caption` and `table` are optional: `table` maps each row of the approach table
-to its text. A state diagram is required: one in `state_diagram`, or a list of them in
-`state_diagrams` in its place. The next section gives their form. An approach
-gives no positions and no colors: the script draws each diagram on the one canvas, so
-only the concept moves.
+`concept_at` is the id of the party where the concept lives. `steps` are the numbered steps
+of the event. A step is a text, or `{"text", "from", "to", "mark"}`. In it, `from` and `to`
+are party ids, and `mark` is `caught` or `missed`. Such a step is drawn as a numbered arrow.
+`caption` and `table` are optional: `table` maps each row of the approach table to its text.
+A state diagram is required: one in `state_diagram`, or a list of them in `state_diagrams`
+in its place. The next section gives their form. An approach gives no positions and no
+colors. The script draws each diagram on the one canvas, so only the concept moves.
 
 ### The state diagram
 
@@ -246,9 +245,9 @@ are one picture with one part moved, not three pictures.
   caught or missed.
 - **Mechanics.** `scripts/draw_page.py` draws each diagram as inline SVG on the page's
   theme tokens, from the parties, steps and state diagrams of the data file. In
-  Markdown, use a Mermaid flowchart per approach with the same node ids in all three,
-  and a Mermaid `stateDiagram-v2` per state diagram, with a composite state for each
-  parent, followed by its tables of states and moves.
+  Markdown, use a Mermaid flowchart per approach, with the same node ids in all three.
+  Use a Mermaid `stateDiagram-v2` per state diagram, with a composite state for each
+  parent. Follow it with its tables of states and moves.
 - **Look at it rendered.** No label, mark or arrow may cross a shape or another label. A
   highlighted concept drawn on top of an existing box hides that box's name. Render the
   page when a browser is available and fix overlaps; otherwise say you did not look.

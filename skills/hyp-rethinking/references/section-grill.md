@@ -1,9 +1,10 @@
 # Section grill
 
 The owner asks to grill one section of a living page, such as "grill §3 of
-<page>", or to walk a real event through the page and grill where it sticks. The result is the same page, with that section's open questions
-answered in the owner's words, and nothing else changed. The owner reads only
-the section and the answers; they never approve a table you wrote.
+<page>". Or the owner asks to walk a real event through the page and grill
+where it sticks. The result is the same page, with that section's open
+questions answered in the owner's words, and nothing else changed. The owner
+reads only the section and the answers; they never approve a table you wrote.
 
 Read `living-page.md` first. Its rules on tags, backups, sweeps and the checker
 all apply here.
@@ -29,9 +30,8 @@ all apply here.
   question. A warning or a limit rests on the concept it guards, so ask about
   that concept, not only the warning. For example, "does the warning past three
   gap lines stay?" hides "is this split needed at all?". The options must be at
-  that level too. A question that
-  opens "is X needed at all?" and then offers four ways to build X is still a
-  question about mechanisms.
+  that level too. A question that opens "is X needed at all?" and then offers
+  four ways to build X is still a question about mechanisms.
 - **Start from the problem, in the owner's words.** Open each prompt with the
   problem the item serves, quoted from the owner's earlier answers or the page.
   Then ask. Options are choices about that problem, not designs for it. A
@@ -54,7 +54,7 @@ all apply here.
   is premature.
 - **Two rescopes in a row: stop asking.** When the owner answers two questions
   in a row by reframing the problem, you are asking at the wrong level. Stop
-  the grill, record what the owner said, and offer a rethinking page on the
+  the grill, and record what the owner said. Offer a rethinking page on the
   reframed concept, where you do the framing and the owner chooses. Continuing
   spends the owner's attention on your framing work.
 - **A thought is not a decision.** When the owner says they are "just telling a
@@ -75,8 +75,8 @@ for its example:
 
 Ask for the example with the open question "What would you do, and what would
 you see?", and let the owner answer in their own words. Do not offer ready-made
-examples as options: an answer with two things to see is how a combined line
-shows, and a ready-made example always has one.
+examples as options. An answer with two things to see is how a combined line
+shows. A ready-made example always has one thing to see.
 
 ## Walking a real event
 
