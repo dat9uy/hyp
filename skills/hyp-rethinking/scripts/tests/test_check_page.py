@@ -27,6 +27,10 @@ class CheckPage(unittest.TestCase):
         self.assertIn('duplicate id "x"', out)
         self.assertIn('30 words', out)
 
+    def test_quotation_with_an_arrow_counts_as_one_word(self):
+        quote = '“' + 'word ' * 30 + 'store -&gt; machine -&gt; representation”'
+        self.assertEqual(run('<body><p>The owner said ' + quote + ' on the event.</p></body>'), (0, ''))
+
     def test_quotation_counts_as_one_word(self):
         quote = '"' + 'word ' * 30 + 'end. More words here."'
         self.assertEqual(run('<body><p>The owner said ' + quote + ' on the event.</p></body>'), (0, ''))

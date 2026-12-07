@@ -19,7 +19,7 @@ def text_of(fragment):
     fragment = re.sub(r'</(td|th|li|p|h\d|div|figcaption)>', '. ', fragment)
     return html.unescape(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', fragment)))
 
-QUOTE = re.compile(r'"[^"<>]{0,800}?"|\u201c[^\u201d<>]{0,800}?\u201d')
+QUOTE = re.compile(r'"[^"]{0,800}?"|\u201c[^\u201d]{0,800}?\u201d')
 
 def section(body, n):
     m = re.search(r'<h2[^>]*>\s*%d\.' % n, body)
