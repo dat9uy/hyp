@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, named by its call, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.15.1
+  version: 0.15.2
 ---
 
 # Goal rehearsal
@@ -56,14 +56,15 @@ Read another flow's file only for a step that the first file names.
   `past` rows under it, this hyp reads no act of the store. The hyp you built is then the
   judge: copy it to `./judge/hyp`. Every step runs `./judge/hyp`, and the owner's acts use
   that same binary.
-- **After a land, in a Goal on hyp.** The landed build can make a new hyp. Read the last
-  owner act of the log, apart from its `past` rows. When it is a land, run
-  `HYP_STORE=~/.hyp ./judge/hyp get B ./landed` with its `build=B`. In that folder, run
-  the first command under "Build and test" with `-o ../judge/hyp`, so that the folder
-  stays build B. This hyp is the judge. When `./judge/hyp version` gives another hash than
-  the land's `hyp=H`, no owner act names it yet. Then the first owner act by it in each
-  store takes `--new-hyp`. This holds for the scratch add, the place on a copy, and the
-  owner's add or place.
+- **After a land, in a Goal on hyp.** The landed build can make a new hyp. Find the last
+  land among the owner acts of the log, apart from its `past` rows. A later act, such as
+  a close, does not hide it. Run `HYP_STORE=~/.hyp ./judge/hyp get B ./landed` with its
+  `build=B`. In that folder, run the first command under "Build and test" with
+  `-o ../judge/hyp`, so that the folder stays build B. This hyp is the judge. When no
+  owner act of the log has its hash as `hyp=H`, no owner act names it yet. The `when:`
+  row names only the hyp that reads the log, not an act. Then the first owner act by it
+  in each store takes `--new-hyp`. This holds for the scratch add, the place on a copy,
+  and each owner act.
 - **The rules below hold in every flow.**
 
 ## Rules the owner set
