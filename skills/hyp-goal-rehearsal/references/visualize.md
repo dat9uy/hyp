@@ -40,9 +40,9 @@ Get them first.
    with no land row fails a check, so its row is pinned. A land row that names a variant
    marks a choice. Write a draft of each example of the Goal with `rehearse.py probe`, from
    its `do` steps and its look. Run `rehearse.py choice` with each draft, with `--spec DIR`,
-   and with `--checks ./ex-ID` for each example of the Goal. The spec rows must differ in the variant's row only. The first draft with
-   a count above 0 gives the call of the choice. When each count is 0, list the variant's
-   row as one that no example reaches.
+   and with `--checks ./ex-ID` for each example of the Goal. The spec rows must differ in
+   the variant's row only. The first draft with a count above 0 gives the call of the
+   choice. When each count is 0, list the variant's row as one that no example reaches.
 
 ## Names
 
@@ -60,15 +60,15 @@ apart from hashes and Goal names, as the count of `choice` does.
 - A look with no `$ COMMAND` row has no call. The page then names the look of the draft.
 
 A switched build can change what the app does while the app's own words read the same.
-Such a build is no variant. A run must show this, so give `choice` a spec look with `--spec DIR`. DIR holds a probe from
-`rehearse.py probe`, whose look reads the app's own words, such as `$ hyp spec`. `choice`
-tries it on `build` and on the switched build. The page then states whether that reply is
-the same on both builds, with each row that differs.
+Such a build is no variant. A run must show this, so give `choice` a spec look with
+`--spec DIR`. DIR holds a probe from `rehearse.py probe`, whose look reads the app's own
+words, such as `$ hyp spec`. `choice` tries it on `build` and on the switched build. The
+page then states whether that reply is the same on both builds, with each row that differs.
 
 ## Steps
 
-1. **Write one draft for each choice.** For a variant, the draft is the draft of step 3 of
-   "The builds" whose call moves. With `#N`, start from the choice's draft in the
+1. **Write one draft for each choice.** Without `#N`, a variant's draft is the draft of
+   step 3 of "The builds" whose call moves. With `#N`, start from the choice's draft in the
    body, under the line it names. When the body quotes the app's rows for the choice,
    start from them too. When the body gives only prose or no line, write the draft with
    `rehearse.py probe`, and name the line you chose. Take its inputs and `do` steps from
@@ -96,8 +96,9 @@ the same on both builds, with each row that differs.
    gives the consequence: what a reader or a later act does differently. Each fact in it
    is a row that one build replies with and the other does not, as "Ask only with a
    consequence" says. Give `--spec DIR` when the app has a look that reads its own words,
-   as "Names" says. When two switched builds of one question reply alike, give `choice`
-   one of them, and name the other in `--note`.
+   as "Names" says. For a variant, also give `--checks ./ex-ID` for each example of the
+   Goal. When two switched builds of one question reply alike, give `choice` one of them,
+   and name the other in `--note`.
 
    `choice` gives the count of rows that differ apart from hashes and Goal names, and each
    such row. A count of 0 means that the choice has no consequence. Then change the input
