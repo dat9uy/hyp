@@ -67,7 +67,6 @@ class Rehearse(unittest.TestCase):
         write(os.path.join(cls.toy, "ex", "line-2", "quiet.txtar"), QUIET)
         for name, text in (("1", "Ann\n"), ("2", "Bo\n"), ("3", "")):
             write(os.path.join(cls.toy, "inputs", name), text)
-        write(os.path.join(cls.toy, "inputs-ann", "1"), "Ann\n")
         for src, dst, old, new in (
                 ("trial", "s-hey", 'echo "hi, $name"', 'echo "hey, $name"'),
                 ("trial", "s-nobody", '[ -n "$name" ] || name=nobody', ":"),
@@ -292,28 +291,6 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(code, 2, out)
         self.assertIn("is the owner's store", out)
 
-    def test_search_finds_no_input_and_says_it_proves_nothing(self):
-        code, out = self.run_script("search", "--judge", self.judge, "--look", "sh greet.sh",
-                                    "--input-path", "name", "--inputs", "inputs-ann",
-                                    "--trial", "trial", "--switched", "s-nobody", "--out", "found-none")
-        self.assertEqual(code, 1, out)
-        self.assertIn("This proves nothing", out)
-        self.assertFalse(os.path.exists(os.path.join(self.toy, "found-none")))
-
-    def test_search_takes_a_name_alone_as_no_difference(self):
-        # The owner cannot pick between two Goal names, so a name alone separates nothing.
-        for src, dst, old, new in (
-                ("trial", "t-name", 'echo "hi, $name"', 'echo "hi, $name as babab-babab"'),
-                ("t-name", "t-name2", "babab-babab", "kokok-kokok")):
-            code, out = self.run_script("switch", src, dst, "--file", "greet.sh", "--old", old, "--new", new)
-            self.assertEqual(code, 0, out)
-        code, out = self.run_script("search", "--judge", self.judge, "--look", "sh greet.sh",
-                                    "--input-path", "name", "--inputs", "inputs",
-                                    "--trial", "t-name", "--switched", "t-name2", "--out", "found-name")
-        self.assertEqual(code, 1, out)
-        self.assertIn("No input of 3 separates t-name and t-name2.", out)
-        self.assertFalse(os.path.exists(os.path.join(self.toy, "found-name")))
-
     def test_one_choice_holds_several_switched_builds(self):
         code, out = self.run_script("switch", "trial", "s-yo", "--file", "greet.sh",
                                     "--old", 'echo "hi, $name"', "--new", 'echo "yo, $name"')
@@ -351,12 +328,9 @@ class Rehearse(unittest.TestCase):
         self.assertIn("output: <mark>hi,</mark> Ann", ka)
         self.assertIn("output: <mark>yo,</mark> Ann", page)
 
-    def test_search_pair_pick_and_page(self):
-        code, out = self.run_script("search", "--judge", self.judge, "--look", "sh greet.sh",
-                                    "--input-path", "name", "--inputs", "inputs",
-                                    "--trial", "trial", "--switched", "s-nobody", "--out", "found")
+    def test_choice_pick_and_page(self):
+        code, out = self.run_script("probe", "found", "--look", "sh greet.sh", "--input", "name=inputs/3")
         self.assertEqual(code, 0, out)
-        self.assertIn("Input 3, 3 of 3, separates the two builds.", out)
         code, out = self.run_script("choice", "--judge", self.judge, "--examples", "found", "--trial", "trial",
                                     "--switched", "s-nobody", "--h0", "h0", "--out", "choice-empty.json",
                                     "--question", "What does greet say when the name is empty?",

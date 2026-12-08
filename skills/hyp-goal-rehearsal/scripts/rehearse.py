@@ -57,10 +57,6 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       gives the Goal's name from the reply of the add. That name holds only
       for the same add: the same words, lines, examples, base, hyp and flags.
       --list FILE gives --trial, --base, --switch and --h0-switch.
-  search --judge HYP --look TEXT [--do STEP]... --input-path PATH --inputs DIR
-         --trial BUILD --switched BUILD --out DIR
-      Try one probe for each file of --inputs on both builds. Write the first
-      probe whose reply differs in more than hashes and Goal names to --out.
   choice --judge HYP --examples DIR --trial BUILD [--switched BUILD]... --h0 BUILD
        --question TEXT [--note TEXT] [--spec DIR] [--checks DIR]... [--of TEXT]
        --out CHOICE.json
@@ -123,10 +119,10 @@ has no breaking build yet.
 
 No HYP_ variable of the environment reaches the judge. Only `scratch` and
 `cut --store` set HYP_STORE, to a new store or a temp copy. Exit 0 when done;
-1 when hyp refuses an act, --old names no single place, a search finds no
-input, or a cut leaves a --break build that no check fails on or a verdict
-that its build must not have; 2 for bad arguments, a bad list or a stale list
-entry; 3 when the judge cannot run.
+1 when hyp refuses an act, --old names no single place, or a cut leaves a
+--break build that no check fails on or a verdict that its build must not
+have; 2 for bad arguments, a bad list or a stale list entry; 3 when the
+judge cannot run.
 """
 import argparse, difflib, html, json, os, re, shlex, shutil, subprocess, sys, tempfile, unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -868,57 +864,6 @@ def scratch(a, judge, store, kinds, h0_switches):
             else:
                 print(f"  {ln}: {name(r)}: no example of {ln} failed; nothing shows that its guard check can fail")
     return 0
-
-
-# search
-
-def output_rows(out):
-    """The output rows of a try, each without its hashes and Goal names, as `choice` counts them."""
-    return [bare(r) for r in out.splitlines() if r.startswith("  output: ")]
-
-
-def cmd_search(a):
-    judge = judge_path(a.judge)
-    if not os.path.isdir(a.inputs):
-        raise Fail(2, f"{a.inputs} is not a folder")
-    names = sorted(n for n in os.listdir(a.inputs) if os.path.isfile(os.path.join(a.inputs, n)))
-    if not names:
-        raise Fail(2, f"{a.inputs} holds no input file")
-    new_folder(a.out, "the found probe")
-    tmp = tempfile.mkdtemp(prefix="hyp-search-")
-    count = [0]
-
-    def look(build, data):
-        count[0] += 1
-        folder = os.path.join(tmp, f"p{count[0]}")
-        write_probe(folder, a.look, a.do, [(a.input_path, data)])
-        out, code = hyp(judge, ["try", folder, build])
-        if code != 0:
-            raise Fail(1, f"the try was refused on {build}:\n{out}")
-        return output_rows(out)
-
-    try:
-        first = read_text(os.path.join(a.inputs, names[0]))
-        if not HEADER.search(first) and look(a.trial, first) != look(a.trial, first):
-            print("The look gives another reply on each try of the trial build. A search cannot compare it.")
-            return 1
-        for i, n in enumerate(names, 1):
-            data = read_text(os.path.join(a.inputs, n))
-            if HEADER.search(data):
-                print(f"skipped {n}: it holds a section header")
-                continue
-            if look(a.trial, data) != look(a.switched, data):
-                write_probe(a.out, a.look, a.do, [(a.input_path, data)])
-                print(f"Input {n}, {i} of {len(names)}, separates the two builds. The probe is in {a.out}.\n")
-                for b in (a.trial, a.switched):
-                    args = ["try", a.out, b]
-                    print(block(args, *hyp(judge, args)))
-                return 0
-        print(f"No input of {len(names)} separates {a.trial} and {a.switched}.")
-        print("This proves nothing: another input may separate them. It is no evidence for the owner.")
-        return 1
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
 
 
 # choice
@@ -1753,12 +1698,6 @@ def main(argv=None):
     p.add_argument("--line", action="append", required=True)
     p.add_argument("--answers")
     p.set_defaults(func=cmd_checks_page)
-
-    p = sub.add_parser("search")
-    for f in ("--judge", "--look", "--input-path", "--inputs", "--trial", "--switched", "--out"):
-        p.add_argument(f, required=True)
-    p.add_argument("--do", action="append", default=[])
-    p.set_defaults(func=cmd_search)
 
     p = sub.add_parser("choice")
     for f in ("--judge", "--examples", "--trial", "--h0", "--question", "--out"):
