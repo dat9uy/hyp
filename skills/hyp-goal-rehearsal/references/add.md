@@ -127,9 +127,12 @@ patch that makes it from H0.
    as the words of a row or the name of a command. After the add, an example cannot change,
    so show such rows on the picks page before the scratch add. Make one keeping build for
    each other wording that a decision item or the owner names. Give each keeping build of
-   one question to the same `choice`. When none is named, give `choice` no `--switched`. H0 then takes the place of the switched build. Capture each
-   with `rehearse.py choice`, and write the page with `rehearse.py page` and no `--pr`, as
-   `references/visualize.md` says. The owner picks as `N=build`, `N=s2` or `N="words"`. Fold
+   one question to the same `choice`. When none is named, give `choice` no `--switched`. H0
+   then stands beside build, as the reply before the Goal. Give no `--of`: it names only an
+   earlier pick that a choice follows from. Capture each with `rehearse.py choice`, and
+   write the page with `rehearse.py page` and no `--pr`, as `references/visualize.md` says.
+   The owner picks as `N=build`, `N=s2` or `N="words"`. H0 is no pick: a gap check cut from
+   its reply is met on H0. In a Goal on hyp, guard Kind then refuses the add. Fold
    the pick into the patch of the trial build, and make it again from H0. In the list file,
    take out the entry of a picked switched build. Its `old` text is gone from the new trial
    build. Move each build of the choice with another output than the pick to `break`. Give

@@ -21,7 +21,8 @@ Each choice shows the output of these builds, each by its name:
 - **A switched build** is `build` with one source change, such as `s2`. A choice holds one
   for each other output of its question. A variant is a switched build that changes one
   row of the spec, as `SKILL.md` says.
-- **H0** is the Goal's starting build.
+- **H0** is the Goal's starting build. It shows the reply before the Goal, and is never a
+  pick.
 
 Get them first.
 
