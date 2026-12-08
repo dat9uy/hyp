@@ -71,13 +71,14 @@ The output is the reply of each call of the look, then a row `exit N` with its e
 ## How a Goal runs
 
 ```sh
+hyp init ~/.hyp             # once: make a new store, with no event in it
 export HYP_STORE=~/.hyp     # the store; hyp has no default store
 
 # 1. Write the examples into ex/, then see each verdict on H0. try writes nothing.
 hyp try ex H0
 
 # 2. Rehearse: make the same add with HYP_STORE set to a scratch store that no
-#    one keeps, and read its status. See "Before the add" below. Add at your
+#    one keeps, which hyp init makes, and read its status. See "Before the add" below. Add at your
 #    yes to a want. Place more examples before the land.
 
 # 3. Add the Goal. hyp runs the examples on H0 and keeps H0's bytes. The add

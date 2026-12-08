@@ -65,39 +65,130 @@ func (a *actx) load() error {
 	a.v = st.view(len(st.Lists)-1, false)
 	a.gs = goals(a.v)
 	a.g = a.gs[a.name]
-	a.tail = nil
-	var ids []string
-	for id := range st.Events {
-		ids = append(ids, id)
-	}
-	for _, t := range a.after {
-		id, n := resolve(t, ids)
-		if n == 0 {
-			return badArg("%s names no event", t)
-		}
-		if n > 1 {
-			return badArg("%s names more than one", t)
-		}
-		a.tail = append(a.tail, id)
-	}
 	return nil
 }
 
-// check runs the command's checks in order. Before the first check that
-// reads verdicts, the act gives them.
-func (a *actx) check() error {
-	for _, c := range a.cmd.Checks {
-		if needsVerdicts[c] {
-			if err := a.produce(); err != nil {
-				return err
+// check gives every block of the act to b. A guard runs when what it reads
+// is there: the store, the examples folder, the build or the Goal. It gives
+// back an error only when the environment failed.
+func (a *actx) check(b *blocks) error {
+	k, st, c := a.k, a.st, a.cmd.Name
+	if a.owner() && k.Actor != "" && k.Actor != "owner" {
+		b.add(blocked("Owner acts", "actors/3", "only the owner can %s", c))
+	}
+	if st != nil {
+		if a.owner() && st.Clone {
+			b.add(blocked("Clone", "clones", "this store is a clone; it takes runs only"))
+		}
+		if !a.knownHyp() {
+			b.add(blocked("Known hyp", "hyps/1", "hyp=%s is named by no owner act of this store", short(k.Self.Hash)))
+		}
+		a.tail = nil
+		var ids []string
+		for id := range st.Events {
+			ids = append(ids, id)
+		}
+		for _, t := range a.after {
+			id, n := resolve(t, ids)
+			switch {
+			case n == 0:
+				b.add(blocked("Ids", "tails/1", "%s names no event", t))
+			case n > 1:
+				b.add(blocked("Ids", "tails/1", "%s names more than one", t))
+			default:
+				a.tail = append(a.tail, id)
 			}
 		}
-		if err := checkFn(c)(a); err != nil {
+	}
+	exsOK := false
+	if c == "add" || c == "place" {
+		goal := a.name // an add reads its examples before its Goal has a name
+		if c == "add" {
+			goal = ""
+		}
+		exs, err := readExamples(a.exDir, goal, true)
+		ok, err := b.keep(err)
+		if err != nil {
 			return err
 		}
+		a.exs, exsOK = exs, ok
 	}
-	if a.cmd.Name == "add" || a.cmd.Name == "land" {
-		return a.useBuild()
+	buildOK := false
+	if c == "add" || c == "run" || c == "land" {
+		ok, err := b.keep(a.useBuild())
+		if err != nil {
+			return err
+		}
+		buildOK = ok
+	}
+	goalOK := false
+	switch c {
+	case "add":
+		if buildOK && exsOK {
+			a.name = goalName(a.addEvent(""))
+			if st != nil {
+				for _, e := range st.Events {
+					if e.Kind == "add" && e.Name == a.name {
+						b.add(blocked("Name", "names/3", "%s exists", a.name))
+						break
+					}
+				}
+			}
+		}
+		a.addLines(b, exsOK)
+	case "take":
+	default:
+		if st != nil {
+			if a.g == nil {
+				b.add(blocked("Name", "names/5", "no Goal named %s", a.name))
+			} else {
+				goalOK = true
+			}
+		}
+	}
+	if goalOK {
+		g := a.g
+		if g.Ended != "" {
+			b.add(blocked("Not ended", "ends/2", "%s is %s", a.name, g.Ended))
+		}
+		switch c {
+		case "withdraw":
+			if _, ok := g.Held[a.key]; !ok {
+				b.add(blocked("Key", "keys", "%s has no %s", a.name, a.key))
+			} else if !a.lineKeeps() {
+				b.add(blocked("Goal lines", "goals/2", "line-%d of %s would have no example", lineNum(a.key), a.name))
+			}
+		case "place":
+			if exsOK {
+				a.placeBlocks(b)
+			}
+		case "land":
+			if buildOK {
+				a.metBlock(b)
+			}
+		}
+	}
+	// The guards that read the verdicts the act gives.
+	produce := false
+	switch c {
+	case "add":
+		produce = buildOK && exsOK
+	case "place":
+		produce = goalOK && exsOK
+	case "run":
+		produce = goalOK && buildOK
+	case "take":
+		produce = st != nil && a.from != nil
+	}
+	if produce {
+		ok, err := b.keep(a.produce())
+		if err != nil {
+			return err
+		}
+		if ok {
+			a.kindBlocks(b)
+			a.stableBlocks(b)
+		}
 	}
 	return nil
 }
@@ -138,12 +229,12 @@ func (a *actx) useBuild() error {
 	var err error
 	switch a.cmd.Name {
 	case "add":
-		a.set, a.build, err = a.k.resolveBuild(a.baseArg, func() (*Store, error) { return a.st, nil }, false)
+		a.set, a.build, err = a.k.resolveBuild(a.baseArg, a.st, false)
 	case "place":
 		a.build = a.g.H0
 		a.set, err = a.st.keptBuild(a.g.H0)
 	case "run":
-		a.set, a.build, err = a.k.resolveBuild(a.buildArg, func() (*Store, error) { return a.st, nil }, false)
+		a.set, a.build, err = a.k.resolveBuild(a.buildArg, a.st, false)
 	case "land":
 		a.set, a.build, err = a.k.resolveBuild(a.buildArg, nil, true)
 	}
@@ -316,18 +407,47 @@ func (k *K) repairCut() error {
 
 // runAct runs an act: a first look and its examples with no lock, its kept
 // files, then the exclusive lock, every check again, its events, and its
-// list last.
-func (k *K) runAct(a *actx) error {
-	unlock, err := lockStore(k.Store, false)
-	if err != nil {
+// list last. b holds the blocks of its arguments; argsOK tells whether they
+// fit the usage line.
+func (k *K) runAct(a *actx, b *blocks, argsOK bool) error {
+	storeOK := k.storeBlocks(b, true)
+	if !argsOK {
+		return b.err()
+	}
+	if a.cmd.Name == "take" {
+		if !isStore(a.fromDir) {
+			b.add(blocked("Store", "store/3", "%s holds no store", a.fromDir))
+		} else {
+			unlock, err := lockStore(a.fromDir, false)
+			if err != nil {
+				return err
+			}
+			from, err := loadStore(a.fromDir)
+			unlock()
+			if err != nil {
+				return err
+			}
+			if err := from.twoAdds(); err != nil {
+				return err
+			}
+			a.from = from
+		}
+	}
+	if storeOK {
+		unlock, err := lockStore(k.Store, false)
+		if err != nil {
+			return err
+		}
+		err = a.load()
+		unlock()
+		if err != nil {
+			return err
+		}
+	}
+	if err := a.check(b); err != nil {
 		return err
 	}
-	err = a.load()
-	unlock()
-	if err != nil {
-		return err
-	}
-	if err := a.check(); err != nil {
+	if err := b.err(); err != nil {
 		return err
 	}
 	if len(a.events()) == 0 {
@@ -336,7 +456,7 @@ func (k *K) runAct(a *actx) error {
 	if err := a.writeKept(); err != nil {
 		return err
 	}
-	unlock, err = lockStore(k.Store, true)
+	unlock, err := lockStore(k.Store, true)
 	if err != nil {
 		return err
 	}
@@ -347,7 +467,11 @@ func (k *K) runAct(a *actx) error {
 	if err := a.load(); err != nil {
 		return err
 	}
-	if err := a.check(); err != nil {
+	var again blocks
+	if err := a.check(&again); err != nil {
+		return err
+	}
+	if err := again.err(); err != nil {
 		return err
 	}
 	evs := a.events()
@@ -368,26 +492,18 @@ func (k *K) runAct(a *actx) error {
 	return nil
 }
 
-func guardOwnerActs(a *actx) error {
-	if a.st.Clone {
-		return refused("Owner acts: this store is a clone; it takes runs only")
-	}
-	if a.k.Actor != "owner" {
-		return refused("Owner acts: only the owner can %s", a.cmd.Name)
-	}
-	return nil
-}
-
-func guardKnownHyp(a *actx) error {
+// knownHyp tells whether an owner act of the store names the running hyp,
+// or the act may name a new one.
+func (a *actx) knownHyp() bool {
 	if a.st.ownerActs() == 0 || (a.owner() && a.newHyp) {
-		return nil
+		return true
 	}
 	for _, e := range a.st.Events {
 		if e.owner() && e.Hyp == a.k.Self.Hash {
-			return nil
+			return true
 		}
 	}
-	return refused("Known hyp: hyp=%s is named by no owner act of this store", short(a.k.Self.Hash))
+	return false
 }
 
 // addEvent is the add event of the act, with the name given.
@@ -412,89 +528,81 @@ func goalName(ev *Event) string {
 	return strings.Join(parts, "-")
 }
 
-func checkName(a *actx) error {
-	if a.cmd.Name == "add" {
-		if err := a.useBuild(); err != nil {
-			return err
-		}
-		a.name = goalName(a.addEvent(""))
-		for _, e := range a.st.Events {
-			if e.Kind == "add" && e.Name == a.name {
-				return refused("%s exists", a.name)
-			}
-		}
-		return nil
+// addLines gives the Lines blocks of an add. Its examples are read when
+// exsOK.
+func (a *actx) addLines(b *blocks, exsOK bool) {
+	name := a.name
+	if name == "" {
+		name = "the Goal"
 	}
-	if a.g == nil {
-		return refused("no Goal named %s", a.name)
+	if len(a.lines) > 10 {
+		b.add(blocked("Lines", "goals/1", "%s has %d lines; the most is 10", name, len(a.lines)))
 	}
-	return nil
+	gap := false
+	for _, l := range a.lines {
+		gap = gap || l.Kind == "gap"
+	}
+	if !gap {
+		b.add(blocked("Lines", "goals/1", "%s has no gap line", name))
+	}
+	if !exsOK {
+		return
+	}
+	has := map[int]bool{}
+	for _, x := range a.exs {
+		n := lineNum(x.Key)
+		if n > len(a.lines) && !has[n] {
+			b.add(blocked("Lines", "goals/2", "%s has no line-%d", name, n))
+		}
+		has[n] = true
+	}
+	for i := range a.lines {
+		if !has[i+1] {
+			b.add(blocked("Lines", "goals/2", "line-%d of %s has no example", i+1, name))
+		}
+	}
 }
 
-func checkForm(a *actx) error {
-	exs, err := readExamples(a.exDir, a.name, true)
-	if err != nil {
-		return err
+// lineKeeps tells whether the line of a withdraw keeps another example.
+func (a *actx) lineKeeps() bool {
+	n := lineNum(a.key)
+	for _, key := range a.g.heldKeys() {
+		if key != a.key && lineNum(key) == n {
+			return true
+		}
 	}
-	a.exs = exs
-	return nil
+	return false
 }
 
-func checkKey(a *actx) error {
-	if _, ok := a.g.Held[a.key]; !ok {
-		return refused("%s has no %s", a.name, a.key)
+// placeBlocks gives the Goal lines and Adds only blocks of a place.
+func (a *actx) placeBlocks(b *blocks) {
+	lacks := map[int]bool{}
+	for _, x := range a.exs {
+		if n := lineNum(x.Key); n > len(a.g.Lines) && !lacks[n] {
+			lacks[n] = true
+			b.add(blocked("Goal lines", "goals/2", "%s has no line-%d", a.name, n))
+		}
 	}
-	return nil
+	for _, x := range a.exs {
+		h, ok := a.g.Held[x.Key]
+		if ok && h != x.Hash {
+			b.add(blocked("Adds only", "adds", "%s %s differs from its placed version", a.name, x.Key))
+		}
+		if !ok && a.g.Withdrawn[x.Hash] {
+			b.add(blocked("Adds only", "adds", "%s %s was withdrawn", a.name, x.Key))
+		}
+	}
 }
 
-func guardLines(a *actx) error {
-	switch a.cmd.Name {
-	case "add":
-		if len(a.lines) > 10 {
-			return refused("Lines: %s has %d lines; the most is 10", a.name, len(a.lines))
-		}
-		gap := false
-		for _, l := range a.lines {
-			gap = gap || l.Kind == "gap"
-		}
-		if !gap {
-			return refused("Lines: %s has no gap line", a.name)
-		}
-		has := map[int]bool{}
-		for _, x := range a.exs {
-			n := lineNum(x.Key)
-			if n > len(a.lines) {
-				return refused("Lines: %s has no line-%d", a.name, n)
-			}
-			has[n] = true
-		}
-		for i := range a.lines {
-			if !has[i+1] {
-				return refused("Lines: line-%d of %s has no example", i+1, a.name)
-			}
-		}
-	case "place":
-		for _, x := range a.exs {
-			if n := lineNum(x.Key); n > len(a.g.Lines) {
-				return refused("Lines: %s has no line-%d", a.name, n)
-			}
-		}
-	case "withdraw":
-		n := lineNum(a.key)
-		for _, key := range a.g.heldKeys() {
-			if key != a.key && lineNum(key) == n {
-				return nil
-			}
-		}
-		return refused("Lines: line-%d of %s would have no example", n, a.name)
+// kindBlocks gives a block for each verdict on H0 that breaks the kind of
+// its line: Kind in an add, Goal kind in a place.
+func (a *actx) kindBlocks(b *blocks) {
+	if a.cmd.Name != "add" && a.cmd.Name != "place" {
+		return
 	}
-	return nil
-}
-
-func guardKind(a *actx) error {
-	lines := a.lines
-	if a.g != nil {
-		lines = a.g.Lines
+	guard, lines := "Kind", a.lines
+	if a.cmd.Name == "place" {
+		guard, lines = "Goal kind", a.g.Lines
 	}
 	for _, r := range a.gave {
 		n := lineNum(r.Key)
@@ -503,66 +611,46 @@ func guardKind(a *actx) error {
 		}
 		switch {
 		case lines[n-1].Kind == "gap" && r.Verdict == "met":
-			return refused("Kind: %s %s check=%s is met on H0: %s", a.name, r.Key, short(r.CheckID), escapeCheck(r.Check))
+			b.add(blocked(guard, "kinds/1", "%s %s check=%s is met on H0: %s", a.name, r.Key, short(r.CheckID), escapeCheck(r.Check)))
 		case lines[n-1].Kind == "guard" && r.Verdict == "failed":
-			return refused("Kind: %s %s check=%s fails on H0: %s", a.name, r.Key, short(r.CheckID), escapeCheck(r.Check))
+			b.add(blocked(guard, "kinds/2", "%s %s check=%s fails on H0: %s", a.name, r.Key, short(r.CheckID), escapeCheck(r.Check)))
 		}
 	}
-	return nil
 }
 
-func guardAddsOnly(a *actx) error {
-	for _, x := range a.exs {
-		h, ok := a.g.Held[x.Key]
-		if ok && h != x.Hash {
-			return refused("Adds only: %s %s differs from its placed version", a.name, x.Key)
-		}
-		if !ok && a.g.Withdrawn[x.Hash] {
-			return refused("Adds only: %s %s was withdrawn", a.name, x.Key)
-		}
+// stableBlocks gives a Stable block for each verdict of a run or a take
+// that differs from one the store holds.
+func (a *actx) stableBlocks(b *blocks) {
+	if a.cmd.Name != "run" && a.cmd.Name != "take" {
+		return
 	}
-	return nil
-}
-
-func guardStable(a *actx) error {
 	for _, r := range a.gave {
 		for _, s := range a.st.Events {
 			if sameVerdict(s, r) && s.Verdict != r.Verdict {
-				return refused("Stable: %s %s check=%s was %s and is now %s on build=%s", r.Name, r.Key, short(r.CheckID), s.Verdict, r.Verdict, short(r.Build))
+				b.add(blocked("Stable", "stable", "%s %s check=%s was %s and is now %s on build=%s", r.Name, r.Key, short(r.CheckID), s.Verdict, r.Verdict, short(r.Build)))
+				break
 			}
 		}
 	}
-	return nil
 }
 
-func guardMet(a *actx) error {
-	if err := a.useBuild(); err != nil {
-		return err
-	}
+// metBlock gives the Met block of a land on a build that is no candidate.
+func (a *actx) metBlock(b *blocks) {
 	key, c, failed, ok := a.g.gap(a.build)
 	switch {
 	case ok:
-		return nil
 	case failed:
-		return refused("Met: %s %s check=%s is failed on build=%s", a.name, key, short(c.Hash()), short(a.build))
+		b.add(blocked("Met", "candidates/2", "%s %s check=%s is failed on build=%s", a.name, key, short(c.Hash()), short(a.build)))
+	default:
+		b.add(blocked("Met", "candidates/2", "%s %s check=%s has no verdict on build=%s", a.name, key, short(c.Hash()), short(a.build)))
 	}
-	return refused("Met: %s %s check=%s has no verdict on build=%s", a.name, key, short(c.Hash()), short(a.build))
 }
 
-func guardNotEnded(a *actx) error {
-	if a.g.Ended != "" {
-		return refused("Not ended: %s is %s", a.name, a.g.Ended)
-	}
-	return nil
-}
-
-// newAct parses the arguments every act shares, after HYP_STORE and
-// HYP_ACTOR.
-func (k *K) newAct(name string, args []string, valued []string, npos int) (*actx, *argv, error) {
-	if err := k.needActor(); err != nil {
-		return nil, nil, err
-	}
+// newAct parses the arguments every act shares. It tells whether they fit
+// the usage line; each block goes to b.
+func (k *K) newAct(b *blocks, name string, args []string, valued []string, npos int) (*actx, *argv, bool) {
 	c := findCommand(name)
+	a := &actx{k: k, cmd: c}
 	var flags []string
 	if c.Who == "owner" {
 		valued = append(valued, "--after")
@@ -570,19 +658,22 @@ func (k *K) newAct(name string, args []string, valued []string, npos int) (*actx
 	}
 	av, err := parseArgs(args, valued, flags)
 	if err != nil {
-		return nil, nil, err
+		b.add(err)
+		return a, nil, false
 	}
 	if len(av.pos) != npos {
-		return nil, nil, usage(name)
+		b.add(usage(name))
+		return a, av, false
 	}
-	a := &actx{k: k, cmd: c, after: av.vals["--after"], newHyp: av.bools["--new-hyp"]}
+	a.after, a.newHyp = av.vals["--after"], av.bools["--new-hyp"]
 	if name != "take" && name != "add" {
 		a.name = av.pos[0]
 		if !goodName(a.name) {
-			return nil, nil, badArg("%s is not a Goal name", a.name)
+			b.add(badArg("%s is not a Goal name", a.name))
+			return a, av, false
 		}
 	}
-	return a, av, nil
+	return a, av, true
 }
 
 func need(av *argv, cmd string, flags ...string) error {
@@ -595,99 +686,89 @@ func need(av *argv, cmd string, flags ...string) error {
 }
 
 func cmdAdd(k *K, args []string) error {
-	a, av, err := k.newAct("add", args, []string{"--base", "--words", "--line", "--examples"}, 0)
-	if err != nil {
-		return err
+	var b blocks
+	a, av, ok := k.newAct(&b, "add", args, []string{"--base", "--words", "--line", "--examples"}, 0)
+	if ok {
+		ok, _ = b.keep(need(av, "add", "--base", "--words", "--examples"))
 	}
-	if err := need(av, "add", "--base", "--words", "--examples"); err != nil {
-		return err
-	}
-	a.baseArg, a.words, a.exDir = av.one("--base"), av.one("--words"), av.one("--examples")
-	for _, l := range av.vals["--line"] {
-		kind, text, ok := strings.Cut(l, ":")
-		if !ok || (kind != "gap" && kind != "guard") {
-			return badArg("--line takes gap: TEXT or guard: TEXT")
+	if ok {
+		a.baseArg, a.words, a.exDir = av.one("--base"), av.one("--words"), av.one("--examples")
+		for _, l := range av.vals["--line"] {
+			kind, text, good := strings.Cut(l, ":")
+			if !good || (kind != "gap" && kind != "guard") {
+				b.add(badArg("--line takes gap: TEXT or guard: TEXT"))
+				ok = false
+				break
+			}
+			a.lines = append(a.lines, LineDef{Kind: kind, Text: strings.TrimLeft(text, " ")})
 		}
-		a.lines = append(a.lines, LineDef{Kind: kind, Text: strings.TrimLeft(text, " ")})
 	}
-	return k.runAct(a)
+	return k.runAct(a, &b, ok)
 }
 
 func cmdPlace(k *K, args []string) error {
-	a, av, err := k.newAct("place", args, []string{"--examples"}, 1)
-	if err != nil {
-		return err
+	var b blocks
+	a, av, ok := k.newAct(&b, "place", args, []string{"--examples"}, 1)
+	if ok {
+		ok, _ = b.keep(need(av, "place", "--examples"))
 	}
-	if err := need(av, "place", "--examples"); err != nil {
-		return err
+	if ok {
+		a.exDir = av.one("--examples")
 	}
-	a.exDir = av.one("--examples")
-	return k.runAct(a)
+	return k.runAct(a, &b, ok)
 }
 
 func cmdWithdraw(k *K, args []string) error {
-	a, av, err := k.newAct("withdraw", args, []string{"--why"}, 2)
-	if err != nil {
-		return err
+	var b blocks
+	a, av, ok := k.newAct(&b, "withdraw", args, []string{"--why"}, 2)
+	if ok {
+		ok, _ = b.keep(need(av, "withdraw", "--why"))
 	}
-	if err := need(av, "withdraw", "--why"); err != nil {
-		return err
+	if ok {
+		a.key, a.why = av.pos[1], av.one("--why")
+		if !keyRe.MatchString(a.key) {
+			b.add(badArg("%s is not line-N/KEY", a.key))
+			ok = false
+		}
 	}
-	a.key, a.why = av.pos[1], av.one("--why")
-	if !keyRe.MatchString(a.key) {
-		return badArg("%s is not line-N/KEY", a.key)
-	}
-	return k.runAct(a)
+	return k.runAct(a, &b, ok)
 }
 
 func cmdRun(k *K, args []string) error {
-	a, av, err := k.newAct("run", args, nil, 2)
-	if err != nil {
-		return err
+	var b blocks
+	a, av, ok := k.newAct(&b, "run", args, nil, 2)
+	if ok {
+		a.buildArg = av.pos[1]
 	}
-	a.buildArg = av.pos[1]
-	return k.runAct(a)
+	return k.runAct(a, &b, ok)
 }
 
 func cmdTake(k *K, args []string) error {
-	a, av, err := k.newAct("take", args, nil, 1)
-	if err != nil {
-		return err
+	var b blocks
+	a, av, ok := k.newAct(&b, "take", args, nil, 1)
+	if ok {
+		a.fromDir = av.pos[0]
 	}
-	a.fromDir = av.pos[0]
-	unlock, err := lockStore(a.fromDir, false)
-	if err != nil {
-		return err
-	}
-	from, err := loadStore(a.fromDir)
-	unlock()
-	if err != nil {
-		return err
-	}
-	if err := from.twoAdds(); err != nil {
-		return err
-	}
-	a.from = from
-	return k.runAct(a)
+	return k.runAct(a, &b, ok)
 }
 
 func cmdLand(k *K, args []string) error {
-	a, av, err := k.newAct("land", args, nil, 2)
-	if err != nil {
-		return err
+	var b blocks
+	a, av, ok := k.newAct(&b, "land", args, nil, 2)
+	if ok {
+		a.buildArg = av.pos[1]
 	}
-	a.buildArg = av.pos[1]
-	return k.runAct(a)
+	return k.runAct(a, &b, ok)
 }
 
 func cmdClose(k *K, args []string) error {
-	a, av, err := k.newAct("close", args, []string{"--why"}, 1)
-	if err != nil {
-		return err
+	var b blocks
+	a, av, ok := k.newAct(&b, "close", args, []string{"--why"}, 1)
+	if ok {
+		ok, _ = b.keep(need(av, "close", "--why"))
 	}
-	if err := need(av, "close", "--why"); err != nil {
-		return err
+	if ok {
+		a.why = av.one("--why")
 	}
-	a.why = av.one("--why")
-	return k.runAct(a)
+	return k.runAct(a, &b, ok)
 }

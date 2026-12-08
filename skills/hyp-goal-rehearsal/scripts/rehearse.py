@@ -781,6 +781,9 @@ def cmd_scratch(a):
             raise Fail(2, f"--store {a.store} is not a folder")
         shutil.copytree(a.store, store, symlinks=True)
         print(f"The scratch store starts as a copy of {a.store}.")
+    else:
+        # A store is a folder that holds an events folder, as hyp init makes it.
+        os.makedirs(os.path.join(store, "events"), exist_ok=True)
     try:
         return scratch(a, judge, store, kinds, h0_switches)
     finally:
@@ -1152,7 +1155,7 @@ def verdict_of(row):
     m = ROW_VERDICT.match(row)
     if m:
         return m.group(1)
-    return "refused" if row.startswith("refused:") else None
+    return "refused" if row.startswith(("refused:", "hyp: ")) else None
 
 
 def norm(row):
