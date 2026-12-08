@@ -313,6 +313,43 @@ class Rehearse(unittest.TestCase):
         self.assertIn("No input of 3 separates t-name and t-name2.", out)
         self.assertFalse(os.path.exists(os.path.join(self.toy, "found-name")))
 
+    def test_one_choice_holds_several_switched_builds(self):
+        code, out = self.run_script("switch", "trial", "s-yo", "--file", "greet.sh",
+                                    "--old", 'echo "hi, $name"', "--new", 'echo "yo, $name"')
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("probe", "probe-two", "--look", "sh greet.sh", "--input", "name=inputs/1")
+        self.assertEqual(code, 0, out)
+        # Two switched builds of one name cannot both be picked by it.
+        code, out = self.run_script("choice", "--judge", self.judge, "--examples", "probe-two", "--trial", "trial",
+                                    "--switched", "s-hey", "--switched", "s-hey", "--h0", "h0", "--out", "dup.json",
+                                    "--question", "Which word starts the greeting?")
+        self.assertEqual(code, 2, out)
+        self.assertFalse(os.path.exists(os.path.join(self.toy, "dup.json")))
+        code, out = self.run_script("choice", "--judge", self.judge, "--examples", "probe-two", "--trial", "trial",
+                                    "--switched", "s-hey", "--switched", "s-yo", "--h0", "h0", "--out", "two.json",
+                                    "--question", "Which word starts the greeting?")
+        self.assertEqual(code, 0, out)
+        self.assertIn("  build:   output: hi, Ann\n  s-hey:   output: hey, Ann\n", out)
+        self.assertIn("  build:   output: hi, Ann\n  s-yo:   output: yo, Ann\n", out)
+        rec = json.loads(read(os.path.join(self.toy, "two.json")))
+        self.assertEqual(rec["change"], ["greet.sh:4", '< echo "hi, $name"', '> echo "hey, $name"'])
+        self.assertEqual([x["key"] for x in rec["more"]], ["C"])
+        self.assertEqual(rec["more"][0]["change"], ["greet.sh:4", '< echo "hi, $name"', '> echo "yo, $name"'])
+        code, out = self.run_script("page", "--goal", "greet", "--app", "greet", "--out", "two.html", "two.json")
+        self.assertEqual(code, 0, out)
+        self.assertIn("choice 1, s-hey: rows that differ apart from hashes and Goal names: 1\n", out)
+        self.assertIn("choice 1, s-yo: rows that differ apart from hashes and Goal names: 1\n", out)
+        page = read(os.path.join(self.toy, "two.html"))
+        # One number holds both switched builds, side by side with build, each named as a pick names it.
+        self.assertEqual(len(re.findall(r'<section class="q"', page)), 1)
+        for name in ("s-hey", "s-yo"):
+            self.assertIn(f"{name} · switched build", page)
+            self.assertIn(f"<dt>switched build</dt><dd><b>{name}</b></dd>", page)
+        self.assertEqual(len(re.findall(r'<pre class="kb">', page)), 2)
+        ka = re.search(r'<pre class="ka">(.*?)</pre>', page, flags=re.S).group(1)
+        self.assertIn("output: <mark>hi,</mark> Ann", ka)
+        self.assertIn("output: <mark>yo,</mark> Ann", page)
+
     def test_search_pair_pick_and_page(self):
         code, out = self.run_script("search", "--judge", self.judge, "--look", "sh greet.sh",
                                     "--input-path", "name", "--inputs", "inputs",

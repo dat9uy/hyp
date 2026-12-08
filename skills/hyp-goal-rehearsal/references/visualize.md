@@ -15,10 +15,11 @@ The page holds no pick and no lean.
 
 ## The builds
 
-Each choice shows the output of three builds, each by its name:
+Each choice shows the output of these builds, each by its name:
 
 - **`build`** replies as the Goal wants now.
-- **A switched build** is `build` with one source change, such as `s2`.
+- **A switched build** is `build` with one source change, such as `s2`. A choice holds one
+  for each other output of its question.
 - **H0** is the Goal's starting build.
 
 Get them first.
@@ -82,18 +83,20 @@ the same on both builds, with each row that differs.
    repeats an earlier value and the other shows a new one. A mark on such a value alone is
    no consequence. A row unlike its partner is marked whole. With fewer calls, the row of
    the choice stands out.
-2. **Run `rehearse.py choice`** for each switched build that replies otherwise. `--trial`
-   is `build`. `--question` asks at the level of the want, as `SKILL.md` says. `--note`
+2. **Run `rehearse.py choice`** once for each question. Give it `--switched` once for each
+   switched build that answers that question otherwise. The page sets them side by side
+   under one number, so the owner picks among all of them at once. Never give one question
+   two numbers. `--trial` is `build`. `--question` asks at the level of the want, as `SKILL.md` says. `--note`
    gives the consequence: what a reader or a later act does differently. Each fact in it
    is a row that one build replies with and the other does not, as "Ask only with a
    consequence" says. Give `--spec DIR` when the app has a look that reads its own words,
-   as "Names" says. When two switched builds of one choice reply alike, run `choice` for
-   one, and name the other in `--note`.
+   as "Names" says. When two switched builds of one question reply alike, give `choice`
+   one of them, and name the other in `--note`.
 
    `choice` gives the count of rows that differ apart from hashes and Goal names, and each
    such row. A count of 0 means that the choice has no consequence. Then change the input
-   as step 1 says, or send the choice to the builder. `choice` also gives the name of the
-   switched build, and the result of `--spec`.
+   as step 1 says, or send the choice to the builder. `choice` gives the count, the name
+   and the result of `--spec` for each switched build.
 3. **Write the page** with `rehearse.py page`, and with `--pr N` for a pull request. It
    numbers the choices in the order of the choice files that you give it. Keep that order:
    the place writes the page again from the same files. `page` gives the count and the name
@@ -106,6 +109,10 @@ the same on both builds, with each row that differs.
 
 When the owner changes the method, write the page again at once, in the new method. Do
 not add a question about the change to the old page.
+
+When you make another switched build for a question on the page, add it to that
+question's choice, and write the page again. Show the owner its rows only on the page,
+never only in chat.
 
 ## Done when
 
