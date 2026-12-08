@@ -23,7 +23,9 @@ patch that makes it from H0.
 
 1. **Draft the words and lines with the owner.** Take the words from what the owner said
    yes to. Write one line for each part the owner accepted, and cite the decision. A part
-   that H0 lacks is a gap line; a part that H0 already does is a guard line. The owner
+   that H0 lacks is a gap line; a part that H0 already does is a guard line. Sort each fact
+   of a part, not only the part. A part with a fact that H0 lacks and a fact that H0 shows
+   becomes two lines, a gap line and a guard line, before the first probe. The owner
    keeps or edits each line. Then write one probe for each line with `rehearse.py probe DIR
    --key line-N/NAME`: its inputs, its `do` steps and one `look`, and no check. A `do` step
    sets up a state, such as an add before a status. A probe needs no `do` when its `look`
@@ -149,9 +151,26 @@ patch that makes it from H0.
    store's first act. Give `scratch` the same flags as the owner's add.
 7. **Give the owner the add command.** The scratch gives the Goal's name from the reply of
    its add. The name holds only for the exact add: the same words, lines, examples, base,
-   hyp and flags. Give the owner `HYP_STORE=~/.hyp HYP_ACTOR=owner ./judge/hyp add` with
-   the scratch's arguments, its examples in a folder that stays, and each check as the cut
-   wrote it. The owner makes the add in `~/.hyp` at once. You never make it.
+   hyp and flags. Write `HYP_STORE=~/.hyp HYP_ACTOR=owner ./judge/hyp add` into `add.sh`
+   in the scratch folder, with the scratch's arguments, its examples in a folder that
+   stays, and each check as the cut wrote it. The script starts at the repository root,
+   as step 6 says. Name it by its absolute path in your message, because the owner's
+   shell may stand in another folder.
+
+   Each result row of the add's reply ends with the whole text of its check. On a gap
+   line, each such row is a failure that guard Kind needs, and its text repeats the checks
+   page. So the script keeps the whole reply in `add-reply.txt`, shows each row up to its
+   `judge=` hash, and exits with hyp's code:
+   ```sh
+   D=$(cd "$(dirname "$0")" && pwd)
+   cd ROOT || exit 3
+   HYP_STORE=~/.hyp HYP_ACTOR=owner "$D/judge/hyp" add ARGS >"$D/add-reply.txt" 2>&1
+   s=$?
+   sed 's/\(judge=[0-9a-f]*\): .*/\1/' "$D/add-reply.txt"
+   exit $s
+   ```
+   ROOT is the absolute path of the repository root. The owner makes the add in `~/.hyp`
+   at once. You never make it.
 
 After the add, the Goal is open. Its choices go to `references/visualize.md`, and its
 picks, hits and finer examples to `references/place.md`.
@@ -173,6 +192,8 @@ picks, hits and finer examples to `references/place.md`.
 - With a want item: each line cites its part's ids, and each probe of a needed want was
   met on H0.
 - Each pick that the checks hold reached the owner on the picks page before the scratch add.
+- Your message names `add.sh` by its absolute path. The script shows each row up to its
+  `judge=` hash, keeps the whole reply in `add-reply.txt`, and exits with hyp's code.
 - Your message names each reply that this Goal and an open Goal both change, with the try
   or the line that shows it. Otherwise it says that no try and no line shows one.
 - Your message gives the owner one add command, with the base as a commit hash and the

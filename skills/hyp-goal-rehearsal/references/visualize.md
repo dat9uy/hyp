@@ -90,16 +90,19 @@ page then states whether that reply is the same on both builds, with each row th
    repeats an earlier value and the other shows a new one. A mark on such a value alone is
    no consequence. A row unlike its partner is marked whole. With fewer calls, the row of
    the choice stands out.
-2. **Run `rehearse.py choice`** once for each question. Give it `--switched` once for each
-   switched build that answers that question otherwise. The page sets them side by side
-   under one number, so the owner picks among all of them at once. Never give one question
-   two numbers. `--trial` is `build`. `--question` asks at the level of the want, as `SKILL.md` says. `--note`
-   gives the consequence: what a reader or a later act does differently. Each fact in it
-   is a row that one build replies with and the other does not, as "Ask only with a
-   consequence" says. Give `--spec DIR` when the app has a look that reads its own words,
-   as "Names" says. For a variant, also give `--checks ./ex-ID` for each example of the
-   Goal. When two switched builds of one question reply alike, give `choice` one of them,
-   and name the other in `--note`.
+2. **Run `rehearse.py choice`** once for each question. Write the calls into one script,
+   because zsh does not split a variable into words. Start the script with `rm -f` of its
+   choice files, because `choice` refuses an output file that exists. `pick` writes into
+   that file too, so a rerun drops each pick that the file held. Give `choice` `--switched`
+   once for each switched build that answers that question otherwise. The page sets them
+   side by side under one number, so the owner picks among all of them at once. Never give
+   one question two numbers. `--trial` is `build`. `--question` asks at the level of the
+   want, as `SKILL.md` says. `--note` gives the consequence: what a reader or a later act
+   does differently. Each fact in it is a row that one build replies with and the other
+   does not, as "Ask only with a consequence" says. Give `--spec DIR` when the app has a
+   look that reads its own words, as "Names" says. For a variant, also give
+   `--checks ./ex-ID` for each example of the Goal. When two switched builds of one question reply
+   alike, give `choice` one of them, and name the other in `--note`.
 
    `choice` gives the count of rows that differ apart from hashes and Goal names, and each
    such row. A count of 0 means that the choice has no consequence. Then change the input
