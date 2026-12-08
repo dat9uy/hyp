@@ -574,6 +574,32 @@ class Rehearse(unittest.TestCase):
         self.assertIn("  line-1/calls: hi, Ann\n    | done\n    fails on: H0, pc-fin\n", out)
         self.assertIn("mismatches: none", out)
 
+    def test_choice_force_replaces_a_choice_file_and_names_its_dropped_pick(self):
+        code, out = self.run_script("probe", "fc-probe", "--look", "sh greet.sh", "--input", "name=inputs/1")
+        self.assertEqual(code, 0, out)
+        args = ("choice", "--judge", self.judge, "--examples", "fc-probe", "--trial", "trial",
+                "--switched", "s-hey", "--h0", "h0", "--out", "fc.json", "--question", "Which word starts it?")
+        code, out = self.run_script(*args)
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("pick", "fc.json", "--words", "hey")
+        self.assertEqual(code, 0, out)
+        # A rerun refuses the file that exists, and names the flag that replaces it.
+        code, out = self.run_script(*args)
+        self.assertEqual(code, 2, out)
+        self.assertIn("fc.json exists; give --force to try the choice again", out)
+        self.assertEqual(json.loads(read(os.path.join(self.toy, "fc.json")))["pick"], "hey")
+        # --force replaces it, and names the pick that the old file held.
+        code, out = self.run_script(*args, "--force")
+        self.assertEqual(code, 0, out)
+        self.assertIn("wrote fc.json\ndropped pick: hey\n", out)
+        self.assertIsNone(json.loads(read(os.path.join(self.toy, "fc.json")))["pick"])
+        # --force replaces only a choice file.
+        write(os.path.join(self.toy, "notes.json"), "{}\n")
+        code, out = self.run_script(*args[:-4], "--out", "notes.json", "--question", "Which word starts it?", "--force")
+        self.assertEqual(code, 2, out)
+        self.assertIn("notes.json is not a choice file", out)
+        self.assertEqual(read(os.path.join(self.toy, "notes.json")), "{}\n")
+
     def test_choice_and_page_name_a_switched_build_by_its_call(self):
         for dst, old, new in (("pn-word", 'echo "no name"', 'echo "name missing"'),
                               ("pn-rule", "hi needs a name", "hi takes a name")):
