@@ -79,10 +79,24 @@ its source change.
     lists each part that is free for the builder or not checked, and the owner's answers.
     The owner edits or removes checks there. A placed example cannot change: an edited
     check is a new example to place, and the old one is withdrawn.
-12. **Give the owner the commands.** Only the owner places and withdraws in `~/.hyp`. Give
-    the place command, with the examples in a folder that stays, and each withdraw
-    command. Status then reads `open no candidate` until the owner starts the `/goal`
-    request again, and the builder runs the new examples.
+12. **Give the owner the commands.** Only the owner places and withdraws in `~/.hyp`.
+    Write the place command, with the examples in a folder that stays, and then each
+    withdraw command into `place.sh` in the scratch folder. Name it by its absolute path,
+    as step 7 of `references/add.md` says for `add.sh`. A place writes result rows too, so
+    the script keeps the whole reply in `place-reply.txt` and shows each row up to its
+    `judge=` hash. It stops at the first command that exits otherwise than 0:
+    ```sh
+    D=$(cd "$(dirname "$0")" && pwd)
+    cd ROOT || exit 3
+    { HYP_STORE=~/.hyp HYP_ACTOR=owner "$D/judge/hyp" place NAME --examples DIR &&
+      HYP_STORE=~/.hyp HYP_ACTOR=owner "$D/judge/hyp" withdraw NAME line-N/KEY --why TEXT
+    } >"$D/place-reply.txt" 2>&1
+    s=$?
+    sed 's/\(judge=[0-9a-f]*\): .*/\1/' "$D/place-reply.txt"
+    exit $s
+    ```
+    Status then reads `open no candidate` until the owner starts the `/goal` request
+    again, and the builder runs the new examples.
 
 When a line must change, the owner closes the Goal and adds a new one with `--after` the
 old add. `rehearse.py scratch` has no `--after`: rehearse that add by hand on a copy.
@@ -96,5 +110,7 @@ old add. `rehearse.py scratch` has no `--after`: rehearse that add by hand on a 
 - Each example failed or was met on H0 as its kind says.
 - The place on the copy gave no refusal, and so did each withdraw of a coarse example
   that it replaces.
-- Your message gives the checks page, the place command and each withdraw command, with
-  the examples in a folder that stays.
+- Your message gives the checks page and `place.sh` by its absolute path. The script holds
+  the place command and each withdraw command, with the examples in a folder that stays.
+  It shows each row up to its `judge=` hash, keeps the whole reply in `place-reply.txt`,
+  and stops at the first command that exits otherwise than 0.

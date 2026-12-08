@@ -59,7 +59,7 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       --list FILE gives --trial, --base, --switch and --h0-switch.
   choice --judge HYP --examples DIR --trial BUILD [--switched BUILD]... --h0 BUILD
        --question TEXT [--note TEXT] [--spec DIR] [--checks DIR]... [--of TEXT]
-       --out CHOICE.json
+       --out CHOICE.json [--force]
       Try one draft on build, each switched build and H0, and keep their
       replies and each change. --trial is `build`: the build that replies as
       the Goal wants now. Give --switched once for each other output of one
@@ -88,6 +88,9 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       `build` and it apart from hashes and Goal names, and each such row. A row that
       differs only in how its values repeat counts as no difference. A count
       of 0 gives a warning: the choice has no consequence. It does not refuse.
+      --force replaces an earlier choice file at --out, and names the pick
+      that it held as dropped. It refuses a file that is not a choice file.
+      Without it, a file at --out exits 2.
   pick CHOICE.json --words TEXT
       Keep the owner's answer, as given, in the choice file.
   page --goal NAME [--app NAME] [--pr N] --out PAGE.html CHOICE.json...
@@ -916,8 +919,11 @@ def change(a, b):
 
 def cmd_choice(a):
     judge = judge_path(a.judge)
+    dropped = None
     if os.path.lexists(a.out):
-        raise Fail(2, f"{a.out} exists; remove it to try the choice again")
+        if not a.force:
+            raise Fail(2, f"{a.out} exists; give --force to try the choice again")
+        dropped = load_choice(a.out).get("pick")  # refuses a file that is not a choice file
     if not os.path.isdir(a.examples):
         raise Fail(2, f"{a.examples} is not a folder")
     if a.checks and not a.spec:
@@ -977,6 +983,8 @@ def cmd_choice(a):
         if x["lines"] is not None:
             print("checks that name its row: " + (", ".join(x["lines"]) or "none"))
     print(f"wrote {a.out}")
+    if dropped:
+        print(f"dropped pick: {dropped}")
 
 
 def call_name(judge, draft, sides, trial, switched, key="B"):
@@ -1710,6 +1718,7 @@ def main(argv=None):
     p.add_argument("--note", default="")
     p.add_argument("--spec", help="a probe folder whose look reads the app's own words, such as hyp spec")
     p.add_argument("--of", default="", help="the pick this choice follows from, when it is a consequence of one")
+    p.add_argument("--force", action="store_true", help="replace an earlier choice file at --out; its pick is dropped")
     p.add_argument("--checks", action="append", default=[],
                    help="an examples folder of the Goal, once for each; needs --spec")
     p.set_defaults(func=cmd_choice)

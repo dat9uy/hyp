@@ -91,9 +91,9 @@ page then states whether that reply is the same on both builds, with each row th
    no consequence. A row unlike its partner is marked whole. With fewer calls, the row of
    the choice stands out.
 2. **Run `rehearse.py choice`** once for each question. Write the calls into one script,
-   because zsh does not split a variable into words. Start the script with `rm -f` of its
-   choice files, because `choice` refuses an output file that exists. `pick` writes into
-   that file too, so a rerun drops each pick that the file held. Give `choice` `--switched`
+   because zsh does not split a variable into words. A rerun needs `--force`, because
+   `choice` refuses an output file that exists. `pick` writes into that file too, so
+   `--force` drops the pick that the file held, and names it. Give `choice` `--switched`
    once for each switched build that answers that question otherwise. The page sets them
    side by side under one number, so the owner picks among all of them at once. Never give
    one question two numbers. `--trial` is `build`. `--question` asks at the level of the
