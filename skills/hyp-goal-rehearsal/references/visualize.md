@@ -39,18 +39,19 @@ Get them first.
    changes one row of the app's spec". Run `rehearse.py scratch` with them. A variant
    with no land row fails a check, so its row is pinned. A land row that names a variant
    marks a choice. Write a draft of each example of the Goal with `rehearse.py probe`, from
-   its `do` steps and its look. Run `rehearse.py choice` with each draft, and with
-   `--spec DIR`. The spec rows must differ in the variant's row only. The first draft with
+   its `do` steps and its look. Run `rehearse.py choice` with each draft, with `--spec DIR`,
+   and with `--checks ./ex-ID` for each example of the Goal. The spec rows must differ in the variant's row only. The first draft with
    a count above 0 gives the call of the choice. When each count is 0, list the variant's
    row as one that no example reaches.
 
 ## Names
 
 The page names each variant by its row first: the row of the spec that differs, as `build`
-and the variant reply it. `choice --spec DIR` finds it. Then comes the call: the
-`$ COMMAND` row of the first call whose rows differ from the rows of `build`. Then the page
-gives the first row of that call that moves, with the row of `build` in its place. The
-source change comes under them. Another switched build starts at its call. Rows compare
+and the variant reply it. `choice --spec DIR` finds it. Beside the row, the page names each
+example whose check holds the row's name, as `choice --checks` finds them. Then comes the
+call: the `$ COMMAND` row of the first call whose rows differ from the rows of `build`. Then
+the page gives the first row of that call that moves, with the row of `build` in its place.
+The source change comes under them. Another switched build starts at its call. Rows compare
 apart from hashes and Goal names, as the count of `choice` does.
 
 - A run decides each part of the name, never your reading. `choice` finds it from the
@@ -125,7 +126,8 @@ never only in chat.
   example reaches.
 - Each choice shows a consequence that a run shows. A choice with none went to the
   builder, as "Ask only with a consequence" says.
-- Each choice names a variant by its row first. Each choice names its switched build by its
+- Each choice names a variant by its row first, with the examples that `choice --checks`
+  found beside it. Each choice names its switched build by its
   call, its first moved row and its source change, as `choice` found them.
 - When the app has a spec look, each choice holds the result of `choice --spec`.
 - The page holds no pick and no lean, and your message gives the pick form with no pick

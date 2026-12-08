@@ -111,8 +111,8 @@ Each rule below is the owner's. Do not drop or weaken one.
   places it then. No reviewer reads the code in a normal Goal run: a defect that no
   example catches comes back as a new Goal.
 - **A page names a variant by its row, then by its call.** The row comes first, as `build`
-  and the variant reply it. Then the page gives the call, its first row that moves, and the
-  source change. Another switched build, such as a wording that the owner names, starts at
+  and the variant reply it. Beside it, the page names each example whose check names that
+  row. Then the page gives the call, its first row that moves, and the source change. Another switched build, such as a wording that the owner names, starts at
   its call. A run decides each part of the name. `references/visualize.md` gives the rule.
 - **Words.** Never call a build "wrong" or "right". `build` is the build that replies as
   the Goal wants now. With `#N` it is the candidate of the pull request, and otherwise the

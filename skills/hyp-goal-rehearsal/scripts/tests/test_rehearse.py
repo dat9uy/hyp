@@ -618,11 +618,24 @@ class Rehearse(unittest.TestCase):
                       "  first moved row: 'name missing' on pn-word, 'no name' on build\n", out)
         # A run decides whether the spec look's reply is the same on both builds.
         self.assertIn("spec look sh app.sh spec: the same rows on pn-word and on build\n", out)
+        # The Goal's examples: one check holds the rule row that pn-rule changes, one holds another row.
+        write(os.path.join(self.toy, "pn-checks", "line-2", "rule-words.txtar"),
+              "-- words --\nThe rule row of hi.\n-- look --\nsh app.sh spec\n-- see --\nrule hi/1: hi needs a name\n")
+        write(os.path.join(self.toy, "pn-checks", "line-1", "greet.txtar"),
+              "-- words --\nA greeting.\n-- look --\nsh app.sh hi Ann\n-- see --\nhi, Ann\n")
+        code, out = self.run_script("choice", "--judge", self.judge, "--examples", "pn-probe", "--trial", "app/trial",
+                                    "--switched", "pn-rule", "--h0", "app/h0", "--checks", "pn-checks",
+                                    "--question", "Which words does the rule row hold?", "--out", "pn-none.json")
+        self.assertEqual(code, 2, out)
+        self.assertIn("--checks needs --spec", out)
         code, out = self.run_script("choice", "--judge", self.judge, "--examples", "pn-probe", "--trial", "app/trial",
                                     "--switched", "pn-rule", "--h0", "app/h0", "--spec", "pn-spec",
+                                    "--checks", "pn-checks",
                                     "--question", "Which words does the rule row hold?", "--out", "pn-rule.json")
         self.assertEqual(code, 0, out)
         self.assertIn("name, pn-rule: no call moves apart from hashes and Goal names\n", out)
+        # A check names the changed row when it holds the row's name, the words before its colon.
+        self.assertIn("checks that name its row: line-2/rule-words\n", out)
         self.assertIn("spec look sh app.sh spec: other rows on pn-rule than on build\n"
                       "  build: rule hi/1: hi needs a name\n  pn-rule: rule hi/1: hi takes a name\n", out)
         rec = json.loads(read(os.path.join(self.toy, "pn-word.json")))
@@ -641,7 +654,9 @@ class Rehearse(unittest.TestCase):
         second = " ".join(visible(sections[1]).split())
         # A variant leads with its row of the spec, as build and the variant reply it, then its call.
         self.assertIn("switched build pn-rule row of sh app.sh spec : build: rule hi/1: hi needs a name "
-                      "pn-rule: rule hi/1: hi takes a name call No call moves apart from hashes and Goal names.", second)
+                      "pn-rule: rule hi/1: hi takes a name checks that name it line-2/rule-words "
+                      "call No call moves apart from hashes and Goal names.", second)
+        self.assertNotIn("checks that name it", first)
         self.assertNotIn("other rows on pn-rule", second)
 
     def test_choice_takes_h0_in_place_of_a_switched_build(self):

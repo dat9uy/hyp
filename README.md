@@ -120,7 +120,7 @@ The drafting goes on in your store, by place and withdraw. A rehearsal shows wha
 - A variant is a switched build whose `hyp spec` differs from the trial build's in one row. The agent makes one for each row that the trial build adds or words otherwise than H0.
 - A variant can keep every line and give another reply. Its land row names a build your examples do not separate.
 - For such a variant, the agent compares the replies of your examples on both builds. It shows you the first call whose rows move, as `hyp try` shows them.
-- The agent names each variant by its row first, as both builds reply it. Then it gives that call: the `$ COMMAND` row whose reply rows move. Then it gives the first moved row, and the source change.
+- The agent names each variant by its row first, as both builds reply it. Beside the row, the page names each example whose check names that row. Then it gives that call: the `$ COMMAND` row whose reply rows move. Then it gives the first moved row, and the source change.
 - When no call of your examples moves, no example reaches that row. The pull request lists it.
 - You pick the reply you want, and a check cut from it becomes an example. You place it, and withdraw each coarse example that it replaces.
 - Lines are fixed at the add. When a line must change, close the Goal, and add the new one with `--after` the old add.

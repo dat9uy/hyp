@@ -62,7 +62,8 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       Try one probe for each file of --inputs on both builds. Write the first
       probe whose reply differs in more than hashes and Goal names to --out.
   choice --judge HYP --examples DIR --trial BUILD [--switched BUILD]... --h0 BUILD
-       --question TEXT [--note TEXT] [--spec DIR] [--of TEXT] --out CHOICE.json
+       --question TEXT [--note TEXT] [--spec DIR] [--checks DIR]... [--of TEXT]
+       --out CHOICE.json
       Try one draft on build, each switched build and H0, and keep their
       replies and each change. --trial is `build`: the build that replies as
       the Goal wants now. Give --switched once for each other output of one
@@ -82,6 +83,11 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       --spec DIR is a probe folder whose look reads the app's own words,
       such as `hyp spec`. A try of it on both builds decides whether that
       reply is the same on the switched build and on build.
+      --checks DIR is an examples folder of the Goal, given once for each.
+      It needs --spec. For a variant, the page names each example with a
+      check row that holds the name of a changed spec row, then its colon.
+      The name is the words between the row's kind and its first colon,
+      such as Point in `guard Point: ...` or store/3 in `rule store/3: ...`.
       Give, for each switched build, the count of rows that differ between
       `build` and it apart from hashes and Goal names, and each such row. A row that
       differs only in how its values repeat counts as no difference. A count
@@ -969,6 +975,11 @@ def cmd_choice(a):
         raise Fail(2, f"{a.out} exists; remove it to try the choice again")
     if not os.path.isdir(a.examples):
         raise Fail(2, f"{a.examples} is not a folder")
+    if a.checks and not a.spec:
+        raise Fail(2, "--checks needs --spec: a check names a row of the spec look")
+    for d in a.checks:
+        if not os.path.isdir(d):
+            raise Fail(2, f"--checks {d} is not a folder")
     out, _ = hyp(judge, ["version"])
     version = out.split()
     sides = {}
@@ -993,16 +1004,17 @@ def cmd_choice(a):
     draft = draft_files(a.examples)
 
     def alt(key, build):
+        spec = spec_of(judge, a.spec, a.trial, build) if a.spec else None
         return {"key": key, "change": change(a.trial, build) if switched else [],
-                "name": call_name(judge, draft, sides, a.trial, build, key),
-                "spec": spec_of(judge, a.spec, a.trial, build) if a.spec else None}
+                "name": call_name(judge, draft, sides, a.trial, build, key), "spec": spec,
+                "lines": naming_checks(a.checks, spec) if a.checks and not spec["same"] else None}
     alts = [alt(k, b) for k, b in zip(keys, switched)] or [alt("B", a.h0)]
     # The first switched build keeps the fields of a choice file with one; each other one goes in more.
     first = alts[0]
     rec = {"question": a.question, "note": a.note, "of": a.of or None, "pick": None,
            "judge": version[1] if len(version) > 1 else None,
            "draft": draft, "change": first["change"], "sides": sides,
-           "name": first["name"], "spec": first["spec"], "more": alts[1:]}
+           "name": first["name"], "spec": first["spec"], "lines": first["lines"], "more": alts[1:]}
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=1, ensure_ascii=False)
         f.write("\n")
@@ -1016,6 +1028,8 @@ def cmd_choice(a):
         print(name_text(x["name"], names, k))
         if x["spec"]:
             print(spec_text(x["spec"], names, k))
+        if x["lines"] is not None:
+            print("checks that name its row: " + (", ".join(x["lines"]) or "none"))
     print(f"wrote {a.out}")
 
 
@@ -1053,6 +1067,35 @@ def spec_of(judge, folder, trial, switched):
     cut = lambda rs: [r[len("  output: "):] for r in rs]
     return {"look": "; ".join(look_of(f["text"]) for f in files), "same": n == 0,
             "build": cut(ra), "switched": cut(rb)}
+
+
+# The name of a spec row: the words between its kind and its first colon, such as Point or store/3.
+ROW_NAME = re.compile(r"^\S+ ([^:]+):")
+
+
+def check_rows(text):
+    """The rows of each check section of an example."""
+    out, keep = [], False
+    for s in text.splitlines():
+        if HEADER.match(s):
+            keep = s.strip()[3:-3] in CHECK_SECTIONS
+        elif keep:
+            out.append(s)
+    return out
+
+
+def naming_checks(folders, spec):
+    """Each example, as line-N/KEY, with a check row that holds the name of a changed spec row,
+    then its colon. A row that names a state with no colon after it is not found."""
+    names = {m.group(1) for r in spec["build"] + spec["switched"] for m in [ROW_NAME.match(r)] if m}
+    pats = [re.compile(r"(?:^|\s)" + re.escape(n) + ":") for n in sorted(names)]
+    found = set()
+    for folder in folders:
+        for f in draft_files(folder):
+            m = re.search(r"(line-\d+/[^/]+)\.txtar$", f["path"])
+            if m and any(p.search(r) for r in check_rows(f["text"]) for p in pats):
+                found.add(m.group(1))
+    return sorted(found)
 
 
 def spec_text(spec, names, key="B"):
@@ -1375,7 +1418,8 @@ def side_names(rec):
 def alts_of(rec):
     """Each switched build of a choice, in order: its key, change, name and spec result.
     A choice file with one switched build holds only the first; more holds each other one."""
-    first = {"key": "B", "change": rec["change"], "name": rec_name(rec), "spec": rec.get("spec")}
+    first = {"key": "B", "change": rec["change"], "name": rec_name(rec), "spec": rec.get("spec"),
+             "lines": rec.get("lines")}
     return [first] + rec.get("more", [])
 
 
@@ -1562,6 +1606,9 @@ def alt_block(rec, alt, names):
         w.append(f"<dt>row</dt><dd>of <code>{esc(spec['look'])}</code>:<pre>"
                  + esc("\n".join([f"build: {r}" for r in spec["build"]] + [f"{names[key]}: {r}" for r in spec["switched"]]))
                  + "</pre></dd>")
+    if alt.get("lines") is not None:
+        w.append("<dt>checks that name it</dt><dd>"
+                 + (esc(", ".join(alt["lines"])) or "no check of the Goal names it") + "</dd>")
     if not nm:
         w.append("<dt>call</dt><dd>No call moves apart from hashes and Goal names.</dd>")
     else:
@@ -1721,6 +1768,8 @@ def main(argv=None):
     p.add_argument("--note", default="")
     p.add_argument("--spec", help="a probe folder whose look reads the app's own words, such as hyp spec")
     p.add_argument("--of", default="", help="the pick this choice follows from, when it is a consequence of one")
+    p.add_argument("--checks", action="append", default=[],
+                   help="an examples folder of the Goal, once for each; needs --spec")
     p.set_defaults(func=cmd_choice)
 
     p = sub.add_parser("pick")
