@@ -22,17 +22,19 @@ var commands []*command
 
 func init() {
 	commands = []*command{
-		{"add", "owner", []string{"Owner acts", "Known hyp", "form", "name", "Lines", "Kind"}, "keeps H0; writes add and result events",
+		{"init", "anyone", nil, "makes a new store: a new folder that holds an empty events folder; writes no event; prints nothing",
+			"hyp init ./DIR", cmdInit},
+		{"add", "owner", []string{"Owner acts", "Known hyp", "name", "Lines", "Kind"}, "reads its examples folder and a BUILD folder before any check; keeps H0; writes add and result events",
 			"hyp add --base BUILD --words TEXT --line KIND:TEXT [--line KIND:TEXT]... --examples DIR [--after ID]... [--new-hyp]", cmdAdd},
-		{"place", "owner", []string{"Owner acts", "Known hyp", "name", "Not ended", "form", "Lines", "Adds only", "Kind"}, "writes place and result events",
+		{"place", "owner", []string{"Owner acts", "Known hyp", "name", "Not ended", "Lines", "Adds only", "Kind"}, "reads its examples folder before any check; writes place and result events",
 			"hyp place NAME --examples DIR [--after ID]... [--new-hyp]", cmdPlace},
 		{"withdraw", "owner", []string{"Owner acts", "Known hyp", "name", "key", "Not ended", "Lines"}, "writes a withdraw event",
 			"hyp withdraw NAME line-N/KEY --why TEXT [--after ID]... [--new-hyp]", cmdWithdraw},
-		{"run", "any actor", []string{"Known hyp", "name", "Not ended", "Stable"}, "writes result events",
+		{"run", "any actor", []string{"Known hyp", "name", "Not ended", "Stable"}, "reads a BUILD folder before any check; writes result events",
 			"hyp run NAME BUILD", cmdRun},
 		{"take", "any actor", []string{"Known hyp", "Stable"}, "copies from another store each result that an open Goal here holds; writes result events",
 			"hyp take DIR", cmdTake},
-		{"land", "owner", []string{"Owner acts", "Known hyp", "name", "Not ended", "Met"}, "runs nothing; keeps the build; writes a land event",
+		{"land", "owner", []string{"Owner acts", "Known hyp", "name", "Not ended", "Met"}, "reads a BUILD folder before any check; runs nothing; keeps the build; writes a land event",
 			"hyp land NAME BUILD [--after ID]... [--new-hyp]", cmdLand},
 		{"close", "owner", []string{"Owner acts", "Known hyp", "name", "Not ended"}, "writes a close event",
 			"hyp close NAME --why TEXT [--after ID]... [--new-hyp]", cmdClose},
@@ -100,8 +102,6 @@ func checkFn(name string) func(*actx) error {
 	switch name {
 	case "name":
 		return checkName
-	case "form":
-		return checkForm
 	case "key":
 		return checkKey
 	}
@@ -169,19 +169,21 @@ var Moves = []Move{
 
 var exits = [][2]string{
 	{"0", "done"},
-	{"1", "refused"},
-	{"2", "bad arguments; HYP_STORE or HYP_ACTOR not set when needed; or a BUILD or an ID that names nothing, or an ID that names more than one"},
+	{"1", "refused by a move, a guard or the store; a read of a name or an ID that the store does not hold"},
+	{"2", "bad arguments, a bad examples folder, or an empty BUILD folder or one with a file that is not regular; HYP_STORE or HYP_ACTOR not set when needed, or a path that holds no store; or a BUILD that names nothing, or an ID that names more than one"},
 	{"3", "the environment failed: sh or git missing; a store file hyp cannot write, read or decode; or two adds of one name"},
 }
 
 var rules = [][2]string{
 	{"print", "hyp prints only hashes, counts, its own words and the texts it was given, as given; never a clock value, a random value or a path it made"},
-	{"store", "the folder HYP_STORE names holds events, lists, kept builds and kept hyps; no file changes; take and clone carry results between stores"},
-	{"builds", "a build is a folder, a kept build or a commit, named by the hash of its files and their modes"},
+	{"calls", "a call names one command that help lists; it gives the arguments and flags of that command's usage line"},
+	{"store", "the folder HYP_STORE names holds events, lists, kept builds and kept hyps; a command that reads the store needs HYP_STORE, and hyp has no default store; HYP_STORE, and the DIR of a take, name a store that hyp made, and hyp init ./DIR makes one; no file changes; take and clone carry results between stores"},
+	{"new", "init, get and clone write a new folder, and refuse a path that exists"},
+	{"builds", "a build is a folder, a kept build or a commit, named by the hash of its files and their modes; a folder build holds one file or more, and each is a regular file"},
 	{"examples", "each check gets its own verdict on the output; a see holds when its text is in the output as whole words, a never see when it is not, and a see only when the output is its text and one newline"},
 	{"words", "a word is a run of letters, digits, _ and -"},
 	{"output", "a do step that exits 0 adds nothing to the output; a do step that exits other than 0 adds its lines and exit N; the look adds its lines and exit N last"},
-	{"form", "an example has one words section, inputs, at most one point, at most one do, one look of one line, and its checks: see, never see and see only; some output could meet it; an add or a place refuses an example with no check"},
+	{"form", "an examples folder holds only files line-N/KEY.txtar; an example has one words section, inputs, at most one point, at most one do, one look of one line, and its checks: see, never see and see only; some output could meet it; an add or a place refuses an example with no check"},
 	{"hashes", "a pair hash names the inputs, the point, the do and the look; a check hash names the check's kind and text; the words stay out of both"},
 	{"names", "an add takes no name; it names its Goal by the proquint of the first 4 bytes of the sha256 of its add event, with the name empty; that name must be one no Goal has, open or ended; the add line prints it; every other act, and status NAME, needs a Goal of that name"},
 	{"candidates", "a candidate is a build other than H0 with a met verdict on every check of every example the Goal holds, and no failed verdict on any"},

@@ -68,6 +68,7 @@ type exitError struct {
 	code   int
 	msg    string
 	stdout bool
+	rule   string // the spec row, as rule NAME/N, that the reply prints after msg
 }
 
 func (e *exitError) Error() string { return e.msg }
@@ -76,8 +77,25 @@ func refused(format string, a ...any) error {
 	return &exitError{code: 1, msg: "refused: " + fmt.Sprintf(format, a...)}
 }
 
-func badArg(format string, a ...any) error {
-	return &exitError{code: 2, msg: "hyp: " + fmt.Sprintf(format, a...)}
+// refusedBy is a refusal that names the rule it follows.
+func refusedBy(rule, format string, a ...any) error {
+	return &exitError{code: 1, msg: "refused: " + fmt.Sprintf(format, a...), rule: rule}
+}
+
+// badArg is a bad call. It names the rule the call breaks.
+func badArg(rule, format string, a ...any) error {
+	return &exitError{code: 2, msg: "hyp: " + fmt.Sprintf(format, a...), rule: rule}
+}
+
+// ruleRow gives the row of hyp spec that names rule, as rule NAME/N.
+func ruleRow(rule string) string {
+	pre := "rule " + rule + ": "
+	for _, l := range strings.Split(Spec(), "\n") {
+		if strings.HasPrefix(l, pre) {
+			return l
+		}
+	}
+	panic("no spec row " + pre)
 }
 
 func envFail(format string, a ...any) error {
@@ -92,13 +110,13 @@ func (k *K) Main(args []string) int {
 	var err error
 	switch {
 	case len(args) == 0:
-		err = badArg("no command; see hyp help")
+		err = badArg("calls/1", "no command; see hyp help")
 	case args[0] == "--help":
 		err = cmdHelp(k, args[1:])
 	default:
 		c := findCommand(args[0])
 		if c == nil {
-			err = badArg("%s is not a command; see hyp help", args[0])
+			err = badArg("calls/1", "%s is not a command; see hyp help", args[0])
 		} else {
 			err = c.run(k, args[1:])
 		}
@@ -135,6 +153,9 @@ func (k *K) Main(args []string) int {
 		toOut(p)
 	}
 	if ee != nil && ee.msg != "" {
+		if ee.rule != "" {
+			ee.msg += "\n" + ruleRow(ee.rule)
+		}
 		if ee.stdout {
 			toOut(ee.msg)
 		} else {
@@ -181,14 +202,14 @@ func parseArgs(args []string, valued, flags []string) (*argv, error) {
 		switch {
 		case in(s, valued):
 			if i+1 >= len(args) {
-				return nil, badArg("%s needs a value", s)
+				return nil, badArg("calls/2", "%s needs a value", s)
 			}
 			a.vals[s] = append(a.vals[s], args[i+1])
 			i++
 		case in(s, flags):
 			a.bools[s] = true
 		case strings.HasPrefix(s, "--"):
-			return nil, badArg("%s is not a flag of this command", s)
+			return nil, badArg("calls/2", "%s is not a flag of this command", s)
 		default:
 			a.pos = append(a.pos, s)
 		}
@@ -197,12 +218,30 @@ func parseArgs(args []string, valued, flags []string) (*argv, error) {
 }
 
 func usage(name string) error {
-	return badArg("usage: %s", findCommand(name).Usage)
+	return badArg("calls/2", "usage: %s", findCommand(name).Usage)
 }
 
 func (k *K) needStore() error {
 	if !k.StoreSet {
-		return badArg("HYP_STORE is not set")
+		return badArg("store/2", "HYP_STORE is not set")
+	}
+	return nil
+}
+
+// isStore tells whether dir is a store: a folder that holds an events
+// folder, as hyp init makes it.
+func isStore(dir string) bool {
+	fi, err := os.Stat(filepath.Join(dir, dirEvents))
+	return err == nil && fi.IsDir()
+}
+
+// haveStore refuses a call whose HYP_STORE names no store.
+func (k *K) haveStore() error {
+	if err := k.needStore(); err != nil {
+		return err
+	}
+	if !isStore(k.Store) {
+		return badArg("store/3", "%s holds no store", k.Store)
 	}
 	return nil
 }
@@ -212,7 +251,7 @@ func (k *K) needActor() error {
 		return err
 	}
 	if k.Actor == "" {
-		return badArg("HYP_ACTOR is not set")
+		return badArg("actors/1", "HYP_ACTOR is not set")
 	}
 	return nil
 }
@@ -318,7 +357,7 @@ type exFile struct {
 // before its Goal has a name.
 func readExamples(dir, goal string, act bool) ([]exFile, error) {
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		return nil, badArg("%s is not a folder", dir)
+		return nil, badArg("form/1", "%s is not a folder", dir)
 	}
 	pre := ""
 	if goal != "" {
@@ -336,7 +375,7 @@ func readExamples(dir, goal string, act bool) ([]exFile, error) {
 		rel = filepath.ToSlash(rel)
 		key := strings.TrimSuffix(rel, ".txtar")
 		if !d.Type().IsRegular() || !strings.HasSuffix(rel, ".txtar") || !keyRe.MatchString(key) {
-			return refused("form: %s%s is not an example file", pre, rel)
+			return badArg("form/1", "form: %s%s is not an example file", pre, rel)
 		}
 		b, err := os.ReadFile(p)
 		if err != nil {
@@ -344,10 +383,15 @@ func readExamples(dir, goal string, act bool) ([]exFile, error) {
 		}
 		ex, perr := example.Parse(b)
 		if perr != nil {
-			return refused("form: %s%s %s", pre, key, perr.Error())
+			rule := "form/2"
+			var um *example.UnmeetableError
+			if errors.As(perr, &um) {
+				rule = "form/3"
+			}
+			return badArg(rule, "form: %s%s %s", pre, key, perr.Error())
 		}
 		if act && len(ex.Checks) == 0 {
-			return refused("form: %s%s has no check", pre, key)
+			return badArg("form/4", "form: %s%s has no check", pre, key)
 		}
 		out = append(out, exFile{Key: key, Hash: files.Sum(b), Data: b, Ex: ex})
 		return nil
@@ -369,15 +413,15 @@ func readExamples(dir, goal string, act bool) ([]exFile, error) {
 func (k *K) resolveBuild(arg string, st func() (*Store, error), land bool) (files.Set, string, error) {
 	none := func() error {
 		if land {
-			return badArg("%s is neither a folder nor a commit", arg)
+			return badArg("builds/1", "%s is neither a folder nor a commit", arg)
 		}
-		return badArg("%s is neither a folder, a kept build nor a commit", arg)
+		return badArg("builds/1", "%s is neither a folder, a kept build nor a commit", arg)
 	}
 	read := func(s files.Set, err error) (files.Set, string, error) {
 		var nr *files.NotRegularError
 		switch {
 		case errors.As(err, &nr):
-			return nil, "", refused("form: %s is not a regular file", nr.Path)
+			return nil, "", badArg("builds/2", "form: %s is not a regular file", nr.Path)
 		case errors.Is(err, files.ErrNoGit):
 			return nil, "", envFail("git is missing")
 		case errors.Is(err, files.ErrNotCommit):
@@ -388,7 +432,11 @@ func (k *K) resolveBuild(arg string, st func() (*Store, error), land bool) (file
 		return s, s.Hash(), nil
 	}
 	if fi, err := os.Stat(arg); err == nil && fi.IsDir() {
-		return read(files.ReadFolder(arg))
+		set, h, err := read(files.ReadFolder(arg))
+		if err == nil && len(set) == 0 {
+			return nil, "", badArg("builds/2", "%s holds no file", arg)
+		}
+		return set, h, err
 	}
 	if !land && st != nil {
 		s, err := st()
@@ -403,7 +451,7 @@ func (k *K) resolveBuild(arg string, st func() (*Store, error), land bool) (file
 			set, err := s.keptBuild(h)
 			return set, h, err
 		} else if n > 1 {
-			return nil, "", badArg("%s names more than one", arg)
+			return nil, "", badArg("ids/2", "%s names more than one", arg)
 		}
 	}
 	return read(files.ReadCommit(arg))
@@ -426,7 +474,7 @@ func (k *K) runOne(set files.Set, x *example.Example, st func() (*Store, error))
 	var setup func(string) error
 	if x.Point != nil {
 		if !k.StoreSet {
-			return nil, badArg("HYP_STORE is not set")
+			return nil, badArg("store/2", "HYP_STORE is not set")
 		}
 		s, err := st()
 		if err != nil {
@@ -440,10 +488,10 @@ func (k *K) runOne(set files.Set, x *example.Example, st func() (*Store, error))
 		}
 		id, n := resolve(x.Point.Text, acts)
 		if n == 0 {
-			return nil, refused("point %s names no owner act", x.Point.Text)
+			return nil, refusedBy("points/1", "point %s names no owner act", x.Point.Text)
 		}
 		if n > 1 {
-			return nil, refused("point %s names more than one owner act", x.Point.Text)
+			return nil, refusedBy("points/1", "point %s names more than one owner act", x.Point.Text)
 		}
 		l := s.ListOf[id]
 		var lacks []string
@@ -453,7 +501,7 @@ func (k *K) runOne(set files.Set, x *example.Example, st func() (*Store, error))
 			}
 		}
 		if len(lacks) > 0 {
-			return nil, &exitError{code: 1, msg: strings.Join(lacks, "\n")}
+			return nil, &exitError{code: 1, msg: strings.Join(lacks, "\n"), rule: "points/2"}
 		}
 		setup = func(dst string) error {
 			for _, p := range append(append([]string{}, l.Paths...), l.path()) {
@@ -474,7 +522,7 @@ func (k *K) runOne(set files.Set, x *example.Example, st func() (*Store, error))
 
 // readStore loads the store for a read, under its shared lock.
 func (k *K) readStore() (*Store, error) {
-	if err := k.needStore(); err != nil {
+	if err := k.haveStore(); err != nil {
 		return nil, err
 	}
 	unlock, err := lockStore(k.Store, false)
@@ -504,10 +552,10 @@ func (k *K) readView(st *Store, when string) (*View, error, error) {
 		}
 		id, n := resolve(when, acts)
 		if n == 0 {
-			return nil, nil, badArg("%s names no owner act", when)
+			return nil, nil, refusedBy("when/2", "%s names no owner act", when)
 		}
 		if n > 1 {
-			return nil, nil, badArg("%s names more than one", when)
+			return nil, nil, badArg("ids/2", "%s names more than one", when)
 		}
 		return st.view(st.indexOf(id), true), nil, nil
 	}
@@ -569,7 +617,7 @@ func cmdStatus(k *K, args []string) error {
 		name := a.pos[0]
 		g := gs[name]
 		if g == nil {
-			return refused("no Goal named %s", name)
+			return refusedBy("names/5", "no Goal named %s", name)
 		}
 		k.println(k.whenLine(v))
 		k.printGoal(st, v, g)
@@ -698,10 +746,10 @@ func cmdShow(k *K, args []string) error {
 	}
 	id, n := resolve(a.pos[0], cands)
 	if n == 0 {
-		return badArg("%s names no event or example", a.pos[0])
+		return refusedBy("ids/2", "%s names no event or example", a.pos[0])
 	}
 	if n > 1 {
-		return badArg("%s names more than one", a.pos[0])
+		return badArg("ids/2", "%s names more than one", a.pos[0])
 	}
 	v, trail, err := k.readView(st, a.one("--when"))
 	if err != nil {
@@ -781,10 +829,10 @@ func cmdGet(k *K, args []string) error {
 	}
 	h, n := resolve(a.pos[0], cands)
 	if n == 0 {
-		return badArg("%s names no kept build, kept hyp or example", a.pos[0])
+		return refusedBy("kept/2", "%s names no kept build, kept hyp or example", a.pos[0])
 	}
 	if n > 1 {
-		return badArg("%s names more than one", a.pos[0])
+		return badArg("ids/2", "%s names more than one", a.pos[0])
 	}
 	dir := a.pos[1]
 	return stage(dir, func(tmp string) error {
@@ -824,7 +872,7 @@ func cmdGet(k *K, args []string) error {
 // dir once. It refuses a dir that exists.
 func stage(dir string, fill func(tmp string) error) error {
 	if _, err := os.Lstat(dir); err == nil {
-		return refused("%s exists", dir)
+		return refusedBy("new", "%s exists", dir)
 	}
 	parent := filepath.Dir(filepath.Clean(dir))
 	tmp, err := os.MkdirTemp(parent, "."+filepath.Base(filepath.Clean(dir))+".hyp-")
@@ -846,7 +894,7 @@ func stage(dir string, fill func(tmp string) error) error {
 	if err := os.Rename(tmp, dir); err != nil {
 		os.RemoveAll(tmp)
 		if _, e := os.Lstat(dir); e == nil {
-			return refused("%s exists", dir)
+			return refusedBy("new", "%s exists", dir)
 		}
 		return envFail("%s cannot be written", dir)
 	}
@@ -869,6 +917,9 @@ func cmdClone(k *K, args []string) error {
 		return envFail("%s", why)
 	}
 	return stage(a.pos[0], func(tmp string) error {
+		if err := os.Mkdir(filepath.Join(tmp, dirEvents), 0o755); err != nil {
+			return envFail("%s cannot be written", a.pos[0])
+		}
 		done := map[string]bool{}
 		cp := func(p string) error {
 			if done[p] {
@@ -914,9 +965,23 @@ func cmdClone(k *K, args []string) error {
 	})
 }
 
+// cmdInit makes a new store: a new folder that holds an empty events folder.
+func cmdInit(k *K, args []string) error {
+	a, err := parseArgs(args, nil, nil)
+	if err != nil {
+		return err
+	}
+	if len(a.pos) != 1 {
+		return usage("init")
+	}
+	return stage(a.pos[0], func(tmp string) error {
+		return os.Mkdir(filepath.Join(tmp, dirEvents), 0o755)
+	})
+}
+
 func cmdSpec(k *K, args []string) error {
 	if len(args) != 0 {
-		return badArg("spec takes no argument")
+		return badArg("calls/2", "spec takes no argument")
 	}
 	k.out.WriteString(Spec())
 	return nil
@@ -931,7 +996,7 @@ func cmdHelp(k *K, args []string) error {
 
 func cmdVersion(k *K, args []string) error {
 	if len(args) != 0 {
-		return badArg("version takes no argument")
+		return badArg("calls/2", "version takes no argument")
 	}
 	k.println("hyp " + short(k.Self.Hash))
 	return nil

@@ -2,6 +2,7 @@ package kernel
 
 import (
 	"encoding/hex"
+	"os"
 	"sort"
 	"strings"
 
@@ -73,10 +74,10 @@ func (a *actx) load() error {
 	for _, t := range a.after {
 		id, n := resolve(t, ids)
 		if n == 0 {
-			return badArg("%s names no event", t)
+			return badArg("tails/1", "%s names no event", t)
 		}
 		if n > 1 {
-			return badArg("%s names more than one", t)
+			return badArg("ids/2", "%s names more than one", t)
 		}
 		a.tail = append(a.tail, id)
 	}
@@ -426,17 +427,8 @@ func checkName(a *actx) error {
 		return nil
 	}
 	if a.g == nil {
-		return refused("no Goal named %s", a.name)
+		return refusedBy("names/5", "no Goal named %s", a.name)
 	}
-	return nil
-}
-
-func checkForm(a *actx) error {
-	exs, err := readExamples(a.exDir, a.name, true)
-	if err != nil {
-		return err
-	}
-	a.exs = exs
 	return nil
 }
 
@@ -556,6 +548,26 @@ func guardNotEnded(a *actx) error {
 	return nil
 }
 
+// readFolders reads, at the command line and before any check, the
+// examples folder and a BUILD that names a folder.
+func (a *actx) readFolders(build string) error {
+	if a.exDir != "" {
+		exs, err := readExamples(a.exDir, a.name, true)
+		if err != nil {
+			return err
+		}
+		a.exs = exs
+	}
+	if fi, err := os.Stat(build); build != "" && err == nil && fi.IsDir() {
+		set, h, err := a.k.resolveBuild(build, nil, false)
+		if err != nil {
+			return err
+		}
+		a.set, a.build, a.buildSet = set, h, true
+	}
+	return nil
+}
+
 // newAct parses the arguments every act shares, after HYP_STORE and
 // HYP_ACTOR.
 func (k *K) newAct(name string, args []string, valued []string, npos int) (*actx, *argv, error) {
@@ -575,11 +587,14 @@ func (k *K) newAct(name string, args []string, valued []string, npos int) (*actx
 	if len(av.pos) != npos {
 		return nil, nil, usage(name)
 	}
+	if err := k.haveStore(); err != nil {
+		return nil, nil, err
+	}
 	a := &actx{k: k, cmd: c, after: av.vals["--after"], newHyp: av.bools["--new-hyp"]}
 	if name != "take" && name != "add" {
 		a.name = av.pos[0]
 		if !goodName(a.name) {
-			return nil, nil, badArg("%s is not a Goal name", a.name)
+			return nil, nil, badArg("names/5", "%s is not a Goal name", a.name)
 		}
 	}
 	return a, av, nil
@@ -588,7 +603,7 @@ func (k *K) newAct(name string, args []string, valued []string, npos int) (*actx
 func need(av *argv, cmd string, flags ...string) error {
 	for _, f := range flags {
 		if len(av.vals[f]) == 0 {
-			return badArg("%s needs %s", cmd, f)
+			return badArg("calls/2", "%s needs %s", cmd, f)
 		}
 	}
 	return nil
@@ -606,9 +621,12 @@ func cmdAdd(k *K, args []string) error {
 	for _, l := range av.vals["--line"] {
 		kind, text, ok := strings.Cut(l, ":")
 		if !ok || (kind != "gap" && kind != "guard") {
-			return badArg("--line takes gap: TEXT or guard: TEXT")
+			return badArg("calls/2", "--line takes gap: TEXT or guard: TEXT")
 		}
 		a.lines = append(a.lines, LineDef{Kind: kind, Text: strings.TrimLeft(text, " ")})
+	}
+	if err := a.readFolders(a.baseArg); err != nil {
+		return err
 	}
 	return k.runAct(a)
 }
@@ -622,6 +640,9 @@ func cmdPlace(k *K, args []string) error {
 		return err
 	}
 	a.exDir = av.one("--examples")
+	if err := a.readFolders(""); err != nil {
+		return err
+	}
 	return k.runAct(a)
 }
 
@@ -635,7 +656,7 @@ func cmdWithdraw(k *K, args []string) error {
 	}
 	a.key, a.why = av.pos[1], av.one("--why")
 	if !keyRe.MatchString(a.key) {
-		return badArg("%s is not line-N/KEY", a.key)
+		return badArg("calls/2", "%s is not line-N/KEY", a.key)
 	}
 	return k.runAct(a)
 }
@@ -646,6 +667,9 @@ func cmdRun(k *K, args []string) error {
 		return err
 	}
 	a.buildArg = av.pos[1]
+	if err := a.readFolders(a.buildArg); err != nil {
+		return err
+	}
 	return k.runAct(a)
 }
 
@@ -655,6 +679,9 @@ func cmdTake(k *K, args []string) error {
 		return err
 	}
 	a.fromDir = av.pos[0]
+	if !isStore(a.fromDir) {
+		return badArg("store/3", "%s holds no store", a.fromDir)
+	}
 	unlock, err := lockStore(a.fromDir, false)
 	if err != nil {
 		return err
@@ -677,6 +704,9 @@ func cmdLand(k *K, args []string) error {
 		return err
 	}
 	a.buildArg = av.pos[1]
+	if err := a.readFolders(a.buildArg); err != nil {
+		return err
+	}
 	return k.runAct(a)
 }
 

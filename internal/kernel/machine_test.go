@@ -140,8 +140,21 @@ func keepName(world, alias, out string) {
 	}
 }
 
+// initStore makes the store at dir, as hyp init does, when no folder is
+// there.
+func initStore(dir string) {
+	if _, err := os.Stat(dir); err == nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Join(dir, dirEvents), 0o755); err != nil {
+		panic(err)
+	}
+}
+
 // do runs one hyp command in the world, with the folders of the fixture.
+// The world's store is made the first time a command names it.
 func do(fx, world, store, actor string, h Hyp, args ...string) res {
+	initStore(filepath.Join(world, store))
 	var o, e bytes.Buffer
 	k := &K{Store: filepath.Join(world, store), StoreSet: true, Actor: actor, Out: &o, Err: &e, Self: h, Run: fakeRun(world), NoSync: true}
 	args, alias := mapArgs(fx, world, args)
@@ -719,7 +732,7 @@ func TestCut(t *testing.T) {
 		{"owner", "land", "greet", "b2"},
 	}
 	base := filepath.Join(t.TempDir(), "w")
-	os.MkdirAll(base, 0o755)
+	initStore(filepath.Join(base, "store"))
 	for i, s := range seq {
 		for cut := 1; ; cut++ {
 			world := base + "-cut"
@@ -823,7 +836,7 @@ func TestSpecRowsHoldOneClause(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(Spec(), "command add/2: checks Owner acts, Known hyp, form, name, Lines, Kind\n") {
+	if !strings.Contains(Spec(), "command add/2: checks Owner acts, Known hyp, name, Lines, Kind\n") {
 		t.Fatal("spec lacks the checks of add as its own row")
 	}
 }
@@ -868,7 +881,7 @@ func TestSkipUnreadableActs(t *testing.T) {
 	if r.code != 0 || !strings.Contains(r.out, nameOf(world, "greet")+": open no candidate\n") || strings.Contains(r.out, kernel+":") || !strings.HasSuffix(r.out, want) {
 		t.Fatalf("status: %d %q %q, want it to end %q", r.code, r.out, r.err, want)
 	}
-	if g := do(fx, world, "store", "", hyp1, "get", hyp2.Hash, filepath.Join(world, "g")); g.code != 2 {
+	if g := do(fx, world, "store", "", hyp1, "get", hyp2.Hash, filepath.Join(world, "g")); g.code != 1 {
 		t.Fatalf("get of a hyp only a skipped act names: %d %q", g.code, g.err)
 	}
 	if a := do(fx, world, "store", "owner", hyp1, "add", "kernel", "--base", "h0", "--words", "w", "--line", "gap: hi", "--examples", "ext"); a.code != 0 {
@@ -909,7 +922,7 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 	}
 	for _, args := range [][]string{{"status", "--when", "abc"}, {"show", "abc"}} {
 		r = do(fx, world, "store", "", hyp1, args...)
-		if r.code != 2 || strings.Count("\n"+r.out, "\npast ") != 2 {
+		if r.code != 1 || strings.Count("\n"+r.out, "\npast ") != 2 {
 			t.Fatalf("%v: %d %q %q, want two past lines", args, r.code, r.out, r.err)
 		}
 	}
@@ -953,5 +966,34 @@ func TestActPrintsChecksInOrder(t *testing.T) {
 	}
 	if strings.Join(got, "|") != "see hi|see there|see hi there|see oh|see yes" {
 		t.Fatalf("the add printed its checks in the order %q", got)
+	}
+}
+
+// TestRefusalsPrintRuleRow: each bad call and each refused read prints its
+// row, then one row of hyp spec that names a rule.
+func TestRefusalsPrintRuleRow(t *testing.T) {
+	fx := fixture(t)
+	world := t.TempDir()
+	os.MkdirAll(filepath.Join(world, "empty"), 0o755)
+	os.MkdirAll(filepath.Join(world, "badex"), 0o755)
+	os.WriteFile(filepath.Join(world, "badex", "x.txt"), []byte("hi\n"), 0o644)
+	cases := [][]string{
+		{"bogus"}, {"status", "a", "b"}, {"spec", "x"}, {"status", "nobody"}, {"show", "0123456789ab"},
+		{"get", "0123456789ab", filepath.Join(world, "g")}, {"log", "--when", "0123456789ab"},
+		{"try", filepath.Join(world, "badex"), "h0"}, {"try", "ex1", filepath.Join(world, "empty")},
+		{"run", "nobody", "b1"}, {"take", filepath.Join(world, "empty")}, {"init", filepath.Join(world, "store")},
+	}
+	for _, args := range cases {
+		r := do(fx, world, "store", "bot", hyp1, args...)
+		lines := strings.Split(strings.TrimSuffix(r.err, "\n"), "\n")
+		last := lines[len(lines)-1]
+		if r.code != 1 && r.code != 2 || len(lines) < 2 || !strings.HasPrefix(last, "rule ") || !strings.Contains(Spec(), last+"\n") {
+			t.Errorf("%v: %d %q, want its row, then a rule row of spec", args, r.code, r.err)
+		}
+	}
+	var o, e bytes.Buffer
+	k := &K{Store: filepath.Join(world, "nostore"), StoreSet: true, Out: &o, Err: &e, Self: hyp1, NoSync: true}
+	if code := k.Main([]string{"status"}); code != 2 || !strings.HasSuffix(e.String(), "\n"+ruleRow("store/3")+"\n") {
+		t.Errorf("status of a path with no store: %d %q", code, e.String())
 	}
 }

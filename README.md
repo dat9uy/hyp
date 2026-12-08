@@ -72,6 +72,7 @@ The output is the reply of each call of the look, then a row `exit N` with its e
 
 ```sh
 export HYP_STORE=~/.hyp     # the store; hyp has no default store
+hyp init ~/.hyp             # once: make the store
 
 # 1. Write the examples into ex/, then see each verdict on H0. try writes nothing.
 hyp try ex H0
@@ -134,6 +135,7 @@ hyp v3 itself landed this way on 2026-12-04, as the Goal `kernel`. It has 10 gap
 
 | Command | Who | What it does |
 |---|---|---|
+| `init` | anyone | makes a new store in a new folder |
 | `add` | owner | adds a Goal with its words, lines, H0 and examples |
 | `place` | owner | adds new examples to an open Goal |
 | `withdraw` | owner | takes one example out of a Goal for good, with a reason |
@@ -151,7 +153,7 @@ hyp v3 itself landed this way on 2026-12-04, as the Goal `kernel`. It has 10 gap
 | `help` | a read | shows one usage row for each command |
 | `version` | a read | shows the hash of this hyp |
 
-`HYP_ACTOR` names who acts: the name `owner` is the owner, and any other name is a builder. hyp exits 0 when done, 1 when it refuses an act, 2 for bad arguments, and 3 when the environment fails.
+`HYP_ACTOR` names who acts: the name `owner` is the owner, and any other name is a builder. hyp exits 0 when done, 1 when the store refuses an act or a read, 2 for a bad call, and 3 when the environment fails. Each refused read and each bad call ends with the row of `hyp spec` that names its rule.
 
 ## Get started
 
@@ -164,7 +166,7 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp
 ./hyp help
 ```
 
-A store knows each hyp that one of your acts used. The first act in a new store needs nothing more. When you act with a new hyp in a store that has acts, add `--new-hyp`.
+`hyp init ./DIR` makes a new store, and every other command that reads a store refuses a folder that hyp did not make. A store knows each hyp that one of your acts used. The first act in a new store needs nothing more. When you act with a new hyp in a store that has acts, add `--new-hyp`.
 
 ## Read next
 

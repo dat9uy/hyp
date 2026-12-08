@@ -309,6 +309,11 @@ func (c Check) Holds(output []byte) bool {
 	return string(output) == c.Text+"\n"
 }
 
+// UnmeetableError is the error of an example that no output could meet.
+type UnmeetableError struct{ msg string }
+
+func (e *UnmeetableError) Error() string { return e.msg }
+
 // meetable refuses an example that no output could meet.
 func meetable(ex *Example) error {
 	var only *Check
@@ -318,20 +323,20 @@ func meetable(ex *Example) error {
 			continue
 		}
 		if only != nil {
-			return errors.New("has two see only checks that differ")
+			return &UnmeetableError{"has two see only checks that differ"}
 		}
 		only = c
 	}
 	for _, c := range ex.Checks {
 		if only != nil && c.Kind != SeeOnly && !c.Holds([]byte(only.Text+"\n")) {
-			return errors.New("has a see only that " + c.Kind.Section() + " " + escape(c.Text) + " does not hold on")
+			return &UnmeetableError{"has a see only that " + c.Kind.Section() + " " + escape(c.Text) + " does not hold on"}
 		}
 		if c.Kind != See {
 			continue
 		}
 		for _, n := range ex.Checks {
 			if n.Kind == NeverSee && wholeWords(c.Text, n.Text) {
-				return errors.New("has " + escape(c.String()) + " that holds " + escape(n.String()))
+				return &UnmeetableError{"has " + escape(c.String()) + " that holds " + escape(n.String())}
 			}
 		}
 	}

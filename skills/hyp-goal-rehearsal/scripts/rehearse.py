@@ -777,6 +777,12 @@ def cmd_scratch(a):
             raise Fail(2, f"--store {a.store} is not a folder")
         shutil.copytree(a.store, store, symlinks=True)
         print(f"The scratch store starts as a copy of {a.store}.")
+    else:
+        # A judge with init makes the new store; an older judge has no init,
+        # and its first act makes the store.
+        out, code = hyp(judge, ["init", store])
+        if code != 0 and "init is not a command" not in out:
+            raise Fail(code, f"the judge cannot make the scratch store:\n{out}")
     try:
         return scratch(a, judge, store, kinds, h0_switches)
     finally:
