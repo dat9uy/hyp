@@ -639,9 +639,10 @@ class Rehearse(unittest.TestCase):
                       "source change app.sh:3", first)
         self.assertIn("spec look sh app.sh spec : the same rows on pn-word and on build.", first)
         second = " ".join(visible(sections[1]).split())
-        self.assertIn("call No call moves apart from hashes and Goal names.", second)
-        self.assertIn("other rows on pn-rule than on build: build: rule hi/1: hi needs a name "
-                      "pn-rule: rule hi/1: hi takes a name", second)
+        # A variant leads with its row of the spec, as build and the variant reply it, then its call.
+        self.assertIn("switched build pn-rule row of sh app.sh spec : build: rule hi/1: hi needs a name "
+                      "pn-rule: rule hi/1: hi takes a name call No call moves apart from hashes and Goal names.", second)
+        self.assertNotIn("other rows on pn-rule", second)
 
     def test_choice_takes_h0_in_place_of_a_switched_build(self):
         code, out = self.run_script("probe", "h0c-probe", "--look", "sh greet.sh", "--input", "name=inputs/1")

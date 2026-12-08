@@ -117,15 +117,17 @@ When you say yes to a want, an agent drafts a coarse Goal at once. It holds your
 
 The drafting goes on in your store, by place and withdraw. A rehearsal shows what your examples do not decide.
 
-- A switched build can keep every line and give another reply. Its land row names a build your examples do not separate.
-- For such a build, the agent searches for one input where its reply differs from the trial build's. It shows you both replies as `hyp try` shows them.
-- The agent names each switched build by its call first: the `$ COMMAND` row whose reply rows move. Then it gives the first moved row, and the source change.
+- A variant is a switched build whose `hyp spec` differs from the trial build's in one row. The agent makes one for each row that the trial build adds or words otherwise than H0.
+- A variant can keep every line and give another reply. Its land row names a build your examples do not separate.
+- For such a variant, the agent compares the replies of your examples on both builds. It shows you the first call whose rows move, as `hyp try` shows them.
+- The agent names each variant by its row first, as both builds reply it. Then it gives that call: the `$ COMMAND` row whose reply rows move. Then it gives the first moved row, and the source change.
+- When no call of your examples moves, no example reaches that row. The pull request lists it.
 - You pick the reply you want, and a check cut from it becomes an example. You place it, and withdraw each coarse example that it replaces.
 - Lines are fixed at the add. When a line must change, close the Goal, and add the new one with `--after` the old add.
 
 Switched builds run only at a try or in a scratch store, never in your store. The app's own tests never count for a Goal line: they are the builder's check before any run.
 
-The skill `skills/hyp-goal-rehearsal` runs these steps with one script. It writes a page of the choices you pick from: two builds' replies for one input, with H0's.
+The skill `skills/hyp-goal-rehearsal` runs these steps with one script. It writes a page of the choices you pick from. Each shows a row as two builds reply it, then one call's replies on both builds and on H0.
 
 Each owner act may name, with `--after ID`, the earlier events that taught it. `hyp log` shows your acts in order, each with the events it names.
 

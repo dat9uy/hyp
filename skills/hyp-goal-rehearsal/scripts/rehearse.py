@@ -70,8 +70,10 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       name. The page sets them side by side under one number, and the owner
       picks one of them. Each name must differ.
       The page names each switched build by the last part of its
-      folder, such as s2, then by its call: the `$ COMMAND` row of its first
-      call whose rows differ from build's, apart from hashes and Goal names.
+      folder, such as s2. A variant, whose --spec reply differs, then gives
+      those rows of build and of the variant. Then comes its call: the
+      `$ COMMAND` row of its first call whose rows differ from build's,
+      apart from hashes and Goal names.
       Then it gives the first such row, then the source change.
       With no --switched, H0 takes the place of the switched build, for a
       pick that no other wording challenges. The page then sets H0 beside
@@ -1546,14 +1548,20 @@ def name_block(rec, names):
 
 
 def alt_block(rec, alt, names):
-    """A switched build's name on the page: its call, then its first moved row, then its source
-    change, then what the try of the spec look decided. When H0 takes the place of the switched
+    """A switched build's name on the page. A variant, whose spec look replies otherwise, leads
+    with the rows of the spec that differ. Then come its call, its first moved row and its source
+    change. A spec look that replies alike comes last. When H0 takes the place of the switched
     build, there is no source change: the owner reads replies, not the patch of a trial build."""
     key = alt["key"]
     nm, b, h0b = alt["name"], esc(names[key]), h0_side(rec["sides"])
     row = lambda r: "no row" if r is None else f"<code>{esc(r)}</code>"
+    spec = alt["spec"]
     w = [f'<dl class="src name"><dt>switched build</dt><dd>'
          + ("none; <b>H0</b> takes its place" if h0b else f"<b>{b}</b>") + "</dd>"]
+    if spec and not spec["same"]:
+        w.append(f"<dt>row</dt><dd>of <code>{esc(spec['look'])}</code>:<pre>"
+                 + esc("\n".join([f"build: {r}" for r in spec["build"]] + [f"{names[key]}: {r}" for r in spec["switched"]]))
+                 + "</pre></dd>")
     if not nm:
         w.append("<dt>call</dt><dd>No call moves apart from hashes and Goal names.</dd>")
     else:
@@ -1564,15 +1572,8 @@ def alt_block(rec, alt, names):
         w.append(f"<dt>first moved row</dt><dd>{b}: {row(nm['row'])} · build: {row(nm['was'])}</dd>")
     if not h0b:
         w.append(f"<dt>source change</dt><dd><pre>{esc(chr(10).join(alt['change']))}</pre></dd>")
-    spec = alt["spec"]
-    if spec:
-        if spec["same"]:
-            said = f"the same rows on {b} and on build."
-        else:
-            said = (f"other rows on {b} than on build:<pre>"
-                    + esc("\n".join([f"build: {r}" for r in spec["build"]] + [f"{names[key]}: {r}" for r in spec["switched"]]))
-                    + "</pre>")
-        w.append(f"<dt>spec look</dt><dd><code>{esc(spec['look'])}</code>: {said}</dd>")
+    if spec and spec["same"]:
+        w.append(f"<dt>spec look</dt><dd><code>{esc(spec['look'])}</code>: the same rows on {b} and on build.</dd>")
     return "".join(w) + "</dl>"
 
 

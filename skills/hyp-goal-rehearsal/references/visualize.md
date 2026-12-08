@@ -19,7 +19,8 @@ Each choice shows the output of these builds, each by its name:
 
 - **`build`** replies as the Goal wants now.
 - **A switched build** is `build` with one source change, such as `s2`. A choice holds one
-  for each other output of its question.
+  for each other output of its question. A variant is a switched build that changes one
+  row of the spec, as `SKILL.md` says.
 - **H0** is the Goal's starting build.
 
 Get them first.
@@ -34,47 +35,51 @@ Get them first.
    `./judge/hyp try ./ex-ID ./cand` must name the build that the body names.
 3. **Each switched build**, in a folder with its name. With `#N`, it is `build` with the
    change that the body gives it. Make a change of one place with `rehearse.py switch`,
-   and a larger change by hand. Without `#N`, make the keeping builds of step 3 of
-   `references/add.md`, "Make switched builds". Run `rehearse.py scratch` with them. A
-   land row that names a keeping build marks a choice. Find its input with
-   `rehearse.py search`, which tries each input on both builds. It takes a difference only
-   in hashes or Goal names as none. When the search finds no input, name that switched
-   build, and say that the search proves nothing.
+   and a larger change by hand. Without `#N`, make the variants of `SKILL.md`, "A variant
+   changes one row of the app's spec". Run `rehearse.py scratch` with them. A variant
+   with no land row fails a check, so its row is pinned. A land row that names a variant
+   marks a choice. Write a draft of each example of the Goal with `rehearse.py probe`, from
+   its `do` steps and its look. Run `rehearse.py choice` with each draft, and with
+   `--spec DIR`. The spec rows must differ in the variant's row only. The first draft with
+   a count above 0 gives the call of the choice. When each count is 0, list the variant's
+   row as one that no example reaches.
 
 ## Names
 
-The page names each switched build by its call first. The call is the `$ COMMAND` row of
-the first call whose rows differ from the rows of `build`. Then the page gives the first
-row of that call that moves, with the row of `build` in its place. The source change comes
-under them. Rows compare apart from hashes and Goal names, as the count of `choice` does.
+The page names each variant by its row first: the row of the spec that differs, as `build`
+and the variant reply it. `choice --spec DIR` finds it. Then comes the call: the
+`$ COMMAND` row of the first call whose rows differ from the rows of `build`. Then the page
+gives the first row of that call that moves, with the row of `build` in its place. The
+source change comes under them. Another switched build starts at its call. Rows compare
+apart from hashes and Goal names, as the count of `choice` does.
 
 - A run decides each part of the name, never your reading. `choice` finds it from the
   replies of the two builds.
 - The name holds across builds, because the call is text of the example.
 - A look with no `$ COMMAND` row has no call. The page then names the look of the draft.
 
-A switched build can change what the app does while the app's own words read the same. A
-run must show this, so give `choice` a spec look with `--spec DIR`. DIR holds a probe from
+A switched build can change what the app does while the app's own words read the same.
+Such a build is no variant. A run must show this, so give `choice` a spec look with `--spec DIR`. DIR holds a probe from
 `rehearse.py probe`, whose look reads the app's own words, such as `$ hyp spec`. `choice`
 tries it on `build` and on the switched build. The page then states whether that reply is
 the same on both builds, with each row that differs.
 
 ## Steps
 
-1. **Write one draft for each choice.** With `#N`, start from the choice's draft in the
+1. **Write one draft for each choice.** For a variant, the draft is the draft of step 3 of
+   "The builds" whose call moves. With `#N`, start from the choice's draft in the
    body, under the line it names. When the body quotes the app's rows for the choice,
    start from them too. When the body gives only prose or no line, write the draft with
    `rehearse.py probe`, and name the line you chose. Take its inputs and `do` steps from
    the Goal's examples. Its words state no output, because the look shows it. Its look
    writes `$ COMMAND` before each call, then the app's own rows, as `SKILL.md` says.
 
-   Then read the source change of the switched build. Find what it moves: a step, a value
+   For another switched build, read its source change. Find what it moves: a step, a value
    or an order. Pick an input that reaches that part of the code. The two builds must then
    reply with a row that differs in more than a hash or a Goal name. For example, when the
    change moves the order of two checks, give the input one fault for each check. Each
-   build then replies with the refusal of another check. A draft from the body can differ
-   in one name only, because a search stops at the first difference. Change the input of
-   such a draft. More calls that show more names add no difference.
+   build then replies with the refusal of another check. More calls that show more names
+   add no difference.
 
    Keep only the calls that the question and the note need, and drop a call whose reply is
    the same on every build. The page blanks each `build=` and `judge=` hash, and the
@@ -116,12 +121,12 @@ never only in chat.
 
 ## Done when
 
-- Each land row of a keeping build has a choice on the page, or a search named as proving
-  nothing.
+- Each land row of a variant has a choice on the page, or its row is listed as one that no
+  example reaches.
 - Each choice shows a consequence that a run shows. A choice with none went to the
   builder, as "Ask only with a consequence" says.
-- Each choice names its switched build by its call, then its first moved row, then its
-  source change, as `choice` found them.
+- Each choice names a variant by its row first. Each choice names its switched build by its
+  call, its first moved row and its source change, as `choice` found them.
 - When the app has a spec look, each choice holds the result of `choice --spec`.
 - The page holds no pick and no lean, and your message gives the pick form with no pick
   in it.
