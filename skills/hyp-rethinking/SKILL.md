@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.14.2
+  version: 2.15.0
 ---
 
 # Rethinking
@@ -198,7 +198,8 @@ section, also read `references/section-grill.md`.
 - No item from the "Hard no" list of `references/voice.md` remains.
 - After an update: the checks in `references/living-page.md` pass.
 - In a chain, each page above the one you changed either waits on it or was rewritten
-  from it. The reply shows the chain as `scripts/check_chain.py <folder>` prints it.
+  from it. So does the combined page, when the chain has one. The reply shows the chain
+  as `scripts/check_chain.py <folder>` prints it.
 - The reply to the owner gives the page path, two or three lines per approach, the lean,
   and the open questions. It names what was not verified.
 
