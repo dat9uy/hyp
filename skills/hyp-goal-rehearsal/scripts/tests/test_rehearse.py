@@ -67,7 +67,6 @@ class Rehearse(unittest.TestCase):
         write(os.path.join(cls.toy, "ex", "line-2", "quiet.txtar"), QUIET)
         for name, text in (("1", "Ann\n"), ("2", "Bo\n"), ("3", "")):
             write(os.path.join(cls.toy, "inputs", name), text)
-        write(os.path.join(cls.toy, "inputs-ann", "1"), "Ann\n")
         for src, dst, old, new in (
                 ("trial", "s-hey", 'echo "hi, $name"', 'echo "hey, $name"'),
                 ("trial", "s-nobody", '[ -n "$name" ] || name=nobody', ":"),
@@ -292,28 +291,6 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(code, 2, out)
         self.assertIn("is the owner's store", out)
 
-    def test_search_finds_no_input_and_says_it_proves_nothing(self):
-        code, out = self.run_script("search", "--judge", self.judge, "--look", "sh greet.sh",
-                                    "--input-path", "name", "--inputs", "inputs-ann",
-                                    "--trial", "trial", "--switched", "s-nobody", "--out", "found-none")
-        self.assertEqual(code, 1, out)
-        self.assertIn("This proves nothing", out)
-        self.assertFalse(os.path.exists(os.path.join(self.toy, "found-none")))
-
-    def test_search_takes_a_name_alone_as_no_difference(self):
-        # The owner cannot pick between two Goal names, so a name alone separates nothing.
-        for src, dst, old, new in (
-                ("trial", "t-name", 'echo "hi, $name"', 'echo "hi, $name as babab-babab"'),
-                ("t-name", "t-name2", "babab-babab", "kokok-kokok")):
-            code, out = self.run_script("switch", src, dst, "--file", "greet.sh", "--old", old, "--new", new)
-            self.assertEqual(code, 0, out)
-        code, out = self.run_script("search", "--judge", self.judge, "--look", "sh greet.sh",
-                                    "--input-path", "name", "--inputs", "inputs",
-                                    "--trial", "t-name", "--switched", "t-name2", "--out", "found-name")
-        self.assertEqual(code, 1, out)
-        self.assertIn("No input of 3 separates t-name and t-name2.", out)
-        self.assertFalse(os.path.exists(os.path.join(self.toy, "found-name")))
-
     def test_one_choice_holds_several_switched_builds(self):
         code, out = self.run_script("switch", "trial", "s-yo", "--file", "greet.sh",
                                     "--old", 'echo "hi, $name"', "--new", 'echo "yo, $name"')
@@ -351,12 +328,9 @@ class Rehearse(unittest.TestCase):
         self.assertIn("output: <mark>hi,</mark> Ann", ka)
         self.assertIn("output: <mark>yo,</mark> Ann", page)
 
-    def test_search_pair_pick_and_page(self):
-        code, out = self.run_script("search", "--judge", self.judge, "--look", "sh greet.sh",
-                                    "--input-path", "name", "--inputs", "inputs",
-                                    "--trial", "trial", "--switched", "s-nobody", "--out", "found")
+    def test_choice_pick_and_page(self):
+        code, out = self.run_script("probe", "found", "--look", "sh greet.sh", "--input", "name=inputs/3")
         self.assertEqual(code, 0, out)
-        self.assertIn("Input 3, 3 of 3, separates the two builds.", out)
         code, out = self.run_script("choice", "--judge", self.judge, "--examples", "found", "--trial", "trial",
                                     "--switched", "s-nobody", "--h0", "h0", "--out", "choice-empty.json",
                                     "--question", "What does greet say when the name is empty?",
@@ -618,11 +592,24 @@ class Rehearse(unittest.TestCase):
                       "  first moved row: 'name missing' on pn-word, 'no name' on build\n", out)
         # A run decides whether the spec look's reply is the same on both builds.
         self.assertIn("spec look sh app.sh spec: the same rows on pn-word and on build\n", out)
+        # The Goal's examples: one check holds the rule row that pn-rule changes, one holds another row.
+        write(os.path.join(self.toy, "pn-checks", "line-2", "rule-words.txtar"),
+              "-- words --\nThe rule row of hi.\n-- look --\nsh app.sh spec\n-- see --\nrule hi/1: hi needs a name\n")
+        write(os.path.join(self.toy, "pn-checks", "line-1", "greet.txtar"),
+              "-- words --\nA greeting.\n-- look --\nsh app.sh hi Ann\n-- see --\nhi, Ann\n")
+        code, out = self.run_script("choice", "--judge", self.judge, "--examples", "pn-probe", "--trial", "app/trial",
+                                    "--switched", "pn-rule", "--h0", "app/h0", "--checks", "pn-checks",
+                                    "--question", "Which words does the rule row hold?", "--out", "pn-none.json")
+        self.assertEqual(code, 2, out)
+        self.assertIn("--checks needs --spec", out)
         code, out = self.run_script("choice", "--judge", self.judge, "--examples", "pn-probe", "--trial", "app/trial",
                                     "--switched", "pn-rule", "--h0", "app/h0", "--spec", "pn-spec",
+                                    "--checks", "pn-checks",
                                     "--question", "Which words does the rule row hold?", "--out", "pn-rule.json")
         self.assertEqual(code, 0, out)
         self.assertIn("name, pn-rule: no call moves apart from hashes and Goal names\n", out)
+        # A check names the changed row when it holds the row's name, the words before its colon.
+        self.assertIn("checks that name its row: line-2/rule-words\n", out)
         self.assertIn("spec look sh app.sh spec: other rows on pn-rule than on build\n"
                       "  build: rule hi/1: hi needs a name\n  pn-rule: rule hi/1: hi takes a name\n", out)
         rec = json.loads(read(os.path.join(self.toy, "pn-word.json")))
@@ -639,9 +626,12 @@ class Rehearse(unittest.TestCase):
                       "source change app.sh:3", first)
         self.assertIn("spec look sh app.sh spec : the same rows on pn-word and on build.", first)
         second = " ".join(visible(sections[1]).split())
-        self.assertIn("call No call moves apart from hashes and Goal names.", second)
-        self.assertIn("other rows on pn-rule than on build: build: rule hi/1: hi needs a name "
-                      "pn-rule: rule hi/1: hi takes a name", second)
+        # A variant leads with its row of the spec, as build and the variant reply it, then its call.
+        self.assertIn("switched build pn-rule row of sh app.sh spec : build: rule hi/1: hi needs a name "
+                      "pn-rule: rule hi/1: hi takes a name checks that name it line-2/rule-words "
+                      "call No call moves apart from hashes and Goal names.", second)
+        self.assertNotIn("checks that name it", first)
+        self.assertNotIn("other rows on pn-rule", second)
 
     def test_choice_takes_h0_in_place_of_a_switched_build(self):
         code, out = self.run_script("probe", "h0c-probe", "--look", "sh greet.sh", "--input", "name=inputs/1")

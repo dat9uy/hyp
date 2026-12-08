@@ -1,9 +1,9 @@
 ---
 name: hyp-goal-rehearsal
-description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, named by its call, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
+description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, named by its row and its call, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.16.0
+  version: 0.17.2
 ---
 
 # Goal rehearsal
@@ -92,8 +92,15 @@ Each rule below is the owner's. Do not drop or weaken one.
   on hyp, the calls of a do + look pair name the state, command or move row that it pins.
   On a gap line, H0 pins each rule row that it lacks. A switched build of H0 pins each
   guard check.
-- **"No choice found" proves nothing.** It never reaches the owner as evidence. Name that
-  switched build, and say that the search proves nothing.
+- **A variant changes one row of the app's spec.** The spec is the reply of a read that
+  states the app's rows, such as `hyp spec`. A variant is a switched build whose spec
+  differs from `build`'s in one row only. Make one for each row that `build` adds or words
+  otherwise than H0. Its change gives that row another state, act or exit code, at the
+  place that writes the row. A row with none of these gets no variant. No variant changes
+  a rule of the model, because such a rule is no row of the app.
+- **A variant that no example's call moves is no choice.** Each example's try on it and on
+  `build` gives the same rows, apart from hashes and Goal names. List its row as one that
+  no example reaches. It never reaches the owner as a choice.
 - **The app's own tests never count for a Goal line.** They are the builder's check.
 - **Each "each" or "every" word of a line gets a relation example**, and so does a word
   like them, such as "any". Write it at the rehearsal, before any build, so the builder
@@ -103,12 +110,15 @@ Each rule below is the owner's. Do not drop or weaken one.
   where a relation breaks on a build. Rehearse the place when the owner picks, so the owner
   places it then. No reviewer reads the code in a normal Goal run: a defect that no
   example catches comes back as a new Goal.
-- **A page names a switched build by its call.** Then it gives the first row that moves,
-  then the source change. A run decides each part of the name. `references/visualize.md`
-  gives the rule.
+- **A page names a variant by its row, then by its call.** The row comes first, as `build`
+  and the variant reply it. Beside it, the page names each example whose check names that
+  row. Then the page gives the call, its first row that moves, and the source change.
+  Another switched build, such as a wording that the owner names, starts at its call. A run
+  decides each part of the name. `references/visualize.md` gives the rule.
 - **Words.** Never call a build "wrong" or "right". `build` is the build that replies as
   the Goal wants now. With `#N` it is the candidate of the pull request, and otherwise the
   trial build. A switched build is a copy with one source change, named such as `s2`. A
+  variant is the switched build of the rule "A variant changes one row of the app's spec". A
   choice is one input, numbered on the picks page, with the outputs of `build`, of each
   switched build that answers its question otherwise, and of H0. "Pair" means only the do + look pair, as `pair=H` shows it.
   Do not use "demo".
@@ -153,8 +163,8 @@ Four rules decide what a look shows, what a check holds and what the owner sees.
 ## When to stop and show the owner
 
 - The scratch add is refused. Show hyp's refusal row as it stands.
-- A land row names a switched build. Show its choice on the page. When the search finds no
-  input, name that switched build and say that the search proves nothing.
+- A land row names a switched build. Show its choice on the page. For a variant that no
+  example's call moves, list its row as one that no example reaches.
 - A switched build of H0 fails no guard example. Try that example's probe on H0 and on the
   switched build, and show both outputs.
 - A choice has a consequence, or a pick reaches an output that no choice showed. Show it.
@@ -189,7 +199,7 @@ clause, 25 words or fewer. Keep hyp's words exactly as the reply of `hyp spec` h
 - `scripts/rehearse.py`: one command per mechanical step; Python 3 standard library, macOS
   and Linux. Its header gives each usage, the list file's form (its `dir` must be a new
   folder) and each exit code. No HYP_ variable of your environment reaches the judge.
-- `probe`, `search` and `cut` write the judge's example form. When that form changes, `try`
+- `probe` and `cut` write the judge's example form. When that form changes, `try`
   refuses a probe with `unknown section`, and the script must change with it.
 - `probe --input` refuses a file that holds a section header, such as `-- words --`, since
   the example form reads it as a section. Mark the file with `sed 's/^/>/'`, and take the

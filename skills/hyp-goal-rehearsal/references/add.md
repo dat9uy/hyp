@@ -81,10 +81,10 @@ patch that makes it from H0.
      from them. A relation word on a guard line gets one breaking build for each input of
      its list. One switched build of H0 goes under `h0_break`, for the scratch. A guard
      check must fail on it, or nothing shows that the check can fail.
-   - A keeping build changes a place where the trial build replies by chance: a word, an
-     order, a value. It keeps every line. Each one is a choice for the picks page, or free
-     for the builder when no run shows a consequence of it. Make keeping builds after the
-     add, except for a pick that the checks hold, as step 5 says.
+   - A keeping build keeps every line and replies otherwise. It is a variant of a row, as
+     `SKILL.md` says, or another wording that a decision item or the owner names. Make the
+     variants after the add, as `references/visualize.md` says. Make the wordings before
+     the add, as step 5 says.
 
    A part is free for the builder when its line gives the rule and leaves the shape to the
    builder. Write no breaking build for it, because a check written from your reading only
