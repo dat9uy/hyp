@@ -141,7 +141,13 @@ func keepName(world, alias, out string) {
 }
 
 // do runs one hyp command in the world, with the folders of the fixture.
+// The world's store is made as hyp init makes one.
 func do(fx, world, store, actor string, h Hyp, args ...string) res {
+	if store == "store" {
+		if err := os.MkdirAll(filepath.Join(world, store, dirEvents), 0o755); err != nil {
+			panic(err)
+		}
+	}
 	var o, e bytes.Buffer
 	k := &K{Store: filepath.Join(world, store), StoreSet: true, Actor: actor, Out: &o, Err: &e, Self: h, Run: fakeRun(world), NoSync: true}
 	args, alias := mapArgs(fx, world, args)
@@ -291,15 +297,22 @@ func expectMet(key, greeting string, mark bool) bool {
 }
 
 // refuses predicts, apart from the guard functions, whether the act is
-// refused.
-func refuses(o op, pre *snap, clonePre *snap) bool {
+// refused, and its exit code.
+func refuses(o op, pre *snap, clonePre *snap) (bool, int) {
+	if o.name == "add-by-bot" {
+		return true, 2 // a runner's owner act is refused by every store
+	}
+	return refusesInStore(o, pre, clonePre), 1
+}
+
+// refusesInStore predicts whether an act is refused by what the store
+// holds.
+func refusesInStore(o op, pre *snap, clonePre *snap) bool {
 	open := pre.exists && pre.ended == ""
 	known := pre.ownerActs == 0 || pre.hyps[o.h.Hash] || (o.actor == "owner" && o.newHyp)
 	switch o.name {
 	case "add":
 		return pre.exists
-	case "add-by-bot":
-		return true
 	case "place-by-hyp2", "close":
 		return !open
 	case "withdraw-t":
@@ -463,7 +476,7 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 	if got := stateOf(fx, world); got != pre.state() {
 		fail("status says %q, the candidate rule says %q", got, pre.state())
 	}
-	want := refuses(o, pre, clonePre)
+	want, code := refuses(o, pre, clonePre)
 	r := do(fx, world, "store", o.actor, o.h, append([]string{}, o.args...)...)
 	post := read(t, world)
 	var added []string
@@ -474,8 +487,8 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 	}
 	sort.Strings(added)
 	if want {
-		if r.code != 1 {
-			fail("want a refusal, got exit %d: %s%s", r.code, r.out, r.err)
+		if r.code != code {
+			fail("want a refusal with exit %d, got exit %d: %s%s", code, r.code, r.out, r.err)
 		}
 		if len(added) > 0 || post.state() != pre.state() {
 			fail("a refused act wrote %v", added)
@@ -655,22 +668,24 @@ func TestGuardRefusals(t *testing.T) {
 		h     Hyp
 		args  []string
 		want  string
+		code  int
 	}{
-		{"no gap line", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "guard: h", "--examples", "exg"}, "refused: Lines: greet has no gap line"},
+		{"no gap line", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "guard: h", "--examples", "exg"}, "hyp: Lines: greet has no gap line\nrule goals/1: ", 2},
 		{"eleven lines", nil, "owner", hyp1, append([]string{"add", "greet", "--base", "h0", "--words", "w", "--examples", "ext"},
-			strings.Split(strings.Repeat("--line|gap: x|", 11), "|")[:22]...), "refused: Lines: greet has 11 lines; the most is 10"},
-		{"line with no example", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--line", "gap: y", "--examples", "ext"}, "refused: Lines: line-2 of greet has no example"},
-		{"withdraw empties a line", [][]string{add}, "owner", hyp1, []string{"withdraw", "greet", "line-2/u", "--why", "x"}, "refused: Lines: line-2 of greet would have no example"},
-		{"gap met on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--examples", "exk"}, "refused: Kind: greet line-1/c check="},
-		{"guard failed on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "b2", "--words", "w", "--line", "guard: x", "--line", "gap: y", "--examples", "exg"}, "refused: Lines: line-2 of greet has no example"},
-		{"place met on H0", [][]string{add}, "owner", hyp1, []string{"place", "greet", "--examples", "exk"}, "refused: Kind: greet line-1/c check="},
-		{"changed example", [][]string{add}, "owner", hyp1, []string{"place", "greet", "--examples", "exc"}, "refused: Adds only: greet line-1/a differs from its placed version"},
-		{"withdrawn placed again", [][]string{add, {"withdraw", "greet", "line-1/t", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ext"}, "refused: Adds only: greet line-1/t was withdrawn"},
-		{"runner adds", nil, "bot", hyp1, add, "refused: Owner acts: only the owner can add"},
-		{"unknown hyp", [][]string{add}, "owner", hyp2, []string{"place", "greet", "--examples", "ex2"}, "refused: Known hyp: hyp="},
-		{"land with no verdict", [][]string{add}, "owner", hyp1, []string{"land", "greet", "b1"}, "refused: Met: greet line-1/a check="},
-		{"act after close", [][]string{add, {"close", "greet", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ex2"}, "refused: Not ended: greet is closed"},
-		{"second verdict", [][]string{add, {"run", "greet", "b1"}}, "bot", hyp1, []string{"run", "greet", "b1"}, "refused: Stable: greet line-2/u check="},
+			strings.Split(strings.Repeat("--line|gap: x|", 11), "|")[:22]...), "hyp: Lines: greet has 11 lines; the most is 10\nrule goals/1: ", 2},
+		{"line with no example", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--line", "gap: y", "--examples", "ext"}, "hyp: Lines: line-2 of greet has no example\nrule goals/2: ", 2},
+		{"withdraw empties a line", [][]string{add}, "owner", hyp1, []string{"withdraw", "greet", "line-2/u", "--why", "x"}, "refused: Goal lines: line-2 of greet would have no example\nrule goals/2: ", 1},
+		{"gap met on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--examples", "exk"}, "hyp: Kind: greet line-1/c check=", 2},
+		{"guard failed on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "b2", "--words", "w", "--line", "guard: x", "--line", "gap: y", "--examples", "exg"}, "hyp: Lines: line-2 of greet has no example", 2},
+		{"place met on H0", [][]string{add}, "owner", hyp1, []string{"place", "greet", "--examples", "exk"}, "refused: Goal kind: greet line-1/c check=", 1},
+		{"changed example", [][]string{add}, "owner", hyp1, []string{"place", "greet", "--examples", "exc"}, "refused: Adds only: greet line-1/a differs from its placed version\nrule adds: ", 1},
+		{"withdrawn placed again", [][]string{add, {"withdraw", "greet", "line-1/t", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ext"}, "refused: Adds only: greet line-1/t was withdrawn", 1},
+		{"runner adds", nil, "bot", hyp1, add, "hyp: Owner acts: only the owner can add\nrule actors/3: ", 2},
+		{"unknown hyp", [][]string{add}, "owner", hyp2, []string{"place", "greet", "--examples", "ex2"}, "refused: Known hyp: hyp=", 1},
+		{"land with no verdict", [][]string{add}, "owner", hyp1, []string{"land", "greet", "b1"}, "refused: Met: greet line-1/a check=", 1},
+		{"act after close", [][]string{add, {"close", "greet", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ex2"}, "refused: Not ended: greet is closed\nrule ends/2: ", 1},
+		{"second verdict", [][]string{add, {"run", "greet", "b1"}}, "bot", hyp1, []string{"run", "greet", "b1"}, "refused: Stable: greet line-2/u check=", 1},
+		{"runner closes no Goal", nil, "bot", hyp1, []string{"close", "nobody", "--why", "x"}, "hyp: Owner acts: only the owner can close\nrule actors/3: only the owner adds, places, withdraws, lands and closes\nrefused: Name: no Goal named nobody\nrule names/5: ", 2},
 	}
 	for _, c := range cases {
 		world := t.TempDir()
@@ -685,15 +700,15 @@ func TestGuardRefusals(t *testing.T) {
 		}
 		r := do(fx, world, "store", c.actor, c.h, append([]string{}, c.args...)...)
 		r.err = proquintRe.ReplaceAllString(r.err, "greet")
-		if r.code != 1 || !strings.HasPrefix(r.err, c.want) {
-			t.Errorf("%s: got %d %q, want %q", c.name, r.code, r.err, c.want)
+		if r.code != c.code || !strings.HasPrefix(r.err, c.want) {
+			t.Errorf("%s: got %d %q, want %d %q", c.name, r.code, r.err, c.code, c.want)
 		}
 	}
-	// A guard example that fails on H0 is refused under Kind.
+	// A gap example that is met on its base is refused under Kind.
 	world := t.TempDir()
 	r := do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "b2", "--words", "w", "--line", "gap: x", "--line", "guard: y", "--examples", "ex1")
 	r.err = proquintRe.ReplaceAllString(r.err, "greet")
-	if r.code != 1 || !strings.HasPrefix(r.err, "refused: Kind: greet line-2/u") && !strings.HasPrefix(r.err, "refused: Kind: greet line-1/a") {
+	if r.code != 2 || !strings.HasPrefix(r.err, "hyp: Kind: greet line-1/a") || !strings.Contains(r.err, "\nrule kinds/1: ") {
 		t.Errorf("guard example failing on H0: %d %q", r.code, r.err)
 	}
 	// A clone refuses every owner act.
@@ -701,7 +716,7 @@ func TestGuardRefusals(t *testing.T) {
 	do(fx, world, "store", "owner", hyp1, add...)
 	do(fx, world, "store", "owner", hyp1, "clone", "@clone")
 	r = do(fx, world, "clone", "owner", hyp1, "place", "greet", "--examples", "ex2")
-	if r.code != 1 || r.err != "refused: Owner acts: this store is a clone; it takes runs only\n" {
+	if r.code != 1 || r.err != "refused: Clone: this store is a clone; it takes runs only\nrule clones: a clone takes runs only\n" {
 		t.Errorf("place in a clone: %d %q", r.code, r.err)
 	}
 }
@@ -823,7 +838,7 @@ func TestSpecRowsHoldOneClause(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(Spec(), "command add/2: checks Owner acts, Known hyp, form, name, Lines, Kind\n") {
+	if !strings.Contains(Spec(), "command add/2: checks Owner acts, Clone, Known hyp, Form, Builds, Name, Lines, Kind\n") {
 		t.Fatal("spec lacks the checks of add as its own row")
 	}
 }
@@ -868,7 +883,7 @@ func TestSkipUnreadableActs(t *testing.T) {
 	if r.code != 0 || !strings.Contains(r.out, nameOf(world, "greet")+": open no candidate\n") || strings.Contains(r.out, kernel+":") || !strings.HasSuffix(r.out, want) {
 		t.Fatalf("status: %d %q %q, want it to end %q", r.code, r.out, r.err, want)
 	}
-	if g := do(fx, world, "store", "", hyp1, "get", hyp2.Hash, filepath.Join(world, "g")); g.code != 2 {
+	if g := do(fx, world, "store", "", hyp1, "get", hyp2.Hash, filepath.Join(world, "g")); g.code != 1 {
 		t.Fatalf("get of a hyp only a skipped act names: %d %q", g.code, g.err)
 	}
 	if a := do(fx, world, "store", "owner", hyp1, "add", "kernel", "--base", "h0", "--words", "w", "--line", "gap: hi", "--examples", "ext"); a.code != 0 {
@@ -904,12 +919,12 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := do(fx, world, "store", "", hyp1, "status", kernel)
-	if r.code != 1 || strings.Count("\n"+r.out, "\npast ") != 2 || !strings.Contains(r.err, "refused: no Goal named "+kernel) {
+	if r.code != 1 || strings.Count("\n"+r.out, "\npast ") != 2 || !strings.Contains(r.err, "refused: Name: no Goal named "+kernel) {
 		t.Fatalf("refused status: %d %q %q, want two past lines", r.code, r.out, r.err)
 	}
 	for _, args := range [][]string{{"status", "--when", "abc"}, {"show", "abc"}} {
 		r = do(fx, world, "store", "", hyp1, args...)
-		if r.code != 2 || strings.Count("\n"+r.out, "\npast ") != 2 {
+		if r.code != 1 || strings.Count("\n"+r.out, "\npast ") != 2 {
 			t.Fatalf("%v: %d %q %q, want two past lines", args, r.code, r.out, r.err)
 		}
 	}

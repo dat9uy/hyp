@@ -107,6 +107,9 @@ func TestGoalRequest(t *testing.T) {
 		return string(out), err
 	}
 
+	if out, err := sh("owner", "hyp init "+store); err != nil {
+		t.Fatalf("init the store: %v\n%s", err, out)
+	}
 	out, err := sh("owner", fmt.Sprintf("hyp add --base %s --words 'Say hi.' --line 'gap: the greeting says hi' --examples %s",
 		filepath.Join(fix, "h0"), filepath.Join(fix, "ex")))
 	if err != nil {

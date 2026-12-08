@@ -280,8 +280,9 @@ class Rehearse(unittest.TestCase):
         code, out = self.run_script("scratch", "--judge", self.judge, "--base", "h0",
                                     "--words", "greet says hi.", "--line", "gap: hi", "--line", "gap: quiet",
                                     "--examples", "ex", "--trial", "trial")
-        self.assertEqual(code, 1, out)
-        self.assertIn("refused: Kind:", out)
+        self.assertEqual(code, 2, out)
+        self.assertIn("hyp: Kind:", out)
+        self.assertIn("rule kinds/1:", out)
         self.assertNotIn("$ hyp run", out)
 
     def test_scratch_never_keeps_its_store_at_the_owner_store(self):
