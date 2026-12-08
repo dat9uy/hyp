@@ -384,7 +384,7 @@ class Rehearse(unittest.TestCase):
         self.assertIn("Your pick: A, hi, nobody.", page)
         self.assertEqual(page.count("Your pick: not given yet."), 1)
         self.assertIn("build · trial build", page)
-        # Each side has a name the owner can type in a pick: build, the switched build's folder, H0.
+        # Each pickable side has a name the owner can type: build and the switched build's folder.
         self.assertIn("s-nobody · switched build", page)
         self.assertIn("<dt>switched build</dt><dd><b>s-nobody</b></dd>", page)
         self.assertIsNone(re.search(r">(A|B) ·|\bA and B\b", page))
@@ -633,13 +633,17 @@ class Rehearse(unittest.TestCase):
         self.assertNotIn("checks that name it", first)
         self.assertNotIn("other rows on pn-rule", second)
 
-    def test_choice_takes_h0_in_place_of_a_switched_build(self):
+    def test_choice_sets_h0_beside_build_as_no_pick(self):
         code, out = self.run_script("probe", "h0c-probe", "--look", "sh greet.sh", "--input", "name=inputs/1")
         self.assertEqual(code, 0, out)
+        # A spec look and the Goal's checks give H0 no spec rows: H0 differs from build by design.
         code, out = self.run_script("choice", "--judge", self.judge, "--examples", "h0c-probe", "--trial", "trial",
-                                    "--h0", "h0", "--out", "h0c.json", "--question", "What does greet say to Ann?")
+                                    "--h0", "h0", "--spec", "h0c-probe", "--checks", "h0c-probe",
+                                    "--out", "h0c.json", "--question", "What does greet say to Ann?")
         self.assertEqual(code, 0, out)
-        self.assertIn("change: none; H0 takes the place of the switched build\n", out)
+        self.assertIn("change: none; H0 stands beside build as the reply before the Goal, and is no pick\n", out)
+        self.assertNotIn("spec look", out)
+        self.assertNotIn("checks that name its row", out)
         self.assertIn("rows that differ apart from hashes and Goal names: 1\n"
                       "  build:   output: hi, Ann\n  H0:   output: hello\n", out)
         self.assertIn("name, H0: call the look of line-1/probe: sh greet.sh\n"
@@ -648,16 +652,24 @@ class Rehearse(unittest.TestCase):
         rec = json.loads(read(os.path.join(self.toy, "h0c.json")))
         self.assertEqual(rec["change"], [])
         self.assertEqual(rec["sides"]["B"], rec["sides"]["H0"])
+        self.assertIsNone(rec["spec"])
         code, out = self.run_script("page", "--goal", "greet", "--app", "greet", "--out", "h0c.html", "h0c.json")
         self.assertEqual(code, 0, out)
         self.assertIn("choice 1, H0: rows that differ apart from hashes and Goal names: 1\n", out)
         page = read(os.path.join(self.toy, "h0c.html"))
         shown = " ".join(visible(page).split()).replace(" ,", ",")
-        # H0 stands beside build once, by its name, with no source change of the trial build.
+        # H0 stands beside build once, by its name, with no source change of the trial build. It is no pick:
+        # a check of a gap line must fail on H0.
         self.assertIn("H0 · the Goal's starting build", page)
-        self.assertIn("switched build none; H0 takes its place look sh greet.sh of line-1/probe "
+        self.assertIn("switched build none. H0 shows the reply before the Goal, and is no pick. "
+                      "look sh greet.sh of line-1/probe "
                       "first moved row H0: hello · build: hi, Ann build · trial build", shown)
-        self.assertIn("A choice with no switched build sets H0 beside build, with no source change.", shown)
+        self.assertIn("A choice with no switched build sets H0 beside build, with no source change. "
+                      "H0 is no pick there, because a check of a gap line must fail on it. "
+                      "Pick build or your own words.", shown)
+        self.assertNotIn("row of sh greet.sh", shown)
+        self.assertNotIn("spec look", shown)
+        self.assertIn("It shows the reply before the Goal, and is never a pick.", shown)
         self.assertNotIn("source change greet.sh", shown)
         self.assertNotIn("<summary>H0's output</summary>", page)
         self.assertIn('<pre class="kb">$ hyp try h0c-probe h0\n', page)

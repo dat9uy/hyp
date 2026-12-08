@@ -72,10 +72,10 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       `$ COMMAND` row of its first call whose rows differ from build's,
       apart from hashes and Goal names.
       Then it gives the first such row, then the source change.
-      With no --switched, H0 takes the place of the switched build, for a
-      pick that no other wording challenges. The page then sets H0 beside
-      build, named H0, with no source change: the owner reads replies, not
-      the patch of a trial build.
+      With no --switched, H0 stands beside build, for a pick that no other
+      wording challenges. The page names it H0, the reply before the Goal,
+      with no source change and no spec rows. H0 is no pick, because a check
+      of a gap line must fail on it: the owner picks build or own words.
       --spec DIR is a probe folder whose look reads the app's own words,
       such as `hyp spec`. A try of it on both builds decides whether that
       reply is the same on the switched build and on build.
@@ -949,10 +949,11 @@ def cmd_choice(a):
     draft = draft_files(a.examples)
 
     def alt(key, build):
-        spec = spec_of(judge, a.spec, a.trial, build) if a.spec else None
+        # H0 differs from build by design, so its spec rows teach nothing.
+        spec = spec_of(judge, a.spec, a.trial, build) if a.spec and switched else None
         return {"key": key, "change": change(a.trial, build) if switched else [],
                 "name": call_name(judge, draft, sides, a.trial, build, key), "spec": spec,
-                "lines": naming_checks(a.checks, spec) if a.checks and not spec["same"] else None}
+                "lines": naming_checks(a.checks, spec) if a.checks and spec and not spec["same"] else None}
     alts = [alt(k, b) for k, b in zip(keys, switched)] or [alt("B", a.h0)]
     # The first switched build keeps the fields of a choice file with one; each other one goes in more.
     first = alts[0]
@@ -964,7 +965,7 @@ def cmd_choice(a):
         json.dump(rec, f, indent=1, ensure_ascii=False)
         f.write("\n")
     if not switched:
-        print("change: none; H0 takes the place of the switched build")
+        print("change: none; H0 stands beside build as the reply before the Goal, and is no pick")
     for x in alts:
         k = x["key"]
         if switched:
@@ -1340,12 +1341,12 @@ def name_text(nm, names, key="B"):
 
 
 def h0_side(sides):
-    """Whether H0 takes the place of the switched build in a choice."""
+    """Whether H0 stands beside build in a choice, with no switched build."""
     return sides["B"]["build"] == sides["H0"]["build"]
 
 
 def side_keys(sides):
-    """The sides a page shows once each: build, each switched build unless H0 takes its place, and H0."""
+    """The sides a page shows once each: build, each switched build unless H0 stands in, and H0."""
     if h0_side(sides):
         return ("A", "H0")
     return ("A",) + tuple(sorted(k for k in sides if k not in ("A", "H0"))) + ("H0",)
@@ -1446,7 +1447,9 @@ def cmd_page(a):
             "To pick, give the choice's number and the name of the output you want, or your own words: "
             "<code>N=build</code>, <code>N=NAME</code> or <code>N=\"your words\"</code>.")
     if any(h0_side(r["sides"]) for r in recs):
-        lede += " A choice with no switched build sets H0 beside <code>build</code>, with no source change."
+        lede += (" A choice with no switched build sets H0 beside <code>build</code>, with no source change."
+                 " H0 is no pick there, because a check of a gap line must fail on it."
+                 " Pick <code>build</code> or your own words.")
     if probe:
         lede += (" The agent wrote only how to look: each do, look and input. "
                  "A try shows a draft with no check as an unchecked row, with its whole reply under it.")
@@ -1464,7 +1467,7 @@ def cmd_page(a):
     w.append("<dt>NAME</dt><dd>A switched build: a copy of <code>build</code> with one source change. "
              "Each choice names its own, with its call, its first moved row and its change.</dd>")
     w.append("<dt>H0</dt><dd>The Goal's starting build" + (f", <code>build={esc(h0_hash)}</code>" if h0_hash else "")
-             + ". Its output is folded under each choice.</dd>")
+             + ". Its output is folded under each choice. It shows the reply before the Goal, and is never a pick.</dd>")
     w.append(f"<dt>{app}</dt><dd>The app the examples run on. In each row, <code>build=</code> names a build of {app}, "
              "and <code>judge=</code> names the hyp that ran the try" + (f", {esc(judges)}" if judges else "") + ".</dd>")
     w.append("</dl>")
@@ -1539,19 +1542,19 @@ def name_block(rec, names):
 def alt_block(rec, alt, names):
     """A switched build's name on the page. A variant, whose spec look replies otherwise, leads
     with the rows of the spec that differ. Then come its call, its first moved row and its source
-    change. A spec look that replies alike comes last. When H0 takes the place of the switched
-    build, there is no source change: the owner reads replies, not the patch of a trial build."""
+    change. A spec look that replies alike comes last. When H0 stands beside build, there is no
+    source change and no spec row: H0 is the reply before the Goal, and no pick."""
     key = alt["key"]
     nm, b, h0b = alt["name"], esc(names[key]), h0_side(rec["sides"])
     row = lambda r: "no row" if r is None else f"<code>{esc(r)}</code>"
-    spec = alt["spec"]
+    spec = None if h0b else alt["spec"]
     w = [f'<dl class="src name"><dt>switched build</dt><dd>'
-         + ("none; <b>H0</b> takes its place" if h0b else f"<b>{b}</b>") + "</dd>"]
+         + ("none. <b>H0</b> shows the reply before the Goal, and is no pick." if h0b else f"<b>{b}</b>") + "</dd>"]
     if spec and not spec["same"]:
         w.append(f"<dt>row</dt><dd>of <code>{esc(spec['look'])}</code>:<pre>"
                  + esc("\n".join([f"build: {r}" for r in spec["build"]] + [f"{names[key]}: {r}" for r in spec["switched"]]))
                  + "</pre></dd>")
-    if alt.get("lines") is not None:
+    if spec and alt.get("lines") is not None:
         w.append("<dt>checks that name it</dt><dd>"
                  + (esc(", ".join(alt["lines"])) or "no check of the Goal names it") + "</dd>")
     if not nm:
@@ -1703,7 +1706,7 @@ def main(argv=None):
     for f in ("--judge", "--examples", "--trial", "--h0", "--question", "--out"):
         p.add_argument(f, required=True)
     p.add_argument("--switched", action="append", default=[],
-                   help="a switched build, once for each other output; with none, H0 takes its place")
+                   help="a switched build, once for each other output; with none, H0 stands beside build, as no pick")
     p.add_argument("--note", default="")
     p.add_argument("--spec", help="a probe folder whose look reads the app's own words, such as hyp spec")
     p.add_argument("--of", default="", help="the pick this choice follows from, when it is a consequence of one")
