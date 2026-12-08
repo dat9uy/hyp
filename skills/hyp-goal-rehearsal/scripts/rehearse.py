@@ -61,11 +61,15 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
          --trial BUILD --switched BUILD --out DIR
       Try one probe for each file of --inputs on both builds. Write the first
       probe whose reply differs in more than hashes and Goal names to --out.
-  choice --judge HYP --examples DIR --trial BUILD [--switched BUILD] --h0 BUILD
+  choice --judge HYP --examples DIR --trial BUILD [--switched BUILD]... --h0 BUILD
        --question TEXT [--note TEXT] [--spec DIR] [--of TEXT] --out CHOICE.json
-      Try one draft on the three builds and keep their replies and the
-      change. --trial is `build`: the build that replies as the Goal wants
-      now. The page names the switched build by the last part of its
+      Try one draft on build, each switched build and H0, and keep their
+      replies and each change. --trial is `build`: the build that replies as
+      the Goal wants now. Give --switched once for each other output of one
+      question, such as two wordings that a decision item and the owner
+      name. The page sets them side by side under one number, and the owner
+      picks one of them. Each name must differ.
+      The page names each switched build by the last part of its
       folder, such as s2, then by its call: the `$ COMMAND` row of its first
       call whose rows differ from build's, apart from hashes and Goal names.
       Then it gives the first such row, then the source change.
@@ -76,8 +80,8 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       --spec DIR is a probe folder whose look reads the app's own words,
       such as `hyp spec`. A try of it on both builds decides whether that
       reply is the same on the switched build and on build.
-      Give the count of rows that differ between `build` and the switched
-      build apart from hashes and Goal names, and each such row. A row that
+      Give, for each switched build, the count of rows that differ between
+      `build` and it apart from hashes and Goal names, and each such row. A row that
       differs only in how its values repeat counts as no difference. A count
       of 0 gives a warning: the choice has no consequence. It does not refuse.
   pick CHOICE.json --words TEXT
@@ -86,7 +90,7 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       Write the owner's picks page from the choice files, numbered in the
       order given. The owner picks as N=build, N=NAME of a switched build, or
       N="words". With --pr, `build` is the candidate of /goal pull request N,
-      not a trial build. Each choice names its switched build by its call,
+      not a trial build. Each choice names each switched build by its call,
       then its first moved row, with the source change under them, and the
       result of --spec when `choice` had it. Give the count and the name of
       each choice as `choice` does. The page does not show the count.
@@ -964,11 +968,14 @@ def cmd_choice(a):
     version = out.split()
     sides = {}
     # With no --switched, H0 takes the place of the switched build: one try of H0 serves both.
-    if a.switched == a.h0:
-        a.switched = None
-    switched = a.switched or a.h0
-    names = {"A": "build", "B": switched_name(a.switched) if a.switched else "H0", "H0": "H0"}
-    tries = (("A", a.trial), ("B", a.switched), ("H0", a.h0)) if a.switched else (("A", a.trial), ("H0", a.h0))
+    switched = [b for b in a.switched if b != a.h0]
+    keys = [chr(ord("B") + i) for i in range(len(switched))]
+    names = {"A": "build", "B": "H0", "H0": "H0"}
+    names.update({k: switched_name(b) for k, b in zip(keys, switched)})
+    dup = [n for n in set(names[k] for k in keys) if [names[k] for k in keys].count(n) > 1]
+    if dup or "build" in [names[k] for k in keys] or "H0" in [names[k] for k in keys]:
+        raise Fail(2, "each switched build needs a name of its own, not build or H0; rename its folder")
+    tries = [("A", a.trial)] + list(zip(keys, switched)) + [("H0", a.h0)]
     for key, build in tries:
         args = ["try", a.examples, build]
         out, code = hyp(judge, args)
@@ -976,35 +983,44 @@ def cmd_choice(a):
         m = VERDICT.search(out)
         sides[key] = {"build": build, "hash": m.group(3) if m else None, "judge": m.group(4) if m else None,
                       "lines": block(args, out, code)}
-    if not a.switched:
+    if not switched:
         sides["B"] = dict(sides["H0"])
     draft = draft_files(a.examples)
+
+    def alt(key, build):
+        return {"key": key, "change": change(a.trial, build) if switched else [],
+                "name": call_name(judge, draft, sides, a.trial, build, key),
+                "spec": spec_of(judge, a.spec, a.trial, build) if a.spec else None}
+    alts = [alt(k, b) for k, b in zip(keys, switched)] or [alt("B", a.h0)]
+    # The first switched build keeps the fields of a choice file with one; each other one goes in more.
+    first = alts[0]
     rec = {"question": a.question, "note": a.note, "of": a.of or None, "pick": None,
            "judge": version[1] if len(version) > 1 else None,
-           "draft": draft, "change": change(a.trial, a.switched) if a.switched else [], "sides": sides,
-           "name": call_name(judge, draft, sides, a.trial, switched),
-           "spec": spec_of(judge, a.spec, a.trial, switched) if a.spec else None}
+           "draft": draft, "change": first["change"], "sides": sides,
+           "name": first["name"], "spec": first["spec"], "more": alts[1:]}
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=1, ensure_ascii=False)
         f.write("\n")
-    if a.switched:
-        print(f"change, {names['B']} against build:\n" + "\n".join("  " + s for s in rec["change"]))
-    else:
+    if not switched:
         print("change: none; H0 takes the place of the switched build")
-    show_differs(rec, names)
-    print(name_text(rec["name"], names))
-    if rec["spec"]:
-        print(spec_text(rec["spec"], names))
+    for x in alts:
+        k = x["key"]
+        if switched:
+            print(f"change, {names[k]} against build:\n" + "\n".join("  " + s for s in x["change"]))
+        show_differs(rec, names, key=k)
+        print(name_text(x["name"], names, k))
+        if x["spec"]:
+            print(spec_text(x["spec"], names, k))
     print(f"wrote {a.out}")
 
 
-def call_name(judge, draft, sides, trial, switched):
-    """The name of the switched build, from the whole replies of both builds.
+def call_name(judge, draft, sides, trial, switched, key="B"):
+    """The name of a switched build, from the whole replies of build and of it.
 
     A draft with a check gives no rows where it is met, so its probe form is tried again."""
     looks = {re.sub(r"\.txtar$", "", f["path"]): look_of(f["text"]) for f in draft}
     if all(is_probe(f["text"]) for f in draft):
-        return moved(replies(sides["A"]["lines"].splitlines()), replies(sides["B"]["lines"].splitlines()), looks)
+        return moved(replies(sides["A"]["lines"].splitlines()), replies(sides[key]["lines"].splitlines()), looks)
     with tempfile.TemporaryDirectory() as tmp:
         for f in draft:
             p = os.path.join(tmp, f["path"])
@@ -1034,13 +1050,13 @@ def spec_of(judge, folder, trial, switched):
             "build": cut(ra), "switched": cut(rb)}
 
 
-def spec_text(spec, names):
+def spec_text(spec, names, key="B"):
     """What the try of the spec look decided, for the agent."""
     if spec["same"]:
-        return f"spec look {spec['look']}: the same rows on {names['B']} and on build"
-    return (f"spec look {spec['look']}: other rows on {names['B']} than on build\n"
+        return f"spec look {spec['look']}: the same rows on {names[key]} and on build"
+    return (f"spec look {spec['look']}: other rows on {names[key]} than on build\n"
             + "".join(f"  {names['A']}: {r}\n" for r in spec["build"])
-            + "".join(f"  {names['B']}: {r}\n" for r in spec["switched"])).rstrip("\n")
+            + "".join(f"  {names[key]}: {r}\n" for r in spec["switched"])).rstrip("\n")
 
 
 # pick
@@ -1177,7 +1193,13 @@ def canon(s, seen):
 
 
 def marked(xs, ys):
-    """A's and B's try rows as HTML, with each row and word that differs between them marked.
+    """A's and B's try rows as HTML, with each row and word that differs between them marked."""
+    ma, mb = row_marks(xs, ys)
+    return "\n".join(map(paint, xs, ma)), "\n".join(map(paint, ys, mb))
+
+
+def row_marks(xs, ys):
+    """The marks of A's and B's try rows: None for a row with no mark, else its (token, marked) pairs.
     Values that each build makes from a hash, such as ids and Goal names, compare by their order
     of first appearance on their own side, so only a difference in how they relate is marked."""
     nx, ny = numbering(xs), numbering(ys)
@@ -1185,8 +1207,8 @@ def marked(xs, ys):
     oa, ob = [], []
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         if tag == "equal":
-            oa += [paint(x) for x in xs[i1:i2]]
-            ob += [paint(y) for y in ys[j1:j2]]
+            oa += [None] * (i2 - i1)
+            ob += [None] * (j2 - j1)
         else:
             # Rows that differ pair up in order and are marked word by word; the extra rows are marked whole.
             n = min(i2 - i1, j2 - j1) if tag == "replace" else 0
@@ -1194,8 +1216,8 @@ def marked(xs, ys):
                 bare = lambda row, seen: re.sub(r"^\s*output:\s*", "", canon(row, seen))
                 if difflib.SequenceMatcher(a=bare(x, nx), b=bare(y, ny), autojunk=False).ratio() < 0.5:
                     # Two rows that are not alike: mark each whole, not the words they share by chance.
-                    oa.append(paint(x, [(x, True)]))
-                    ob.append(paint(y, [(y, True)]))
+                    oa.append([(x, True)])
+                    ob.append([(y, True)])
                     continue
                 tx = [s for s in re.split(r"(\s+)", x) if s]
                 ty = [s for s in re.split(r"(\s+)", y) if s]
@@ -1208,11 +1230,24 @@ def marked(xs, ys):
                             mx[k] = not tx[k].isspace()
                         for k in range(b1, b2):
                             my[k] = not ty[k].isspace()
-                oa.append(paint(x, list(zip(tx, mx))))
-                ob.append(paint(y, list(zip(ty, my))))
-            oa += [paint(x, [(x, True)]) for x in xs[i1 + n:i2]]
-            ob += [paint(y, [(y, True)]) for y in ys[j1 + n:j2]]
-    return "\n".join(oa), "\n".join(ob)
+                oa.append(list(zip(tx, mx)))
+                ob.append(list(zip(ty, my)))
+            oa += [[(x, True)] for x in xs[i1 + n:i2]]
+            ob += [[(y, True)] for y in ys[j1 + n:j2]]
+    return oa, ob
+
+
+def union_marks(row, marks):
+    """One row's marks from several comparisons: a word is marked when any comparison marks it."""
+    marks = [m for m in marks if m is not None]
+    if len(marks) < 2:
+        return marks[0] if marks else None
+    toks = [t for t in re.split(r"(\s+)", row) if t]
+    on = [False] * len(toks)
+    for m in marks:
+        flags = [not t.isspace() for t in toks] if m == [(row, True)] else [f for _, f in m]
+        on = [x or y for x, y in zip(on, flags)]
+    return list(zip(toks, on))
 
 
 def plain(s):
@@ -1242,16 +1277,16 @@ def differs(xs, ys):
     return n, ra, rb
 
 
-def show_differs(rec, names, head=""):
+def show_differs(rec, names, head="", key="B"):
     """Show, for the agent only, the count of rows that differ apart from values, and each row."""
     s = rec["sides"]
-    n, ra, rb = differs(s["A"]["lines"].splitlines(), s["B"]["lines"].splitlines())
+    n, ra, rb = differs(s["A"]["lines"].splitlines(), s[key]["lines"].splitlines())
     print(f"{head}rows that differ apart from hashes and Goal names: {n}")
-    for name, rows in ((names["A"], ra), (names["B"], rb)):
+    for name, rows in ((names["A"], ra), (names[key], rb)):
         for r in rows:
             print(f"  {name}: {r}")
     if n == 0:
-        print(f"{head}no consequence: {names['A']} and {names['B']} differ only in hashes or Goal names. "
+        print(f"{head}no consequence: {names['A']} and {names[key]} differ only in hashes or Goal names. "
               "Change the input, or send the choice to the builder.")
 
 
@@ -1301,14 +1336,14 @@ def without_checks(text):
     return "".join(out)
 
 
-def name_text(nm, names):
+def name_text(nm, names, key="B"):
     """The name of a switched build for the agent: its call, then its first moved row."""
     if not nm:
-        return f"name, {names['B']}: no call moves apart from hashes and Goal names"
+        return f"name, {names[key]}: no call moves apart from hashes and Goal names"
     call = nm["call"] or f"the look of {nm['key']}: {nm['look']}"
     show = lambda r: "no row" if r is None else repr(r)
-    return (f"name, {names['B']}: call {call}\n"
-            f"  first moved row: {show(nm['row'])} on {names['B']}, {show(nm['was'])} on build")
+    return (f"name, {names[key]}: call {call}\n"
+            f"  first moved row: {show(nm['row'])} on {names[key]}, {show(nm['was'])} on build")
 
 
 def h0_side(sides):
@@ -1317,14 +1352,26 @@ def h0_side(sides):
 
 
 def side_keys(sides):
-    """The sides a page shows once each: build, the switched build unless H0 takes its place, and H0."""
-    return ("A", "H0") if h0_side(sides) else ("A", "B", "H0")
+    """The sides a page shows once each: build, each switched build unless H0 takes its place, and H0."""
+    if h0_side(sides):
+        return ("A", "H0")
+    return ("A",) + tuple(sorted(k for k in sides if k not in ("A", "H0"))) + ("H0",)
 
 
 def side_names(rec):
-    """The names the page gives a choice's three sides: build, the switched build's name, and H0."""
-    b = "H0" if h0_side(rec["sides"]) else switched_name(rec["sides"]["B"]["build"])
-    return {"A": "build", "B": b, "H0": "H0"}
+    """The names the page gives a choice's sides: build, each switched build's name, and H0."""
+    s = rec["sides"]
+    names = {k: switched_name(s[k]["build"]) for k in s if k not in ("A", "H0")}
+    if h0_side(s):
+        names["B"] = "H0"
+    return dict(names, A="build", H0="H0")
+
+
+def alts_of(rec):
+    """Each switched build of a choice, in order: its key, change, name and spec result.
+    A choice file with one switched build holds only the first; more holds each other one."""
+    first = {"key": "B", "change": rec["change"], "name": rec_name(rec), "spec": rec.get("spec")}
+    return [first] + rec.get("more", [])
 
 
 def verdict_row(sides, names):
@@ -1359,7 +1406,8 @@ def example_table(draft, sides, names):
         cells = "".join(f'<td class="v {" ".join(per.get(name, {}).get(k, []))}">{", ".join(per.get(name, {}).get(k, [])) or "none"}</td>'
                         for k in keys)
         rows.append(f"<tr><td><code>{esc(name)}</code></td><td><code>{esc(look)}</code></td><td><code>{esc(checks)}</code></td>{cells}</tr>")
-    heads = {"A": f'<th class="la">{esc(names["A"])}</th>', "B": f'<th class="lb">{esc(names["B"])}</th>', "H0": "<th>H0</th>"}
+    heads = {k: f'<th class="lb">{esc(names[k])}</th>' for k in keys}
+    heads.update(A=f'<th class="la">{esc(names["A"])}</th>', H0="<th>H0</th>")
     return ('<div class="tw"><table><thead><tr><th>Example</th><th>Look</th><th>Check</th>'
             + "".join(heads[k] for k in keys) + "</tr></thead><tbody>"
             + "".join(rows) + "</tbody></table></div>")
@@ -1386,17 +1434,19 @@ def cmd_page(a):
     recs = [load_choice(p) for p in a.choices]
     goal, app = esc(a.goal), esc(a.app)
     probe = any(is_probe(f["text"]) for r in recs for f in r["draft"])
-    judges = ", ".join(dict.fromkeys(filter(None, [hashes(recs, s, "judge") for s in ("A", "B", "H0")])))
+    all_keys = sorted({k for r in recs for k in r["sides"]})
+    judges = ", ".join(dict.fromkeys(filter(None, [hashes(recs, s, "judge") for s in all_keys])))
     a_hash, h0_hash = hashes(recs, "A"), hashes(recs, "H0")
     w = page_head(f"{a.goal} output picks") + [f"<h1>{goal} output picks</h1>"]
     lede = (f"Questions on what the output of {app} shows, for the Goal {goal}. "
             "Each choice is one input, with a number. It shows the real <code>hyp try</code> rows of "
-            "<code>build</code> and of one switched build, and H0's output under them. "
+            "<code>build</code> and of one or more switched builds, and H0's output under them. "
             "The examples do not decide between their outputs. "
-            "Each choice names its switched build by its call, the row that starts with <code>$</code>. "
+            "Each choice names each switched build by its call, the row that starts with <code>$</code>. "
             "Then it gives the first row that moves, with the source change under them. "
             "You pick the output you want, and a check cut from it becomes an example. "
-            "A row of verdicts heads each choice, and a mark shows each row and word that differs between the two. "
+            "A row of verdicts heads each choice. A mark shows each row and word that differs between "
+            "<code>build</code> and a switched build. "
             "Hashes, ids and Goal names differ on every build, so a mark ignores their values. "
             "It marks one only where one side repeats an earlier value and the other shows a new one. "
             "To pick, give the choice's number and the name of the output you want, or your own words: "
@@ -1446,10 +1496,17 @@ def cmd_page(a):
         w.append(name_block(r, names))
         if not probed:
             w.append(verdict_row(s, names))
-        ha, hb = marked(s["A"]["lines"].splitlines(), s["B"]["lines"].splitlines())
+        # build's rows carry each mark of any comparison; each switched build's rows, its own against build.
+        rows_a = s["A"]["lines"].splitlines()
+        keys = [x["key"] for x in alts_of(r)]
+        pairs = [row_marks(rows_a, s[k]["lines"].splitlines()) for k in keys]
+        ha = "\n".join(paint(x, union_marks(x, [p[0][j] for p in pairs])) for j, x in enumerate(rows_a))
         b_label = "the Goal's starting build" if h0b else "switched build"
-        w.append(f'<div class="choice"><div><p class="label la">build · {a_label}</p><pre class="ka">{ha}</pre></div>'
-                 f'<div><p class="label lb">{esc(names["B"])} · {b_label}</p><pre class="kb">{hb}</pre></div></div>')
+        w.append(f'<div class="choice"><div><p class="label la">build · {a_label}</p><pre class="ka">{ha}</pre></div>')
+        for k, (_, mb) in zip(keys, pairs):
+            hb = "\n".join(map(paint, s[k]["lines"].splitlines(), mb))
+            w.append(f'<div><p class="label lb">{esc(names[k])} · {b_label}</p><pre class="kb">{hb}</pre></div>')
+        w.append("</div>")
         if not probed and len(r["draft"]) > 1:
             w.append(example_table(r["draft"], s, names))
         example = "".join(f"--- {f['path']}\n{f['text']}" for f in r["draft"])
@@ -1464,8 +1521,10 @@ def cmd_page(a):
     # The count is for the agent only: the page shows hyp's rows and no count that a script decides.
     for i, r in enumerate(recs, 1):
         names = side_names(r)
-        show_differs(r, names, head=f"choice {i}, {names['B']}: ")
-        print(f"choice {i}, " + name_text(rec_name(r), names))
+        for x in alts_of(r):
+            k = x["key"]
+            show_differs(r, names, head=f"choice {i}, {names[k]}: ", key=k)
+            print(f"choice {i}, " + name_text(x["name"], names, k))
     print(f"wrote {a.out}")
 
 
@@ -1479,10 +1538,16 @@ def rec_name(rec):
 
 
 def name_block(rec, names):
+    """Each switched build's name on the page, one block for each."""
+    return "".join(alt_block(rec, x, names) for x in alts_of(rec))
+
+
+def alt_block(rec, alt, names):
     """A switched build's name on the page: its call, then its first moved row, then its source
     change, then what the try of the spec look decided. When H0 takes the place of the switched
     build, there is no source change: the owner reads replies, not the patch of a trial build."""
-    nm, b, h0b = rec_name(rec), esc(names["B"]), h0_side(rec["sides"])
+    key = alt["key"]
+    nm, b, h0b = alt["name"], esc(names[key]), h0_side(rec["sides"])
     row = lambda r: "no row" if r is None else f"<code>{esc(r)}</code>"
     w = [f'<dl class="src name"><dt>switched build</dt><dd>'
          + ("none; <b>H0</b> takes its place" if h0b else f"<b>{b}</b>") + "</dd>"]
@@ -1495,14 +1560,14 @@ def name_block(rec, names):
             w.append(f"<dt>look</dt><dd><code>{esc(nm['look'])}</code> of {esc(nm['key'])}</dd>")
         w.append(f"<dt>first moved row</dt><dd>{b}: {row(nm['row'])} · build: {row(nm['was'])}</dd>")
     if not h0b:
-        w.append(f"<dt>source change</dt><dd><pre>{esc(chr(10).join(rec['change']))}</pre></dd>")
-    spec = rec.get("spec")
+        w.append(f"<dt>source change</dt><dd><pre>{esc(chr(10).join(alt['change']))}</pre></dd>")
+    spec = alt["spec"]
     if spec:
         if spec["same"]:
             said = f"the same rows on {b} and on build."
         else:
             said = (f"other rows on {b} than on build:<pre>"
-                    + esc("\n".join([f"build: {r}" for r in spec["build"]] + [f"{names['B']}: {r}" for r in spec["switched"]]))
+                    + esc("\n".join([f"build: {r}" for r in spec["build"]] + [f"{names[key]}: {r}" for r in spec["switched"]]))
                     + "</pre>")
         w.append(f"<dt>spec look</dt><dd><code>{esc(spec['look'])}</code>: {said}</dd>")
     return "".join(w) + "</dl>"
@@ -1647,7 +1712,8 @@ def main(argv=None):
     p = sub.add_parser("choice")
     for f in ("--judge", "--examples", "--trial", "--h0", "--question", "--out"):
         p.add_argument(f, required=True)
-    p.add_argument("--switched", help="the switched build; with none, H0 takes its place")
+    p.add_argument("--switched", action="append", default=[],
+                   help="a switched build, once for each other output; with none, H0 takes its place")
     p.add_argument("--note", default="")
     p.add_argument("--spec", help="a probe folder whose look reads the app's own words, such as hyp spec")
     p.add_argument("--of", default="", help="the pick this choice follows from, when it is a consequence of one")

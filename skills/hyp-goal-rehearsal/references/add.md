@@ -126,8 +126,8 @@ patch that makes it from H0.
 5. **Show the picks that the checks hold.** A check can hold rows that the owner picks, such
    as the words of a row or the name of a command. After the add, an example cannot change,
    so show such rows on the picks page before the scratch add. Make one keeping build for
-   each other wording that a decision item or the owner names. When none is named, give
-   `choice` no `--switched`. H0 then takes the place of the switched build. Capture each
+   each other wording that a decision item or the owner names. Give each keeping build of
+   one question to the same `choice`. When none is named, give `choice` no `--switched`. H0 then takes the place of the switched build. Capture each
    with `rehearse.py choice`, and write the page with `rehearse.py page` and no `--pr`, as
    `references/visualize.md` says. The owner picks as `N=build`, `N=s2` or `N="words"`. Fold
    the pick into the patch of the trial build, and make it again from H0. In the list file,
