@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -390,7 +389,7 @@ func (s *Store) skip() {
 		for _, l := range g.acts {
 			gone[l.Act] = true
 			names[s.Events[l.Act].Name] = true
-			s.Past = append(s.Past, fmt.Sprintf("past %s: hyp=%s: %s/%s does not decode", short(l.Act), short(l.Hyp), dirEvents, g.bad))
+			s.Past = append(s.Past, row("past-bad", short(l.Act), short(l.Hyp), dirEvents+"/"+g.bad))
 		}
 	}
 	if len(gone) == 0 {
@@ -469,7 +468,7 @@ func (s *Store) twoAdds() error {
 	sort.Strings(names)
 	ps := by[names[0]]
 	sort.Strings(ps)
-	return &exitError{code: 3, msg: "hyp: two adds of " + names[0] + ": " + ps[0] + " and " + ps[1]}
+	return &exitError{code: 3, msg: row("fault", "two adds of "+names[0]+": "+ps[0]+" and "+ps[1])}
 }
 
 // ownerActs is the number of owner act events in the store.
@@ -485,27 +484,43 @@ func (s *Store) ownerActs() int {
 
 // whole finds the first act whose list names a file that is absent or does
 // not decode. It gives -1 when every list is whole.
-func (s *Store) whole() (int, string) {
+func (s *Store) whole() (int, brokenFile) {
 	for i, l := range s.Lists {
-		if why := s.broken(l); why != "" {
+		if why := s.broken(l); why.file != "" {
 			return i, why
 		}
 	}
-	return -1, ""
+	return -1, brokenFile{}
+}
+
+// brokenFile is a file a list names that is absent or does not decode, with
+// the prints row of the past line that names it.
+type brokenFile struct {
+	file  string
+	shape string // past-absent or past-bad
+}
+
+// String gives the fault text of the file: FILE is absent, or FILE does
+// not decode.
+func (b brokenFile) String() string {
+	if b.shape == "past-absent" {
+		return b.file + " is absent"
+	}
+	return b.file + " does not decode"
 }
 
 // broken gives the first file a list names that is absent or does not
-// decode, with why, or "" when the list is whole.
-func (s *Store) broken(l *List) string {
+// decode, or no file when the list is whole.
+func (s *Store) broken(l *List) brokenFile {
 	for _, p := range l.Paths {
 		if !s.Files[p] {
-			return p + " is absent"
+			return brokenFile{p, "past-absent"}
 		}
 		if s.Bad[p] {
-			return p + " does not decode"
+			return brokenFile{p, "past-bad"}
 		}
 	}
-	return ""
+	return brokenFile{}
 }
 
 // unlistedBad is the first file that no list names and that does not decode.

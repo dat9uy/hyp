@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -57,7 +58,7 @@ func FromOS() *K {
 		b, err = os.ReadFile(exe)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "hyp: the hyp executable cannot be read")
+		fmt.Fprintln(os.Stderr, row("fault", "the hyp executable cannot be read"))
 		os.Exit(3)
 	}
 	k.Self = Hyp{Hash: files.Sum(b), Bytes: func() ([]byte, error) { return b, nil }}
@@ -73,7 +74,7 @@ type exitError struct {
 func (e *exitError) Error() string { return e.msg }
 
 func envFail(format string, a ...any) error {
-	return &exitError{code: 3, msg: "hyp: " + fmt.Sprintf(format, a...)}
+	return &exitError{code: 3, msg: row("fault", fmt.Sprintf(format, a...))}
 }
 
 // Main runs one command and gives its exit code.
@@ -109,7 +110,7 @@ func (k *K) Main(args []string) int {
 			return 9
 		default:
 			code = 3
-			ee = &exitError{code: 3, msg: "hyp: " + err.Error()}
+			ee = &exitError{code: 3, msg: row("fault", err.Error())}
 		}
 	}
 	// Each line after the output starts a line of its own, even when the
@@ -549,10 +550,10 @@ func (k *K) readView(st *Store, when string) (*View, error, error) {
 	if i, why := st.whole(); i >= 0 {
 		var past []string
 		for _, l := range st.Lists[i:] {
-			if w := st.broken(l); w != "" {
+			if w := st.broken(l); w.file != "" {
 				why = w
 			}
-			past = append(past, fmt.Sprintf("past %s: hyp=%s: %s", short(l.Act), short(l.Hyp), why))
+			past = append(past, row(why.shape, short(l.Act), short(l.Hyp), why.file))
 		}
 		var trail error = &exitError{code: 3, stdout: true, msg: strings.Join(past, "\n")}
 		return st.view(i-1, true), trail, nil
@@ -568,17 +569,17 @@ func (k *K) whenLine(v *View) string {
 	h := short(k.Self.Hash)
 	switch {
 	case v.Head == nil:
-		return "when: no acts, hyp=" + h
+		return row("when-none", h)
 	case v.Fixed:
-		return fmt.Sprintf("when: %s, hyp=%s", short(v.Head.Act), h)
+		return row("when-at", short(v.Head.Act), h)
 	}
-	return fmt.Sprintf("when: %s + %d results, hyp=%s", short(v.Head.Act), v.Extra, h)
+	return row("when", short(v.Head.Act), strconv.Itoa(v.Extra), h)
 }
 
 func (k *K) printTail(st *Store, e *Event) {
 	for _, id := range e.Tail {
 		if t := st.Events[id]; t != nil {
-			k.println("  tail: " + lineOf(t))
+			k.println("  " + row("tail", lineOf(t)))
 		}
 	}
 }
@@ -610,11 +611,11 @@ func cmdStatus(k *K, args []string) error {
 	}
 	k.println(k.whenLine(v))
 	if len(gs) == 0 {
-		k.println("no goals")
+		k.println(row("no-goals"))
 	}
 	var all []*Goal
 	for _, n := range addOrder(v, gs) {
-		k.println(n + ": " + gs[n].State())
+		k.println(row("overview", n, gs[n].State()))
 		all = append(all, gs[n])
 	}
 	if !v.Fixed {
@@ -624,18 +625,19 @@ func cmdStatus(k *K, args []string) error {
 }
 
 func (k *K) printGoal(st *Store, v *View, g *Goal) {
-	k.println("goal " + g.Name)
-	k.println("state: " + g.State())
-	k.println("words: " + g.Words)
-	k.println("H0: build=" + short(g.H0))
+	k.println(row("goal", g.Name))
+	k.println(row("state", g.State()))
+	k.println(row("words", g.Words))
+	k.println(row("h0", short(g.H0)))
 	for i, l := range g.Lines {
-		k.println(fmt.Sprintf("line-%d %s: %s", i+1, l.Kind, l.Text))
+		k.println(row("line", strconv.Itoa(i+1), l.Kind, l.Text))
 	}
-	k.println("examples:")
+	k.println(row("examples"))
 	for _, key := range g.heldKeys() {
-		k.println(fmt.Sprintf("  example %s: %s %s", short(g.Held[key]), g.Name, key))
+		n, kk := keyRow(key)
+		k.println("  " + row("example", short(g.Held[key]), g.Name, n, kk))
 	}
-	k.println("events:")
+	k.println(row("events"))
 	for _, e := range g.Acts {
 		k.println("  " + lineOf(e))
 	}
@@ -707,21 +709,20 @@ func (k *K) printOffers(st *Store, gs []*Goal, name string) {
 		if c.Who == "owner" {
 			actor = "owner"
 		}
-		row := fmt.Sprintf("  HYP_STORE=%s HYP_ACTOR=%s %s #", k.Store, actor, offerArgs(c, name))
-		arrow := " -> " + strings.Join(tos, ", ")
+		args := strings.TrimPrefix(offerArgs(c, name), "hyp ")
 		if c.Name == "land" {
 			for _, b := range gs[0].Candidates() {
-				rows = append(rows, row+" build="+short(b)+arrow)
+				rows = append(rows, "  "+row("ready-land", k.Store, actor, args, short(b), strings.Join(tos, ", ")))
 			}
 			continue
 		}
-		rows = append(rows, row+arrow)
+		rows = append(rows, "  "+row("ready", k.Store, actor, args, strings.Join(tos, ", ")))
 	}
 	if len(rows) == 0 {
-		k.println("allowed: none")
+		k.println(row("allowed-none"))
 		return
 	}
-	k.println("allowed:")
+	k.println(row("allowed"))
 	for _, r := range rows {
 		k.println(r)
 	}
@@ -814,7 +815,8 @@ func cmdShow(k *K, args []string) error {
 			}
 			for _, key := range gs[gn].heldKeys() {
 				if gs[gn].Held[key] == hash && (onlyKey == "" || key == onlyKey) {
-					k.println(fmt.Sprintf("example %s: %s %s", short(hash), gn, key))
+					n, kk := keyRow(key)
+					k.println(row("example", short(hash), gn, n, kk))
 				}
 			}
 		}
@@ -825,7 +827,8 @@ func cmdShow(k *K, args []string) error {
 			k.printTail(st, e)
 		}
 		if e.Kind == "withdraw" {
-			k.println(fmt.Sprintf("example %s: %s %s", short(e.Example), e.Name, e.Key))
+			n, kk := keyRow(e.Key)
+			k.println(row("example", short(e.Example), e.Name, n, kk))
 			var rs []*Event
 			var ex *example.Example
 			if g := gs[e.Name]; g != nil {
@@ -840,7 +843,7 @@ func cmdShow(k *K, args []string) error {
 			for _, r := range rs {
 				k.println(lineOf(r))
 			}
-			k.println("why: " + e.Why)
+			k.println(row("why", e.Why))
 		}
 		return trail
 	}
@@ -1040,6 +1043,10 @@ func cmdInit(k *K, args []string) error {
 }
 
 func cmdSpec(k *K, args []string) error {
+	if len(args) == 1 && args[0] == "--exact" {
+		k.out.WriteString(Exact())
+		return nil
+	}
 	if len(args) != 0 {
 		return usage("spec")
 	}
@@ -1049,7 +1056,7 @@ func cmdSpec(k *K, args []string) error {
 
 func cmdHelp(k *K, args []string) error {
 	for _, c := range commands {
-		k.println(c.Usage)
+		k.println(row("usage", strings.TrimPrefix(c.Usage, "hyp ")))
 	}
 	return nil
 }
@@ -1058,7 +1065,7 @@ func cmdVersion(k *K, args []string) error {
 	if len(args) != 0 {
 		return usage("version")
 	}
-	k.println("hyp " + short(k.Self.Hash))
+	k.println(row("version", short(k.Self.Hash)))
 	return nil
 }
 
@@ -1112,12 +1119,13 @@ func cmdTry(k *K, args []string) error {
 		output := func() {
 			for _, ln := range strings.SplitAfter(string(b), "\n") {
 				if ln != "" {
-					k.println("  output: " + strings.TrimSuffix(ln, "\n"))
+					k.println("  " + row("output", strings.TrimSuffix(ln, "\n")))
 				}
 			}
 		}
+		n, key := keyRow(x.Key)
 		if len(x.Ex.Checks) == 0 {
-			k.println(fmt.Sprintf("unchecked draft %s pair=%s build=%s judge=%s", x.Key, short(pair), short(bh), short(k.Self.Hash)))
+			k.println(row("unchecked", n, key, short(pair), short(bh), short(k.Self.Hash)))
 			output()
 			continue
 		}
@@ -1126,7 +1134,7 @@ func cmdTry(k *K, args []string) error {
 			if !m.Holds {
 				verdict = "failed"
 			}
-			k.println(fmt.Sprintf("%s draft %s pair=%s check=%s build=%s judge=%s: %s", verdict, x.Key, short(pair),
+			k.println(row("draft", verdict, n, key, short(pair),
 				short(m.Check.Hash()), short(bh), short(k.Self.Hash), escapeCheck(m.Check.String())))
 			if !m.Holds {
 				output()

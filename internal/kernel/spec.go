@@ -2,6 +2,8 @@ package kernel
 
 import (
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -50,8 +52,8 @@ func init() {
 			"hyp clone ./DIR", cmdClone},
 		{"init", "a read", nil, "makes a new store in a new folder, and writes no event in it; prints nothing; reads no store",
 			"hyp init ./DIR", cmdInit},
-		{"spec", "a read", nil, "prints this machine; takes no argument and reads no store",
-			"hyp spec", cmdSpec},
+		{"spec", "a read", nil, "prints this machine; with --exact, prints the exact pattern of each prints row; reads no store",
+			"hyp spec [--exact]", cmdSpec},
 		{"help", "a read", nil, "prints one usage line for each command",
 			"hyp help", cmdHelp},
 		{"version", "a read", nil, "prints the judge hash",
@@ -225,37 +227,137 @@ var rules = [][2]string{
 	{"skip", "hyp skips each owner act that it cannot read, with every act of that act's Goal; a read prints one past line for each act it skips, even when it is refused, and a skip alone exits 0; a skipped act is gone for every read and act"},
 }
 
-// The line forms. The printing functions fill these in.
-const (
-	fmtAdd       = "add ID: added NAME with H0 build=H hyp=H"
-	fmtPlace     = "place ID: placed N in NAME hyp=H"
-	fmtWithdraw  = "withdraw ID: withdrew line-N/KEY from NAME hyp=H"
-	fmtResult    = "result ID: met NAME line-N/KEY pair=H check=H build=H judge=H: CHECK"
-	fmtLand      = "land ID: landed NAME on build=H hyp=H"
-	fmtClose     = "close ID: closed NAME hyp=H"
-	fmtTail      = "tail: LINE"
-	fmtExample   = "example ID: NAME line-N/KEY"
-	fmtDraft     = "met draft line-N/KEY pair=H check=H build=H judge=H: CHECK"
-	fmtUnchecked = "unchecked draft line-N/KEY pair=H build=H judge=H"
-	fmtOutput    = "output: LINE"
-	fmtReady     = "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # -> STATES"
-)
-
+// prints holds one row for each shape of reply row. The first clause of a
+// row is the shape: row fills its slots, and exact gives its pattern. The
+// other clauses tell where the row prints.
 var prints = [][2]string{
-	{"add", fmtAdd},
-	{"place", fmtPlace},
-	{"withdraw", fmtWithdraw},
-	{"result", fmtResult + "; when failed, failed in place of met"},
-	{"land", fmtLand},
-	{"close", fmtClose},
-	{"tail", fmtTail + ", indented under an owner act in show and log, once for each event its tail names"},
-	{"example", fmtExample + ", indented under examples: in status, once for each key the Goal holds; in show, once for each key that holds the example, then the example's bytes"},
-	{"draft", fmtDraft + ", once for each check; when failed, failed in place of met"},
-	{"unchecked", fmtUnchecked + ", for a draft with no check"},
-	{"output", fmtOutput + ", indented under a failed or unchecked draft, once for each line of its output"},
-	{"ready", fmtReady + ", indented under allowed:, once for each act that status offers, with each state its act can lead to from the state; a land row names its build=H before the arrow"},
-	{"when", "when: ID + N results, hyp=H; with --when, when: ID, hyp=H; on a store with no act, when: no acts, hyp=H"},
-	{"past", "past ID: hyp=H: FILE is absent, or past ID: hyp=H: FILE does not decode, after the other lines of a read, each on a line of its own"},
+	{"add", "add ID: added NAME with H0 build=H hyp=H"},
+	{"place", "place ID: placed N in NAME hyp=H"},
+	{"withdraw", "withdraw ID: withdrew line-N/KEY from NAME hyp=H"},
+	{"result", "result ID: VERDICT NAME line-N/KEY pair=H check=H build=H judge=H: CHECK; VERDICT is met or failed"},
+	{"result-old", "result ID: VERDICT NAME line-N/KEY example=H build=H judge=H; for a result event of the old form"},
+	{"land", "land ID: landed NAME on build=H hyp=H"},
+	{"close", "close ID: closed NAME hyp=H"},
+	{"tail", "tail: LINE; indented under an owner act in show and log, once for each event its tail names"},
+	{"example", "example ID: NAME line-N/KEY; indented under examples: in status, once for each key the Goal holds; in show, once for each key that holds the example, then the example's bytes"},
+	{"draft", "VERDICT draft line-N/KEY pair=H check=H build=H judge=H: CHECK; once for each check; VERDICT is met or failed"},
+	{"unchecked", "unchecked draft line-N/KEY pair=H build=H judge=H; for a draft with no check"},
+	{"output", "output: LINE; indented under a failed or unchecked draft, once for each line of its output"},
+	{"ready", "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # -> STATES; indented under allowed:, once for each act but land that status offers, with each state its act can lead to from the state"},
+	{"ready-land", "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # build=H -> STATES; indented under allowed:, once for each candidate when status offers land, with each state land can lead to from the state"},
+	{"when", "when: ID + N results, hyp=H"},
+	{"when-at", "when: ID, hyp=H; with --when"},
+	{"when-none", "when: no acts, hyp=H; on a store with no act"},
+	{"past-absent", "past ID: hyp=H: FILE is absent; after the other lines of a read, once for each act it skips"},
+	{"past-bad", "past ID: hyp=H: FILE does not decode; after the other lines of a read, once for each act it skips"},
+	{"overview", "NAME: STATE; in status, once for each Goal"},
+	{"no-goals", "no goals; in status, for a store with no Goal"},
+	{"goal", "goal NAME"},
+	{"state", "state: STATE"},
+	{"words", "words: TEXT"},
+	{"h0", "H0: build=H"},
+	{"line", "line-N KIND: TEXT; once for each line of the Goal"},
+	{"examples", "examples:"},
+	{"events", "events:"},
+	{"allowed", "allowed:"},
+	{"allowed-none", "allowed: none; in status, when it offers no act"},
+	{"why", "why: TEXT; in show of a withdraw"},
+	{"refused", "refused: GUARD: TEXT; one for each block of a guard of exit 1"},
+	{"hyp", "hyp: GUARD: TEXT; one for each block of a guard of exit 2"},
+	{"fault", "hyp: TEXT; for a call that exits 3"},
+	{"spec", "KIND NAME: TEXT; once for each row of spec; after each block, with the rule row it breaks"},
+	{"exact", "exact NAME: PATTERN; in spec --exact, once for each prints row"},
+	{"usage", "hyp ARGS; in help, once for each command"},
+	{"version", "hyp H"},
+}
+
+// slots maps each slot word of a shape to the pattern of its value: a hash
+// or an id is hex digits, a count is digits, and any other slot is text.
+var slots = map[string]string{
+	"ID": "[0-9a-f]+", "H": "[0-9a-f]+", "N": "[0-9]+",
+	"NAME": ".*?", "KEY": ".*?", "VERDICT": ".*?", "CHECK": ".*?", "LINE": ".*?",
+	"S": ".*?", "ACTOR": ".*?", "ARGS": ".*?", "STATES": ".*?", "STATE": ".*?",
+	"TEXT": ".*?", "KIND": ".*?", "GUARD": ".*?", "PATTERN": ".*?", "FILE": ".*?",
+}
+
+var wordRe = regexp.MustCompile(`[A-Za-z0-9_]+`)
+
+// shape gives the shape of the prints row NAME: its first clause.
+func shape(name string) string {
+	for _, p := range prints {
+		if p[0] == name {
+			s, _, _ := strings.Cut(p[1], "; ")
+			return s
+		}
+	}
+	panic("no prints row " + name)
+}
+
+// pieces splits a shape into its literal text and its slots, in order. A
+// slot is a word of the shape that slots names.
+func pieces(s string) (lits []string, names []string) {
+	at := 0
+	for _, m := range wordRe.FindAllStringIndex(s, -1) {
+		w := s[m[0]:m[1]]
+		if _, ok := slots[w]; !ok {
+			continue
+		}
+		lits = append(lits, s[at:m[0]])
+		names = append(names, w)
+		at = m[1]
+	}
+	return append(lits, s[at:]), names
+}
+
+// row writes a reply row of the prints row NAME: its shape, with each slot
+// filled by the next value.
+func row(name string, vals ...string) string {
+	lits, names := pieces(shape(name))
+	if len(vals) != len(names) {
+		panic(fmt.Sprintf("prints %s has %d slots, not %d", name, len(names), len(vals)))
+	}
+	var b strings.Builder
+	for i, v := range vals {
+		b.WriteString(lits[i] + v)
+	}
+	b.WriteString(lits[len(lits)-1])
+	return b.String()
+}
+
+// keyRow splits a key line-N/KEY into the values of its N and KEY slots.
+func keyRow(key string) (string, string) {
+	n, k, _ := strings.Cut(strings.TrimPrefix(key, "line-"), "/")
+	return n, k
+}
+
+// exact gives the pattern of the prints row NAME: a reply row of that shape
+// matches it, with any indent, and each slot is a named group. A slot that
+// comes again is named with its count, as h2.
+func exact(name string) string {
+	lits, names := pieces(shape(name))
+	seen := map[string]int{}
+	var b strings.Builder
+	b.WriteString("^ *")
+	for i, n := range names {
+		g := strings.ToLower(n)
+		seen[g]++
+		if seen[g] > 1 {
+			g += strconv.Itoa(seen[g])
+		}
+		b.WriteString(regexp.QuoteMeta(lits[i]) + "(?P<" + g + ">" + slots[n] + ")")
+	}
+	b.WriteString(regexp.QuoteMeta(lits[len(lits)-1]) + "$")
+	return b.String()
+}
+
+// Exact is the text hyp spec --exact prints: one exact row for each prints
+// row.
+func Exact() string {
+	var b strings.Builder
+	for _, p := range prints {
+		b.WriteString(row("exact", p[0], exact(p[0])) + "\n")
+	}
+	return b.String()
 }
 
 // Spec is the text hyp spec prints. Each row holds one clause: a text of
@@ -265,11 +367,11 @@ func Spec() string {
 	line := func(kind, name, text string) {
 		parts := strings.Split(text, "; ")
 		if len(parts) == 1 {
-			b.WriteString(kind + " " + name + ": " + text + "\n")
+			b.WriteString(row("spec", kind, name, text) + "\n")
 			return
 		}
 		for i, p := range parts {
-			b.WriteString(fmt.Sprintf("%s %s/%d: %s\n", kind, name, i+1, p))
+			b.WriteString(row("spec", kind, fmt.Sprintf("%s/%d", name, i+1), p) + "\n")
 		}
 	}
 	for _, c := range commands {

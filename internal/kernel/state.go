@@ -1,8 +1,8 @@
 package kernel
 
 import (
-	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/dat9uy/hyp/internal/example"
@@ -257,23 +257,24 @@ func escapeCheck(s string) string { return strings.ReplaceAll(s, "\n", `\n`) }
 // lineOf is the one line of an event, the same in every read and act.
 func lineOf(e *Event) string {
 	id := short(e.ID)
+	n, key := keyRow(e.Key)
 	switch e.Kind {
 	case "add":
-		return fmt.Sprintf("add %s: added %s with H0 build=%s hyp=%s", id, e.Name, short(e.H0), short(e.Hyp))
+		return row("add", id, e.Name, short(e.H0), short(e.Hyp))
 	case "place":
-		return fmt.Sprintf("place %s: placed %d in %s hyp=%s", id, len(e.Examples), e.Name, short(e.Hyp))
+		return row("place", id, strconv.Itoa(len(e.Examples)), e.Name, short(e.Hyp))
 	case "withdraw":
-		return fmt.Sprintf("withdraw %s: withdrew %s from %s hyp=%s", id, e.Key, e.Name, short(e.Hyp))
+		return row("withdraw", id, n, key, e.Name, short(e.Hyp))
 	case "result":
 		if e.old {
-			return fmt.Sprintf("result %s: %s %s %s example=%s build=%s judge=%s", id, e.Verdict, e.Name, e.Key, short(e.Example), short(e.Build), short(e.Judge))
+			return row("result-old", id, e.Verdict, e.Name, n, key, short(e.Example), short(e.Build), short(e.Judge))
 		}
-		return fmt.Sprintf("result %s: %s %s %s pair=%s check=%s build=%s judge=%s: %s", id, e.Verdict, e.Name, e.Key,
+		return row("result", id, e.Verdict, e.Name, n, key,
 			short(e.Pair), short(e.CheckID), short(e.Build), short(e.Judge), escapeCheck(e.Check))
 	case "land":
-		return fmt.Sprintf("land %s: landed %s on build=%s hyp=%s", id, e.Name, short(e.Build), short(e.Hyp))
+		return row("land", id, e.Name, short(e.Build), short(e.Hyp))
 	case "close":
-		return fmt.Sprintf("close %s: closed %s hyp=%s", id, e.Name, short(e.Hyp))
+		return row("close", id, e.Name, short(e.Hyp))
 	}
 	return ""
 }
