@@ -302,8 +302,8 @@ func (a *actx) useBuild() error {
 	case "add":
 		a.set, a.build, err = a.k.resolveBuild(a.baseArg, a.st, false)
 	case "place":
-		a.build = a.g.H0
-		a.set, err = a.st.keptBuild(a.g.H0)
+		a.build = a.g.LastLand
+		a.set, err = a.st.keptBuild(a.g.LastLand)
 	case "run":
 		a.set, a.build, err = a.k.resolveBuild(a.buildArg, a.st, false)
 	case "land":
@@ -316,7 +316,8 @@ func (a *actx) useBuild() error {
 	return nil
 }
 
-// produce gives the act's verdicts: on H0 for an add or a place, on BUILD
+// produce gives the act's verdicts: on H0 for an add, on the Goal's last
+// land for a place, on BUILD
 // for a run, and the results a take copies.
 func (a *actx) produce() error {
 	a.gave = nil
@@ -665,15 +666,20 @@ func (a *actx) placeBlocks(b *blocks) {
 	}
 }
 
-// kindBlocks gives a block for each verdict on H0 that breaks the kind of
-// its line: Kind in an add, Goal kind in a place.
+// kindBlocks gives a block for each verdict that breaks the kind of its
+// line: Kind in an add, on H0; Goal kind in a place, on the Goal's last
+// land, which is H0 with no land after the add.
 func (a *actx) kindBlocks(b *blocks) {
 	if a.cmd.Name != "add" && a.cmd.Name != "place" {
 		return
 	}
 	guard, lines := "Kind", a.lines
+	gapRule, keepRule, on := "kinds/1", "kinds/2", "H0"
 	if a.cmd.Name == "place" {
 		guard, lines = "Goal kind", a.g.Lines
+		if a.g.LastLand != a.g.H0 {
+			gapRule, keepRule, on = "kinds/3", "kinds/3", "the last land build="+short(a.g.LastLand)
+		}
 	}
 	for _, r := range a.gave {
 		n := lineNum(r.Key)
@@ -682,9 +688,9 @@ func (a *actx) kindBlocks(b *blocks) {
 		}
 		switch {
 		case lines[n-1].Kind == "gap" && r.Verdict == "met":
-			b.add(blocked(guard, "kinds/1", "%s %s check=%s is met on H0: %s", a.name, r.Key, short(r.CheckID), escapeCheck(r.Check)))
+			b.add(blocked(guard, gapRule, "%s %s check=%s is met on %s: %s", a.name, r.Key, short(r.CheckID), on, escapeCheck(r.Check)))
 		case lines[n-1].Kind == "keep" && r.Verdict == "failed":
-			b.add(blocked(guard, "kinds/2", "%s %s check=%s fails on H0: %s", a.name, r.Key, short(r.CheckID), escapeCheck(r.Check)))
+			b.add(blocked(guard, keepRule, "%s %s check=%s fails on %s: %s", a.name, r.Key, short(r.CheckID), on, escapeCheck(r.Check)))
 		}
 	}
 }

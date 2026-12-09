@@ -576,6 +576,16 @@ func (k *K) whenLine(v *View) string {
 	return row("when", short(v.Head.Act), strconv.Itoa(v.Extra), h)
 }
 
+// judgeLine names the hyp to judge with: the hyp of the last owner call of
+// the view, or the hyp that reads when the view holds no act.
+func (k *K) judgeLine(v *View) string {
+	h := k.Self.Hash
+	if n := len(v.Acts); n > 0 {
+		h = v.Acts[n-1].Hyp
+	}
+	return row("judge", short(h))
+}
+
 func (k *K) printTail(st *Store, e *Event) {
 	for _, id := range e.Tail {
 		if t := st.Events[id]; t != nil {
@@ -606,10 +616,12 @@ func cmdStatus(k *K, args []string) error {
 			return blocked("Name", "names/5", "no Goal named %s", name)
 		}
 		k.println(k.whenLine(v))
+		k.println(k.judgeLine(v))
 		k.printGoal(st, v, g)
 		return trail
 	}
 	k.println(k.whenLine(v))
+	k.println(k.judgeLine(v))
 	if len(gs) == 0 {
 		k.println(row("no-goals"))
 	}
@@ -629,6 +641,8 @@ func (k *K) printGoal(st *Store, v *View, g *Goal) {
 	k.println(row("state", g.State()))
 	k.println(row("words", g.Words))
 	k.println(row("h0", short(g.H0)))
+	met, failed := g.lastLandCounts()
+	k.println(row("last-land", short(g.LastLand), strconv.Itoa(met), strconv.Itoa(failed)))
 	for i, l := range g.Lines {
 		k.println(row("line", strconv.Itoa(i+1), l.Kind, l.Text))
 	}
