@@ -53,7 +53,7 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       name the build of each land row. With --store, the scratch store
       starts as a copy of DIR, for an example with a point; DIR is only
       read. The store is deleted unless --keep names a new folder. --new-hyp
-      goes to the add, for a judge that no earlier owner act names. It also
+      goes to the add, for a judge that no earlier owner call names. It also
       gives the Goal's name from the reply of the add. That name holds only
       for the same add: the same words, lines, examples, base, hyp and flags.
       --list FILE gives --trial, --base, --switch and --h0-switch. Each
