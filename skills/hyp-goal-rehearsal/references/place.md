@@ -16,11 +16,11 @@ here.
    its line.
 3. **Fold the picks into one trial build** that replies with every pick. Keep the old one
    beside it. With `#N`, it is a copy of `build`. Without `#N`, it is the trial build of
-   the add. Add each pick to the patch of that trial build, and make it again from the
-   before. Step 2 of `references/add.md` says how, with the before in place of H0. Take
-   the entry of each picked switched build out of the list file. Its `old` text is gone
-   from the new trial build. Then run `switch --list` again, since each switched build is
-   a copy.
+   the add. Add each pick to the patch of that trial build. Make it again from the build
+   of the last land, as step 2 of `references/add.md` says, with that build in place of
+   H0. With no land after the add, make it again from H0. Take the entry of each picked
+   switched build out of the list file. Its `old` text is gone from the new trial build.
+   Then run `switch --list` again, since each switched build is a copy.
    - `N=build` takes the output of `build`, so it needs no change.
    - `N=s2` takes the output of switched build s2: add its change.
    - `N="words"` takes an output that no build replies with yet: add a change that gives it.
@@ -58,9 +58,10 @@ its source change.
    otherwise. For each choice, each build with another output of that choice is also a
    `--break`, on the line that its draft names. With a pick of `build`, that is each
    switched build of the choice. Give each one to the cut as `--break line-N=DIR`.
-7. **Try each example on H0, and on the before when it differs.** A gap example must fail
-   on both, and a guard example must be met on H0. Guard Goal kind reads only H0. A gap
-   example met on the before is met by a land already, so stop, as `SKILL.md` says.
+7. **Try each example on H0, and on the build of the last land when one follows the add.**
+   A gap example must fail on both, and a guard example must be met on H0. Guard Goal kind
+   reads only H0. A gap example met on the build of the last land is met by that land
+   already, so stop, as `SKILL.md` says.
 8. **With `#N`, try each one on `build`.** Show the owner each row of the try. When one
    fails there, try it on a copy of `build` with the fix. This shows that the example can
    be met. The builder writes the real fix.
@@ -112,7 +113,7 @@ old add. `rehearse.py scratch` has no `--after`: rehearse that add by hand on a 
 - Each new choice names its switched build by its call, then its first moved row, then its
   source change.
 - Each example failed or was met on H0 as its kind says, and each gap example failed on
-  the before.
+  the build of the last land, when a land follows the add.
 - The place on the copy gave no refusal, and so did each withdraw of an example that it
   replaces.
 - Your message gives the checks page and `place.sh` by its absolute path. The script holds
