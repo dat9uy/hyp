@@ -167,8 +167,8 @@ type op struct {
 }
 
 var ops = []op{
-	{name: "add", act: "add", actor: "owner", h: hyp1, args: []string{"add", "greet", "--base", "h0", "--words", "Say hi.", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1"}},
-	{name: "add-by-bot", act: "add", actor: "bot", h: hyp1, args: []string{"add", "greet", "--base", "h0", "--words", "Say hi.", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1"}},
+	{name: "add", act: "add", actor: "owner", h: hyp1, args: []string{"add", "greet", "--base", "h0", "--words", "Say hi.", "--line", "gap: hi", "--line", "keep: one", "--examples", "ex1"}},
+	{name: "add-by-bot", act: "add", actor: "bot", h: hyp1, args: []string{"add", "greet", "--base", "h0", "--words", "Say hi.", "--line", "gap: hi", "--line", "keep: one", "--examples", "ex1"}},
 	{name: "place-by-hyp2", act: "place", actor: "owner", h: hyp2, newHyp: true, args: []string{"place", "greet", "--examples", "ex2", "--new-hyp"}},
 	{name: "withdraw-t", act: "withdraw", actor: "owner", h: hyp1, args: []string{"withdraw", "greet", "line-1/t", "--why", "not needed"}},
 	{name: "run-b1", act: "run", actor: "bot", h: hyp1, build: gB1, args: []string{"run", "greet", "b1"}},
@@ -628,7 +628,7 @@ func TestWalkEveryMove(t *testing.T) {
 // allowed twin.
 func TestGuardRefusals(t *testing.T) {
 	fx := fixture(t)
-	add := []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1"}
+	add := []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "keep: one", "--examples", "ex1"}
 	cases := []struct {
 		name  string
 		setup [][]string
@@ -638,13 +638,13 @@ func TestGuardRefusals(t *testing.T) {
 		want  string
 		code  int
 	}{
-		{"no gap line", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "guard: h", "--examples", "exg"}, "hyp: Lines: greet has no gap line\nrule goals/1: ", 2},
+		{"no gap line", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "keep: h", "--examples", "exg"}, "hyp: Lines: greet has no gap line\nrule goals/1: ", 2},
 		{"eleven lines", nil, "owner", hyp1, append([]string{"add", "greet", "--base", "h0", "--words", "w", "--examples", "ext"},
 			strings.Split(strings.Repeat("--line|gap: x|", 11), "|")[:22]...), "hyp: Lines: greet has 11 lines; the most is 10\nrule goals/1: ", 2},
 		{"line with no example", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--line", "gap: y", "--examples", "ext"}, "hyp: Lines: line-2 of greet has no example\nrule goals/2: ", 2},
 		{"withdraw empties a line", [][]string{add}, "owner", hyp1, []string{"withdraw", "greet", "line-2/u", "--why", "x"}, "refused: Goal lines: line-2 of greet would have no example\nrule goals/2: ", 1},
 		{"gap met on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--examples", "exk"}, "hyp: Kind: greet line-1/c check=", 2},
-		{"guard failed on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "b2", "--words", "w", "--line", "guard: x", "--line", "gap: y", "--examples", "exg"}, "hyp: Lines: line-2 of greet has no example", 2},
+		{"guard failed on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "b2", "--words", "w", "--line", "keep: x", "--line", "gap: y", "--examples", "exg"}, "hyp: Lines: line-2 of greet has no example", 2},
 		{"place met on H0", [][]string{add}, "owner", hyp1, []string{"place", "greet", "--examples", "exk"}, "refused: Goal kind: greet line-1/c check=", 1},
 		{"changed example", [][]string{add}, "owner", hyp1, []string{"place", "greet", "--examples", "exc"}, "refused: Adds only: greet line-1/a differs from its placed version\nrule adds: ", 1},
 		{"withdrawn placed again", [][]string{add, {"withdraw", "greet", "line-1/t", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ext"}, "refused: Adds only: greet line-1/t was withdrawn", 1},
@@ -674,7 +674,7 @@ func TestGuardRefusals(t *testing.T) {
 	}
 	// A gap example that is met on its base is refused under Kind.
 	world := t.TempDir()
-	r := do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "b2", "--words", "w", "--line", "gap: x", "--line", "guard: y", "--examples", "ex1")
+	r := do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "b2", "--words", "w", "--line", "gap: x", "--line", "keep: y", "--examples", "ex1")
 	r.err = proquintRe.ReplaceAllString(r.err, "greet")
 	if r.code != 2 || !strings.HasPrefix(r.err, "hyp: Kind: greet line-1/a") || !strings.Contains(r.err, "\nrule kinds/1: ") {
 		t.Errorf("guard example failing on H0: %d %q", r.code, r.err)
@@ -694,7 +694,7 @@ func TestGuardRefusals(t *testing.T) {
 func TestCut(t *testing.T) {
 	fx := fixture(t)
 	seq := [][]string{
-		{"owner", "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1"},
+		{"owner", "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "keep: one", "--examples", "ex1"},
 		{"owner", "place", "greet", "--examples", "ex2"},
 		{"bot", "run", "greet", "b2"},
 		{"owner", "withdraw", "greet", "line-1/t", "--why", "x"},
@@ -734,7 +734,7 @@ func TestTakeOrder(t *testing.T) {
 	fx := fixture(t)
 	base := filepath.Join(t.TempDir(), "w")
 	os.MkdirAll(base, 0o755)
-	do(fx, base, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1")
+	do(fx, base, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "keep: one", "--examples", "ex1")
 	do(fx, base, "store", "owner", hyp1, "withdraw", "greet", "line-1/t", "--why", "x")
 	do(fx, base, "store", "", hyp1, "clone", filepath.Join(base, "c1"))
 	do(fx, base, "store", "", hyp1, "clone", filepath.Join(base, "c2"))
@@ -766,7 +766,7 @@ func TestTakeOrder(t *testing.T) {
 func TestPair(t *testing.T) {
 	fx := fixture(t)
 	world := t.TempDir()
-	do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "one", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1")
+	do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "one", "--line", "gap: hi", "--line", "keep: one", "--examples", "ex1")
 	name := nameOf(world, "greet")
 	st, err := loadStore(filepath.Join(world, "store"))
 	if err != nil {
@@ -828,7 +828,7 @@ func addName(t *testing.T, fx string) string {
 func TestSkipUnreadableActs(t *testing.T) {
 	fx := fixture(t)
 	world := t.TempDir()
-	if r := do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1"); r.code != 0 {
+	if r := do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "keep: one", "--examples", "ex1"); r.code != 0 {
 		t.Fatal(r.err)
 	}
 	store := filepath.Join(world, "store")
@@ -945,7 +945,7 @@ func TestActPrintsChecksInOrder(t *testing.T) {
 func TestMoveRefusesStateOutsideToList(t *testing.T) {
 	fx := fixture(t)
 	world := t.TempDir()
-	add := []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1"}
+	add := []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "keep: one", "--examples", "ex1"}
 	if r := do(fx, world, "store", "owner", hyp1, add...); r.code != 0 {
 		t.Fatalf("add: %d %s", r.code, r.err)
 	}

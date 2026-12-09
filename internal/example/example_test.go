@@ -54,7 +54,7 @@ func TestParseForm(t *testing.T) {
 		"-- look --\nx\n-- see --\na\n":                                             "has no words",
 		"-- words --\nw\n-- do --\na\n-- do --\nb\n-- look --\nx\n-- see --\na\n":   "has two do sections",
 		"-- words --\nw\n-- look --\nx\n-- look --\ny\n-- see --\na\n":              "has two look sections",
-		"-- words --\nw\n-- look --\nx\ny\n-- see --\na\n":                          "has a look that is not one line",
+		"-- words --\nw\n-- look --\nx\ny\n-- see --\na\n":                          "has a look that is not one row",
 		"-- words --\nw\n-- input/../a --\n-- look --\nx\n-- see --\na\n":           "has a bad input path ../a",
 		"-- words --\nw\n-- look --\nx\n-- see --\na\n-- see --\na\n":               "has the check see a twice",
 		"-- words --\nw\n-- look --\nx\n-- see only --\na\n-- see only --\nb\n":     "has two see only checks that differ",

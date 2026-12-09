@@ -17,7 +17,7 @@ HI = ("-- words --\ngreet says hi to the name it reads.\n-- input/name --\nAnn\n
       "-- look --\nsh greet.sh\n-- see --\nhi, Ann\n")
 QUIET = ("-- words --\ngreet writes no debug text.\n-- input/name --\nAnn\n"
          "-- look --\nsh greet.sh\n-- see --\nexit 0\n-- never see --\ndebug\n")
-LINES = ["--line", "gap: greet says hi to the name it reads", "--line", "guard: greet prints no debug text"]
+LINES = ["--line", "gap: greet says hi to the name it reads", "--line", "keep: greet prints no debug text"]
 # An app with calls: H0 says hello to each hi; the trial build greets a name, or refuses no name.
 APP_H0 = '#!/bin/sh\ncase "$1" in\nhi) echo hello; echo done;;\nver) echo v1;;\nspec) echo "rule hi/1: hi greets";;\nesac\n'
 APP_TRIAL = ('#!/bin/sh\ncase "$1" in\nhi) [ -n "$2" ] || { echo "no name"; exit 2; }; echo "hi, $2"; echo done;;\n'
