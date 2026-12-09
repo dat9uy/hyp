@@ -48,6 +48,10 @@ Get them first.
    and with `--checks ./ex-ID` for each example of the Goal. The spec rows must differ in
    the variant's row only. The first draft with a count above 0 gives the call of the
    choice. When each count is 0, list the variant's row as one that no example reaches.
+4. **Each other reading of a line.** With `#N`, read the choices of mechanics in the body.
+   When one reads a line of the Goal one of two ways, the other reading is a switched
+   build. Make it as step 3 says. It needs a choice even when its row gets no variant,
+   because then no example reaches it.
 
 ## Names
 
@@ -146,6 +150,8 @@ never only in chat.
 
 - Each land row of a variant has a choice on the page, or its row is listed as one that no
   example reaches.
+- Each line that a choice of mechanics of the body reads one of two ways has a choice on
+  the page.
 - Each choice shows a consequence that a run shows. A choice with none went to the
   builder, as "Ask only with a consequence" says.
 - Each choice names a variant by its row first, with the examples that `choice --checks`
