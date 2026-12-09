@@ -383,15 +383,37 @@ func readExamples(dir, goal string, act bool) ([]exFile, error) {
 	return out, nil
 }
 
-// resolveBuild reads BUILD once: a folder, a kept build of the store st
-// when st is not nil, or a commit of the git repository at the current
-// folder.
+// keptForm starts a BUILD that names a kept build. Only this form names a
+// kept build, so a folder or a commit is never taken for one.
+const keptForm = "build="
+
+// resolveBuild reads BUILD once: a kept build of the store st when BUILD
+// has the kept form and kept builds may be named, else a folder or a commit
+// of the git repository at the current folder. A folder and a commit of one
+// name must hold the same files.
 func (k *K) resolveBuild(arg string, st *Store, land bool) (files.Set, string, error) {
 	none := func() error {
+		return blocked("Builds", "builds/1", "%s is neither a folder nor a commit", arg)
+	}
+	if h, ok := strings.CutPrefix(arg, keptForm); ok {
 		if land {
-			return blocked("Builds", "builds/1", "%s is neither a folder nor a commit", arg)
+			return nil, "", none()
 		}
-		return blocked("Builds", "builds/1", "%s is neither a folder, a kept build nor a commit", arg)
+		var hs []string
+		if st != nil {
+			for b := range st.Builds {
+				hs = append(hs, b)
+			}
+		}
+		switch h, n := resolve(h, hs); n {
+		case 1:
+			set, err := st.keptBuild(h)
+			return set, h, err
+		case 0:
+			return nil, "", blocked("Ids", "ids/2", "%s names no kept build", arg)
+		default:
+			return nil, "", blocked("Ids", "ids/2", "%s names more than one", arg)
+		}
 	}
 	read := func(s files.Set, err error) (files.Set, string, error) {
 		var nr *files.NotRegularError
@@ -409,22 +431,16 @@ func (k *K) resolveBuild(arg string, st *Store, land bool) (files.Set, string, e
 	}
 	if fi, err := os.Stat(arg); err == nil && fi.IsDir() {
 		set, h, err := read(files.ReadFolder(arg))
-		if err == nil && len(set) == 0 {
+		if err != nil {
+			return nil, "", err
+		}
+		if len(set) == 0 {
 			return nil, "", blocked("Builds", "builds/2", "%s holds no file", arg)
 		}
-		return set, h, err
-	}
-	if !land && st != nil {
-		var hs []string
-		for h := range st.Builds {
-			hs = append(hs, h)
+		if c, cerr := files.ReadCommit(arg); cerr == nil && c.Hash() != h {
+			return nil, "", blocked("Builds", "builds/3", "%s names a folder and a commit with other files", arg)
 		}
-		if h, n := resolve(arg, hs); n == 1 {
-			set, err := st.keptBuild(h)
-			return set, h, err
-		} else if n > 1 {
-			return nil, "", blocked("Ids", "ids/2", "%s names more than one", arg)
-		}
+		return set, h, nil
 	}
 	return read(files.ReadCommit(arg))
 }
@@ -1065,9 +1081,9 @@ func cmdTry(k *K, args []string) error {
 		st = s
 		return s, err
 	}
-	// A BUILD that is no folder may name a kept build of HYP_STORE.
+	// A BUILD of the kept form names a kept build of HYP_STORE.
 	var kept *Store
-	if fi, err := os.Stat(a.pos[1]); (err != nil || !fi.IsDir()) && k.StoreSet {
+	if strings.HasPrefix(a.pos[1], keptForm) && k.StoreSet {
 		if !k.storeBlocks(&b, false) {
 			return b.err()
 		}
