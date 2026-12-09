@@ -36,7 +36,8 @@ Get them first.
    choice, and the Goal NAME is the end of the branch `feat/goal-NAME`. `git archive` its
    head commit into a new folder, such as `./cand`, with no binary in it. Get each example
    of the Goal with `HYP_STORE=~/.hyp ./judge/hyp get ID ./ex-ID`. Then the reply of
-   `./judge/hyp try ./ex-ID ./cand` must name the build that the body names.
+   `HYP_STORE=~/.hyp ./judge/hyp try ./ex-ID ./cand` must name the build that the body
+   names.
 3. **Each switched build**, in a folder with its name. With `#N`, it is `build` with the
    change that the body gives it. Make a change of one place with `rehearse.py switch`,
    and a larger change by hand. Without `#N`, make the variants of `SKILL.md`, "A variant
@@ -66,8 +67,11 @@ apart from hashes and Goal names, as the count of `choice` does.
 A switched build can change what the app does while the app's own words read the same.
 Such a build is no variant. A run must show this, so give `choice` a spec look with
 `--spec DIR`. DIR holds a probe from `rehearse.py probe`, whose look reads the app's own
-words, such as `$ hyp spec`. `choice` tries it on `build` and on the switched build. The
-page then states whether that reply is the same on both builds, with each row that differs.
+words. Its `do` steps make the app, as the `do` steps of the Goal's examples do. Its look
+calls that app, such as `echo '$ hyp spec'; ./hyp spec`. `choice` tries it on `build` and on
+the switched build. The page then states whether that reply is the same on both builds,
+with each row that differs. Read that try once: it must show the app's rows. `choice` also
+calls two equal failures the same, such as `command not found` with `exit 127`.
 
 ## Steps
 
@@ -122,6 +126,9 @@ page then states whether that reply is the same on both builds, with each row th
    numbers the choices in the order of the choice files that you give it. Keep that order:
    the place writes the page again from the same files. `page` gives the count and the name
    of each choice again. The count is for your check only. The page does not show it.
+
+   With no choice file, `page` refuses, so the owner gets no page and no pick form. Tell
+   the owner that no choice exists. List each row that no example reaches, with its variant.
 4. **Check each choice, then give the owner the page.** For each choice, name the row that
    differs, as hyp wrote it, from the output of `page`. Never check from a screenshot of
    the page. A screenshot read can return nothing. The check then passes unseen. Give the
@@ -146,4 +153,4 @@ never only in chat.
   call, its first moved row and its source change, as `choice` found them.
 - When the app has a spec look, each choice holds the result of `choice --spec`.
 - The page holds no pick and no lean, and your message gives the pick form with no pick
-  in it.
+  in it. With no choice, your message says so, and lists each row that no example reaches.
