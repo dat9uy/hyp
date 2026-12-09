@@ -10,7 +10,7 @@ hyp v3 is on `main`. Its kernel landed on 2026-12-04 as the Goal `kernel`, in th
 - Run a build with the run row that status shows, with your own actor name, never `owner`.
 - A run stores each verdict for good. A failed verdict keeps that build from being a candidate, so run a build that you mean to offer.
 - A build is named by the hash of all its files. So a commit that `main` gains after your run makes the merge another build, and hyp refuses a land of that merge.
-- Your work is done when you ran your last commit, and one pull request holds that build. Status then shows `state: open has a candidate` and a land row for your build, or a failed result of your build.
+- Your work is done when you ran your last commit, and one pull request holds that build. Status then shows `state: open has a candidate` and, under `allowed:`, the land row of your build, or a failed result of your build.
 - The owner merges the pull request only when GitHub shows it up to date with `main`. Then the owner lands the merge commit by its hash, because a merge on GitHub does not move local `main`.
 - Before the merge, the owner may place each pick and each hit as an example under its line. After a place, or when `main` moved, the owner starts the same request again. That second round keeps the branch and the pull request.
 - Only the owner adds, places, withdraws, lands and closes. hyp refuses these acts by any other actor.
@@ -20,7 +20,7 @@ hyp v3 is on `main`. Its kernel landed on 2026-12-04 as the Goal `kernel`, in th
 The owner starts each round in a fresh session, in any checkout of this repository, with this one request. Only `NAME` changes. The owner makes no worktree and no branch: step 1 makes them.
 
 ```text
-/goal Build the open hyp Goal NAME by the steps of "Run a Goal with /goal" in AGENTS.md, with your own actor name. Each end comes after your last push and your run of that commit, and this conversation then shows the output of `HYP_STORE=~/.hyp hyp status NAME` and the URL of the one open pull request from feat/goal-NAME to main. The goal is met when that status shows `state: open has a candidate` and a land row for the build you ran. The goal is impossible when that status shows a failed result of the build you ran: the pull request then names each failed check. Run your last commit before you stop at turn 80.
+/goal Build the open hyp Goal NAME by the steps of "Run a Goal with /goal" in AGENTS.md, with your own actor name. Each end comes after your last push and your run of that commit, and this conversation then shows the output of `HYP_STORE=~/.hyp hyp status NAME` and the URL of the one open pull request from feat/goal-NAME to main. The goal is met when that status shows `state: open has a candidate` and, under `allowed:`, the land row that names `build=H` of the build you ran. The goal is impossible when that status shows a failed result of the build you ran: the pull request then names each failed check. Run your last commit before you stop at turn 80.
 ```
 
 Each step uses what the steps before it made.
