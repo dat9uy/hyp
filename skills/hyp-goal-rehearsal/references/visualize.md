@@ -22,7 +22,10 @@ Each choice shows the output of these builds, each by its name:
   for each other output of its question. A variant is a switched build that changes one
   row of the spec, as `SKILL.md` says.
 - **H0** is the Goal's starting build. It shows the reply before the Goal, and is never a
-  pick.
+  pick. When a land follows the add, H0's output can differ from `build`'s for changes of
+  that land. The body then gives the output of the before, as step 7 of "Run a Goal with
+  /goal" in AGENTS.md says. The page still shows H0, because `rehearse.py` names that
+  column.
 
 Get them first.
 
@@ -77,10 +80,11 @@ page then states whether that reply is the same on both builds, with each row th
    writes `$ COMMAND` before each call, then the app's own rows, as `SKILL.md` says.
 
    A choice of the body can be a check that failed in the run. It names the example's key
-   and its check, with the try output of `build` and of H0. It has no switched build. Write
-   its draft with `rehearse.py probe`, from the `do` steps and the look of that example. A
-   pick `build` takes the reply of `build` as a new check, as `references/place.md` says.
-   Until a place and a withdraw replace the example, its check stands.
+   and its check, with the try output of `build` and of the before. It has no switched
+   build. Write its draft with `rehearse.py probe`, from the `do` steps and the look of
+   that example. A pick `build` takes the reply of `build` as a new check, as
+   `references/place.md` says. Until a place and a withdraw replace the example, its check
+   stands.
 
    For another switched build, read its source change. Find what it moves: a step, a value
    or an order. Pick an input that reaches that part of the code. The two builds must then
