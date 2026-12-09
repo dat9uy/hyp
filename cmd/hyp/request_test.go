@@ -129,8 +129,10 @@ func TestGoalRequest(t *testing.T) {
 		ids = append(ids, m[1])
 	}
 	hash := regexp.MustCompile(`hyp=([0-9a-f]{12})`).FindStringSubmatch(status)
-	if len(ids) != 2 || hash == nil {
-		t.Fatalf("status shows %d examples and hyp %v, want 2 and one hash\n%s", len(ids), hash, status)
+	// B, the build of the last land, is H0 when no land follows the add.
+	h0 := regexp.MustCompile(`(?m)^H0: build=([0-9a-f]{12})$`).FindStringSubmatch(status)
+	if len(ids) != 2 || hash == nil || h0 == nil {
+		t.Fatalf("status shows %d examples, hyp %v and H0 %v, want 2, one hash and one H0\n%s", len(ids), hash, h0, status)
 	}
 
 	// hyp spec prints the word in its prose, so only a line that starts with it counts.
@@ -142,6 +144,7 @@ func TestGoalRequest(t *testing.T) {
 		c = strings.ReplaceAll(c, "~/.hyp", store)
 		c = word("NAME").ReplaceAllString(c, name)
 		c = word("H").ReplaceAllString(c, hash[1])
+		c = word("B").ReplaceAllString(c, h0[1])
 		c = word("BUILD").ReplaceAllString(c, filepath.Join(fix, "b1"))
 		lines := []string{c}
 		if word("ID").MatchString(c) {

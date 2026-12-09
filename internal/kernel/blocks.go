@@ -12,6 +12,7 @@ import (
 // its row, and the rule row it breaks, as NAME or NAME/N.
 type block struct {
 	guard string
+	label string // the GUARD slot of its row: the guard, or form
 	text  string
 	rule  string
 }
@@ -22,7 +23,7 @@ type refusal struct{ blocks []block }
 func (r *refusal) Error() string {
 	var s []string
 	for _, b := range r.blocks {
-		s = append(s, b.text)
+		s = append(s, b.label+": "+b.text)
 	}
 	return strings.Join(s, "; ")
 }
@@ -44,24 +45,24 @@ func (r *refusal) rows() []string {
 	sort.SliceStable(bs, func(i, j int) bool { return guardIndex(bs[i].guard) < guardIndex(bs[j].guard) })
 	var out []string
 	for _, b := range bs {
-		pre := "refused: "
+		shape := "refused"
 		if guardOf(b.guard).Exit == 2 {
-			pre = "hyp: "
+			shape = "hyp"
 		}
-		out = append(out, pre+b.text, "rule "+b.rule+": "+ruleText(b.rule))
+		out = append(out, row(shape, b.label, b.text), row("spec", "rule", b.rule, ruleText(b.rule)))
 	}
 	return out
 }
 
 // blocked gives a refusal of one block, whose row names its guard.
 func blocked(guard, rule, format string, a ...any) error {
-	return &refusal{[]block{{guard, guard + ": " + fmt.Sprintf(format, a...), rule}}}
+	return &refusal{[]block{{guard, guard, fmt.Sprintf(format, a...), rule}}}
 }
 
 // formBlock gives a refusal of one Form block. Its row starts with form:,
 // as the examples folder's own words do.
 func formBlock(rule, format string, a ...any) error {
-	return &refusal{[]block{{"Form", "form: " + fmt.Sprintf(format, a...), rule}}}
+	return &refusal{[]block{{"Form", "form", fmt.Sprintf(format, a...), rule}}}
 }
 
 // badArg gives an Arguments block: the call does not fit its usage line.
