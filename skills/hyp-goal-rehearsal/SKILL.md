@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, named by its row and its call, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.23.0
+  version: 0.23.1
 ---
 
 # Goal rehearsal
@@ -51,21 +51,21 @@ Read another flow's file only for a step that the first file names.
   each mechanical step; its header lists each command. Show the owner its output as it
   stands, never a summary of it.
 - **Get the judge first.** Build a hyp from `main` with the first command under "Build and
-  test" in `AGENTS.md`. Run `HYP_STORE=~/.hyp hyp log` with it. When its reply holds an
-  owner act, take the `hyp=H` of the last one, never one from a `past` row. Then run
-  `HYP_STORE=~/.hyp hyp get H ./judge`. When the reply is `when: no acts`, with only
-  `past` rows under it, this hyp reads no act of the store. The hyp you built is then the
-  judge: copy it to `./judge/hyp`. Every step runs `./judge/hyp`, and the owner's acts use
+  test" in `AGENTS.md`. Run `HYP_STORE=~/.hyp hyp status` with it. Take the `hyp=H` of
+  its `judge:` row: the hyp of the last owner call. Then run
+  `HYP_STORE=~/.hyp hyp get H ./judge`. When the reply starts `when: no acts`, this hyp
+  reads no call of the store, and the `judge:` row names the hyp you built. Copy it to
+  `./judge/hyp`. Every step runs `./judge/hyp`, and the owner's acts use
   that same binary.
 - **After a land, in a Goal on hyp.** The landed build can make a new hyp. Find the last
-  land among the owner acts of the log, apart from its `past` rows. A later act, such as
+  land among the owner calls of `hyp log`, apart from its `past` rows. A later act, such as
   a close, does not hide it. Run `HYP_STORE=~/.hyp ./judge/hyp get B ./landed` with its
   `build=B`. In that folder, run the first command under "Build and test" with
   `-o ../judge/hyp`, so that the folder stays build B. This hyp is the judge. When no
-  owner act of the log has its hash as `hyp=H`, no owner act names it yet. The `when:`
-  row names only the hyp that reads the log, not an act. Then the first owner act by it
+  owner call of the log has its hash as `hyp=H`, no owner call names it yet. The `when:`
+  row names only the hyp that reads the log, not a call. Then the first owner call by it
   in each store takes `--new-hyp`. This holds for the scratch add, the place on a copy,
-  and each owner act.
+  and each owner call.
 - **The rules below hold in every flow.**
 
 ## Rules the owner set
@@ -127,8 +127,9 @@ Each rule below is the owner's. Do not drop or weaken one.
   source change, named such as `s2`. A variant is the switched build of the rule "A
   variant changes one row of the app's spec". A choice is one numbered input on the picks
   page. It holds the outputs of `build`, of each switched build that answers its question
-  otherwise, and of H0. The last land is the newest land after the Goal's add in
-  `hyp log`. It is the land that "After a land" finds, so `./landed` holds its build. Step
+  otherwise, and of H0. The last land is the newest land after the Goal's add, or H0
+  with no such land. The `last land:` row of `status NAME` names its build. When a land
+  follows the add, it is the land that "After a land" finds, so `./landed` holds its build. Step
   2 of "Run a Goal with /goal" in AGENTS.md runs that build, so status holds the Goal's
   verdicts on it. "Pair" means only the do + look pair, as `pair=H` shows it. Do not use
   "demo".

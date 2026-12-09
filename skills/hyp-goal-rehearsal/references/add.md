@@ -154,7 +154,7 @@ patch that makes it from H0.
    store as `owner`, runs the trial build and each switched build, reads status, and
    deletes the store. When an example has a point, give `--store ~/.hyp`. The scratch
    store then starts as a copy. Its reads reply with a `past` row for each act that the
-   judge skips. An add by a hyp that no owner act names needs `--new-hyp`, unless it is the
+   judge skips. An add by a hyp that no owner call names needs `--new-hyp`, unless it is the
    store's first act. Give `scratch` the same flags as the owner's add. Each `break` entry of
    the list names its line. When its build fails a check of another line, the scratch names
    that check under `failed outside its line:` and exits 1. Stop and show it, as `SKILL.md`

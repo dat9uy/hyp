@@ -129,9 +129,9 @@ Switched builds run only at a try or in a scratch store, never in your store. Th
 
 The skill `skills/hyp-goal-rehearsal` runs these steps with one script. It writes a page of the choices you pick from. Each shows a row as two builds reply it, then one call's replies on both builds and on H0.
 
-Each owner act may name, with `--after ID`, the earlier events that taught it. `hyp log` shows your acts in order, each with the events it names.
+Each owner call may name, with `--after ID`, the earlier events that taught it. `hyp log` shows your calls in order, each with the events it names.
 
-hyp v3 itself landed this way on 2026-12-04, as the Goal `kernel`. It has 10 gap lines and 56 examples, in [bootstrap/examples](bootstrap/examples). They use the form before `do`, `look` and the checks, so hyp now cannot read them. hyp skips each owner act that it cannot read, with every act of that act's Goal, and each read shows one `past` row for each act it skips.
+hyp v3 itself landed this way on 2026-12-04, as the Goal `kernel`. It has 10 gap lines and 56 examples, in [bootstrap/examples](bootstrap/examples). They use the form before `do`, `look` and the checks, so hyp now cannot read them. hyp skips each owner call that it cannot read, with every call of that call's Goal, and each read shows one `past` row for each call it skips.
 
 ## Commands
 
@@ -146,7 +146,7 @@ hyp v3 itself landed this way on 2026-12-04, as the Goal `kernel`. It has 10 gap
 | `close` | owner | ends a Goal with no land, with a reason |
 | `try` | a read | runs draft examples on a build, and shows each verdict; writes nothing |
 | `status` | a read | shows every Goal, or one Goal with its state, events and allowed acts |
-| `log` | a read | shows each owner act in order, with the events it names |
+| `log` | a read | shows each owner call in order, with the events it names |
 | `show` | a read | shows one event, or one example, by its id |
 | `get` | a read | writes a kept build, a kept hyp or an example into a new folder |
 | `clone` | a read | copies the store into a new folder that takes runs only |
