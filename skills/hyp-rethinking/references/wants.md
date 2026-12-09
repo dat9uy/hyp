@@ -66,7 +66,10 @@ else:
 - the want item ID;
 - each want item that ID needs;
 - each part of ID, in data order;
-- under each part, each item of its `rests_on`, from any page of the chain.
+- under each part, each item of its `rests_on`, from any page of the chain;
+- under `named by`, each other item that names ID in its text, `needs` or `rests_on`,
+  from any page of the folder. The short form names it too, such as `WANT4` or
+  `want 4`.
 
 Each line gives the item's id, tag, page and full text. An item that the read already
 showed has "shown above" in place of its text. The read exits 1 when an id of `needs` or

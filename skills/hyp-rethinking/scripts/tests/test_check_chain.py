@@ -122,7 +122,8 @@ class WantRead(unittest.TestCase):
             '    rests on rleaf-2 (Owner said, page rleaf): Keep one set.',
             '  part rtop-6 (Proposed, page rtop): The row names its page.',
             '    rests on rleaf-2 (Owner said, page rleaf), shown above',
-            '    rests on rleaf-3 (Fact, page rleaf): The log holds one set.'])
+            '    rests on rleaf-3 (Fact, page rleaf): The log holds one set.',
+            '  named by rtop-7 (Proposed, page rtop): Words.'])
 
     def test_the_read_shows_each_want_that_the_want_needs(self):
         code, out, err = run_want([r_top(), R_LEAF], 'rtop-7')
@@ -135,10 +136,39 @@ class WantRead(unittest.TestCase):
         top = r_top(['rleaf-3', 'nowhere-9', 'alone-1'])
         code, out, _ = run_want([top, R_LEAF, R_ALONE], 'rtop-4')
         self.assertEqual(code, 1)
-        self.assertEqual(out.splitlines()[-3:], [
+        self.assertEqual(out.splitlines()[-4:-1], [
             '    rests on rleaf-3 (Fact, page rleaf): The log holds one set.',
             '    rests on nowhere-9: names no item of the chain from rtop',
             '    rests on alone-1: names no item of the chain from rtop'])
+
+    def test_the_read_shows_each_other_item_that_names_the_want(self):
+        # nleaf is in no chain: the read still lists its items that name the want.
+        top = page('ntop', [
+            item('ntop-1', 'Fact', section=1, source='a run'),
+            item('ntop-2', 'Owner said', 'Keep the key.'),
+            dict(item('ntop-WANT2', 'Owner said', 'The tool shows the key.', section=11)),
+            dict(part('ntop-WANT2a', 'ntop-WANT2', ['ntop-2', 'ntop-8']), text='One row.'),
+            dict(want('ntop-WANT3', needs=['ntop-WANT2']), text='The tool shows the log.'),
+            item('ntop-7', 'Owner said', 'Want 2 keeps the log out.'),
+            item('ntop-8', 'Owner said', 'One row, as WANT2 asks.')])
+        leaf = page('nleaf', [
+            item('nleaf-1', 'Owner said', 'ntop-WANT2 renames the key.'),
+            item('nleaf-2', 'Owner said', 'After WANT2, the log moves.'),
+            item('nleaf-3', 'Proposed', 'WANT2a and WANT20 and want 2b name no want.'),
+            dict(item('nleaf-4', 'Fact', 'A field names it.'), rests_on=['ntop-WANT2']),
+            item('nleaf-5', 'Fact', 'The key stays.')])
+        code, out, err = run_want([top, leaf], 'ntop-WANT2')
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual(out.splitlines(), [
+            'want ntop-WANT2 (Owner said, page ntop): The tool shows the key.',
+            '  part ntop-WANT2a (Proposed, page ntop): One row.',
+            '    rests on ntop-2 (Owner said, page ntop): Keep the key.',
+            '    rests on ntop-8 (Owner said, page ntop): One row, as WANT2 asks.',
+            '  named by nleaf-1 (Owner said, page nleaf): ntop-WANT2 renames the key.',
+            '  named by nleaf-2 (Owner said, page nleaf): After WANT2, the log moves.',
+            '  named by nleaf-4 (Fact, page nleaf): A field names it.',
+            '  named by ntop-WANT3 (Proposed, page ntop): The tool shows the log.',
+            '  named by ntop-7 (Owner said, page ntop): Want 2 keeps the log out.'])
 
     def test_an_id_that_names_no_want_item_exits_2(self):
         for wid in ('nowhere-1', 'rtop-5', 'rtop-3'):  # no item, a part, no section 11

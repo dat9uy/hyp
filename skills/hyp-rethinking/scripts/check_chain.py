@@ -59,11 +59,16 @@ With --want ID, the script shows the read of one want, and nothing else:
   want ID        the want item: an item of section 11 with no want field
   part           each item of the page of ID whose want field is ID, in data order
   rests on       under each part, each id of its rests_on
+  named by       each other item of any page of FOLDER whose text, needs or rests_on
+                 names ID. A name is ID in full. When the part of ID after its page id
+                 holds a letter, such as WANT4, that part is a name too. So are its
+                 letters and its number apart, such as want 4.
 
 Each line of an item gives its id, its tag, its page and its full text. An item that
-the read already showed gets "shown above" in place of its text. The items come from
-any page of the chain from the page of ID. Exit 1 when an id of a rests_on names no
-item of that chain; its line says so. Exit 2 when ID names no want item.
+the read already showed gets "shown above" in place of its text. The items that a want
+needs and that a part rests on come from any page of the chain from the page of ID.
+Exit 1 when an id of a rests_on names no item of that chain; its line says so. Exit 2
+when ID names no want item.
 """
 import json, os, re, sys
 
@@ -348,7 +353,34 @@ class Folder:
                     gone.append(r)
                 else:
                     lines.append(show('    rests on', *hit))
+        for pid, it in self.named_by(wid, shown):
+            lines.append(show('  named by', pid, it))
         return lines, gone
+
+    def named_by(self, wid, shown):
+        """Each item of any page that names wid in its text, its needs or its rests_on,
+        and that the read did not show, as (page id, item). A name is wid in full. When
+        the part of wid after its page id holds a letter, such as WANT4, that part is a
+        name too, and so are its letters and its number apart, such as want 4."""
+        pid = self.item[wid][0]
+        tail = wid[len(pid) + 1:] if wid.startswith(pid + '-') else ''
+        names, spaced = {wid}, None
+        if re.search('[A-Za-z]', tail):
+            names.add(tail)
+            m = re.fullmatch(r'([A-Za-z]+)([0-9]+)', tail)
+            if m:
+                spaced = re.compile(rf'\b{m.group(1)} {m.group(2)}\b', re.IGNORECASE)
+        out = []
+        for page_id, p in self.pages.items():
+            for it in p['items']:
+                if it['id'] in shown:
+                    continue
+                text = it.get('text') if isinstance(it.get('text'), str) else ''
+                ids = (set(TOKEN.findall(text)) | set(id_list(it.get('needs')))
+                       | set(id_list(it.get('rests_on'))))
+                if names & ids or (spaced and spaced.search(text)):
+                    out.append((page_id, it))
+        return out
 
 
 def tree(f, pid, depth, seen, lines):
