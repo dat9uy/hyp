@@ -119,6 +119,8 @@ patch that makes it from H0.
      changes. Change the probe's look, for example to show an exit code.
    - `no output row holds what it changes`: the change hides in a masked value or in an
      order. Make the look show it, for example number each hash by its first appearance.
+     It can also mean that H0 writes the changed row alike, so no gap check fails on H0.
+     That fact then belongs on a guard line, as step 1 says.
    - `KEY: no check for CALL: WHY`: a keeping build replies to CALL otherwise. No start of
      the check holds on it and fails on H0. A keeping build that changes a part the line
      names is a breaking build. Move it to `break`.
