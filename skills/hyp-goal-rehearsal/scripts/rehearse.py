@@ -56,7 +56,10 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       goes to the add, for a judge that no earlier owner act names. It also
       gives the Goal's name from the reply of the add. That name holds only
       for the same add: the same words, lines, examples, base, hyp and flags.
-      --list FILE gives --trial, --base, --switch and --h0-switch.
+      --list FILE gives --trial, --base, --switch and --h0-switch. Each
+      break entry of the list names its line: the scratch names each check
+      that the entry's build fails and that is not of that line, and then
+      exits 1.
   choice --judge HYP --examples DIR --trial BUILD [--switched BUILD]... --h0 BUILD
        --question TEXT [--note TEXT] [--spec DIR] [--checks DIR]... [--of TEXT]
        --out CHOICE.json [--force]
@@ -134,7 +137,7 @@ PROBE_WORDS = "A probe. It has no check, so a try shows its whole reply."
 # A try writes one verdict row for each check, and an unchecked row for a draft with no check.
 VERDICT = re.compile(r"^(met|failed|unchecked) draft (line-\d+/[a-z0-9-]+) pair=\w+ (?:check=\w+ )?build=(\w+) judge=(\w+)", re.M)
 # A run writes one result row for each check.
-RESULT = re.compile(r"^result \w+: (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=\w+ build=(\w+) judge=\w+", re.M)
+RESULT = re.compile(r"^result \w+: (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=(\w+) build=(\w+) judge=\w+", re.M)
 CHECK_SECTIONS = ("see", "never see", "see only")
 LAND = re.compile(r"hyp land \S+ \S+ # build=(\w+)")
 STATE = re.compile(r"^state: (.+)$", re.M)
@@ -764,6 +767,7 @@ def cmd_scratch(a):
         lst = load_list(a.list)
         a.trial, a.base = a.trial or lst["trial"], a.base or lst["h0"]
         a.switch += [b["path"] for b in lst["builds"] if b["kind"] in ("keep", "break")]
+        a.breaks = {b["path"]: b["line"] for b in lst["builds"] if b["kind"] == "break"}
         a.h0_switch += [f"{b['line']}={b['path']}" for b in lst["builds"] if b["kind"] == "h0_break"]
     if not a.trial or not a.base:
         raise Fail(2, "scratch needs --trial and --base, or --list")
@@ -814,6 +818,7 @@ def scratch(a, judge, store, kinds, h0_switches):
     m = ADDED.search(out)
     h0 = m.group(2) if m else None
     named = m.group(1) if m else None
+    breaks = getattr(a, "breaks", {})
     builds = [("trial build", a.trial, None)] + [("switched build", s, None) for s in a.switch]
     builds += [("switched build of H0", p, line) for line, p in h0_switches]
     ran = []
@@ -823,8 +828,10 @@ def scratch(a, judge, store, kinds, h0_switches):
         print(block(args, out, code))
         results = RESULT.findall(out)
         ran.append({"role": role, "path": path, "line": line, "code": code,
-                    "hash": results[0][2] if results else None,
-                    "failed": list(dict.fromkeys(r[1] for r in results if r[0] == "failed"))})
+                    "of": breaks.get(path) if role == "switched build" else None,
+                    "hash": results[0][3] if results else None,
+                    "failed": list(dict.fromkeys(r[1] for r in results if r[0] == "failed")),
+                    "checks": [(r[1], r[2]) for r in results if r[0] == "failed"]})
     args = ["status", named]
     out, code = hyp(judge, args, store, "rehearsal")
     print(block(args, out, code))
@@ -866,7 +873,13 @@ def scratch(a, judge, store, kinds, h0_switches):
                 print(f"  {ln}: {name(r)}: failed {', '.join(hit)}")
             else:
                 print(f"  {ln}: {name(r)}: no example of {ln} failed; nothing shows that its guard check can fail")
-    return 0
+    outside = [(r, key, check) for r in ran if r["of"] for key, check in r["checks"]
+               if not key.startswith(r["of"] + "/")]
+    if outside:
+        print("failed outside its line:")
+    for r, key, check in outside:
+        print(f"  {r['role']} {r['path']} of {r['of']}, build={r['hash']}: failed {key} check={check}")
+    return 1 if outside else 0
 
 
 # choice

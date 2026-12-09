@@ -461,6 +461,22 @@ class Rehearse(unittest.TestCase):
         self.assertRegex(summary, r"switched build l-sw/somebody, build=\w{12}: the examples do not separate it")
         self.assertRegex(summary, r"switched build l-sw/hey, build=\w{12}: failed line-1/hi")
         self.assertRegex(summary, r"line-2: switched build of H0 l-sw/debug, build=\w{12}: failed line-2/quiet")
+        self.assertNotIn("failed outside its line:", summary)
+
+    def test_scratch_names_each_check_a_break_fails_outside_its_line(self):
+        lst = {"trial": "trial", "h0": "h0", "dir": "o-sw",
+               "break": [{"name": "hey", "line": "line-2", "part": "no debug text", "file": "greet.sh",
+                          "old": 'echo "hi, $name"', "new": 'echo "hey, $name"'}]}
+        write(os.path.join(self.toy, "o-builds.json"), json.dumps(lst))
+        code, out = self.run_script("switch", "--list", "o-builds.json")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("scratch", "--judge", self.judge, "--words", "greet says hi.",
+                                    *LINES, "--examples", "ex", "--list", "o-builds.json")
+        self.assertEqual(code, 1, out)
+        summary = out.split("== the rehearsal\n", 1)[1]
+        self.assertRegex(summary, r"failed outside its line:\n"
+                                  r"  switched build o-sw/hey of line-2, build=\w{12}: failed line-1/hi check=\w{12}\n")
+        self.assertIn("The scratch store is deleted.", out)
 
     def test_cut_list_and_checks_page(self):
         lst = {"trial": "trial", "h0": "h0", "dir": "cl-sw",
