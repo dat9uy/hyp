@@ -596,13 +596,8 @@ func cmdStatus(k *K, args []string) error {
 	if len(gs) == 0 {
 		k.println("no goals")
 	}
-	var names []string
-	for n := range gs {
-		names = append(names, n)
-	}
-	sort.Strings(names)
 	var all []*Goal
-	for _, n := range names {
+	for _, n := range addOrder(v, gs) {
 		k.println(n + ": " + gs[n].State())
 		all = append(all, gs[n])
 	}

@@ -23,6 +23,20 @@ type Goal struct {
 	Results   []*Event
 }
 
+// addOrder names each Goal of gs at the place of its add in the view's
+// acts, oldest first.
+func addOrder(v *View, gs map[string]*Goal) []string {
+	var names []string
+	for _, l := range v.Acts {
+		for _, g := range gs {
+			if len(g.Acts) > 0 && g.Acts[0].ID == l.Act {
+				names = append(names, g.Name)
+			}
+		}
+	}
+	return names
+}
+
 // goals computes every Goal of a view, from its events, in the order of
 // the acts.
 func goals(v *View) map[string]*Goal {
