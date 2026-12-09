@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, named by its row and its call, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.17.5
+  version: 0.18.0
 ---
 
 # Goal rehearsal
@@ -117,12 +117,12 @@ Each rule below is the owner's. Do not drop or weaken one.
   Another switched build, such as a wording that the owner names, starts at its call. A run
   decides each part of the name. `references/visualize.md` gives the rule.
 - **Words.** Never call a build "wrong" or "right". `build` is the build that replies as
-  the Goal wants now. With `#N` it is the candidate of the pull request, and otherwise the
-  trial build. A switched build is a copy with one source change, named such as `s2`. A
-  variant is the switched build of the rule "A variant changes one row of the app's spec". A
-  choice is one input, numbered on the picks page, with the outputs of `build`, of each
-  switched build that answers its question otherwise, and of H0. "Pair" means only the do + look pair, as `pair=H` shows it.
-  Do not use "demo".
+  the Goal wants now. With `#N` it is the build of the pull request, which is no candidate
+  after a failed run. Otherwise it is the trial build. A switched build is a copy with one
+  source change, named such as `s2`. A variant is the switched build of the rule "A variant
+  changes one row of the app's spec". A choice is one numbered input on the picks page. It
+  holds the outputs of `build`, of each switched build that answers its question otherwise,
+  and of H0. "Pair" means only the do + look pair, as `pair=H` shows it. Do not use "demo".
 - **The words of a reply.** A call is an act or a read. Its reply holds rows: an act's
   reply is its trace, and a read's reply is a view. A row ends at a newline. The form of a
   row is its shape. "Line" means only a Goal's line. Do not write `print` for a reply.
@@ -169,6 +169,9 @@ Four rules decide what a look shows, what a check holds and what the owner sees.
 - A switched build of H0 fails no guard example. Try that example's probe on H0 and on the
   switched build, and show both outputs.
 - A choice has a consequence, or a pick reaches an output that no choice showed. Show it.
+- The scratch exits 1 with a `failed outside its line:` block. A build that breaks one line
+  then fails a check of another line. Show each row of the block as it stands, and that
+  check on the checks page. Ask the owner before the add.
 - The owner says the page does not show what its note says. That is a fault in the page.
   Fix it: mark what differs, or add one example per output. Do not answer with more words.
 

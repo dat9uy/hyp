@@ -15,7 +15,7 @@ here.
    build of a picked choice with another output than the pick becomes a breaking build of
    its line.
 3. **Fold the picks into one trial build** that replies with every pick. Keep the old one
-   beside it. With `#N`, it is a copy of the candidate. Without `#N`, it is the trial build
+   beside it. With `#N`, it is a copy of `build`. Without `#N`, it is the trial build
    of the add. Add each pick to the patch of that trial build, and make it again from H0.
    Step 2 of `references/add.md` says how. Take the entry of each picked switched build out
    of the list file. Its `old` text is gone from the new trial build. Then run
@@ -59,9 +59,9 @@ its source change.
    switched build of the choice. Give each one to the cut as `--break line-N=DIR`.
 7. **Try each example on H0.** A gap example must fail there, and a guard example must be
    met.
-8. **Try each one on the candidate**, when status names one. Show the owner each row of
-   the try. When one fails there, try it on a copy of the candidate with the fix. This
-   shows that the example can be met. The builder writes the real fix.
+8. **With `#N`, try each one on `build`.** Show the owner each row of the try. When one
+   fails there, try it on a copy of `build` with the fix. This shows that the example can
+   be met. The builder writes the real fix.
 
 ## Rehearse the place on a copy
 
@@ -69,8 +69,10 @@ its source change.
    `HYP_STORE=COPY HYP_ACTOR=owner ./judge/hyp place NAME --examples DIR`. Never copy the
    place row of the reply of status: it names `~/.hyp`. Show the place row or the refusal,
    then the status of the copy.
-10. **Withdraw on the copy.** When a placed example replaces a coarse one, withdraw the
-    coarse one on the same copy, after the place:
+10. **Withdraw on the copy.** A placed example can replace another: a coarse one, or one
+    whose check failed on `build` when the owner picked `build`. Withdraw the old one on
+    the same copy, after the place. The new one takes a new key, such as `KEY-2`, because
+    guard Adds only blocks a place that changes an example the Goal holds:
     `HYP_STORE=COPY HYP_ACTOR=owner ./judge/hyp withdraw NAME line-N/KEY --why TEXT`. hyp
     refuses a withdraw that empties a line, so the place comes first.
 11. **Show the checks page.** `rehearse.py checks-page` writes it from the cut's report,
@@ -108,8 +110,8 @@ old add. `rehearse.py scratch` has no `--after`: rehearse that add by hand on a 
 - Each new choice names its switched build by its call, then its first moved row, then its
   source change.
 - Each example failed or was met on H0 as its kind says.
-- The place on the copy gave no refusal, and so did each withdraw of a coarse example
-  that it replaces.
+- The place on the copy gave no refusal, and so did each withdraw of an example that it
+  replaces.
 - Your message gives the checks page and `place.sh` by its absolute path. The script holds
   the place command and each withdraw command, with the examples in a folder that stays.
   It shows each row up to its `judge=` hash, keeps the whole reply in `place-reply.txt`,

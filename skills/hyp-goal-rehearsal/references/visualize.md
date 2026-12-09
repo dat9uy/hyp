@@ -76,6 +76,12 @@ page then states whether that reply is the same on both builds, with each row th
    the Goal's examples. Its words state no output, because the look shows it. Its look
    writes `$ COMMAND` before each call, then the app's own rows, as `SKILL.md` says.
 
+   A choice of the body can be a check that failed in the run. It names the example's key
+   and its check, with the try output of `build` and of H0. It has no switched build. Write
+   its draft with `rehearse.py probe`, from the `do` steps and the look of that example. A
+   pick `build` takes the reply of `build` as a new check, as `references/place.md` says.
+   Until a place and a withdraw replace the example, its check stands.
+
    For another switched build, read its source change. Find what it moves: a step, a value
    or an order. Pick an input that reaches that part of the code. The two builds must then
    reply with a row that differs in more than a hash or a Goal name. For example, when the
