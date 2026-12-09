@@ -13,6 +13,7 @@ type Goal struct {
 	Name      string
 	Words     string
 	H0        string
+	LastLand  string // the newest land after the add, or H0
 	Lines     []LineDef
 	Held      map[string]string           // key -> example hash
 	Data      map[string][]byte           // example hash -> bytes
@@ -57,12 +58,18 @@ func goals(v *View) map[string]*Goal {
 			if g != nil {
 				continue
 			}
-			g = &Goal{Name: e.Name, Words: e.Words, H0: e.H0, Lines: keepLines(e.Lines), Held: map[string]string{},
+			g = &Goal{Name: e.Name, Words: e.Words, H0: e.H0, LastLand: e.H0, Lines: keepLines(e.Lines), Held: map[string]string{},
 				Data: map[string][]byte{}, Ex: map[string]*example.Example{}, Withdrawn: map[string]bool{}}
 			gs[e.Name] = g
 		}
 		if g == nil {
 			continue
+		}
+		if e.Kind == "land" {
+			// The last land of each Goal added before this land is its build.
+			for _, o := range gs {
+				o.LastLand = e.Build
+			}
 		}
 		g.Acts = append(g.Acts, e)
 		switch e.Kind {
@@ -167,6 +174,22 @@ func (g *Goal) gap(build string) (key string, c example.Check, failed, ok bool) 
 		}
 	}
 	return "", example.Check{}, false, true
+}
+
+// lastLandCounts gives the met and failed verdicts on the build of the
+// last land, of the checks of the examples the Goal holds.
+func (g *Goal) lastLandCounts() (met, failed int) {
+	for _, r := range g.Results {
+		if r.Build != g.LastLand || !g.holds(r) {
+			continue
+		}
+		if r.Verdict == "met" {
+			met++
+		} else {
+			failed++
+		}
+	}
+	return
 }
 
 // Candidates gives each build other than H0 with a met verdict on every
