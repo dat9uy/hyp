@@ -36,7 +36,8 @@ Get them first.
    choice, and the Goal NAME is the end of the branch `feat/goal-NAME`. `git archive` its
    head commit into a new folder, such as `./cand`, with no binary in it. Get each example
    of the Goal with `HYP_STORE=~/.hyp ./judge/hyp get ID ./ex-ID`. Then the reply of
-   `./judge/hyp try ./ex-ID ./cand` must name the build that the body names.
+   `HYP_STORE=~/.hyp ./judge/hyp try ./ex-ID ./cand` must name the build that the body
+   names.
 3. **Each switched build**, in a folder with its name. With `#N`, it is `build` with the
    change that the body gives it. Make a change of one place with `rehearse.py switch`,
    and a larger change by hand. Without `#N`, make the variants of `SKILL.md`, "A variant

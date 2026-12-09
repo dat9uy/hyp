@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, named by its row and its call, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.22.1
+  version: 0.22.2
 ---
 
 # Goal rehearsal
@@ -90,8 +90,8 @@ Each rule below is the owner's. Do not drop or weaken one.
   whose reply rows differ on H0. Breaking builds of the trial build are optional there.
   A guard line keeps its breaking builds and one switched build of H0.
 - **Switched builds never run in the owner's store.** They run only at a `hyp try`, or in
-  a scratch store that no one keeps. Only reads name `~/.hyp`: `status`, `show`, `log`
-  and `get`. `--store ~/.hyp` only copies it, and the acts go to the copy.
+  a scratch store that no one keeps. A call that names `~/.hyp` sets no `HYP_ACTOR`.
+  `--store ~/.hyp` only copies it, and the acts go to the copy.
 - **A row counts as pinned when a check fails on H0 or on a switched build.** In a Goal
   on hyp, the calls of a do + look pair name the state, command or move row that it pins.
   On a gap line, H0 pins each rule row that it lacks. A switched build of H0 pins each
