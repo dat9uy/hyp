@@ -38,7 +38,7 @@ func init() {
 			"hyp close NAME --why TEXT [--after ID]... [--new-hyp]", cmdClose},
 		{"try", "a read", nil, "runs draft examples on a build; prints one line for each check, and the output under each failed line; prints an unchecked line and the output under it for a draft with no check; writes nothing",
 			"hyp try DIR BUILD", cmdTry},
-		{"status", "a read", nil, "checks Name when given; prints when, then every Goal, or one Goal with its state, examples, events and allowed acts",
+		{"status", "a read", nil, "checks Name when given; prints when, then every Goal or one Goal with its state, examples and events, then the acts that status allows",
 			"hyp status [NAME] [--when ID]", cmdStatus},
 		{"log", "a read", nil, "prints when, then each owner act in order, with its tail",
 			"hyp log [--when ID]", cmdLog},
@@ -100,11 +100,14 @@ var guards = []guard{
 	{"Stable", 1, "blocks a run or a take that gives a second verdict for one check, build and judge"},
 	{"Met", 1, "blocks a land on a build that has no verdict, or a failed verdict by any judge, on a check of an example the Goal holds"},
 	{"Point", 1, "blocks a call whose example names a point that lacks a file in the store"},
+	{"Nothing new", 1, "blocks a place, run or take that would write no event"},
+	{"Move", 1, "blocks an act whose state after, from the fold, is not in the To list of its act and its From state"},
 }
 
 // The states of a Goal.
 const (
 	stAbsent  = "absent"
+	stOpen    = "open"
 	stOpenNo  = "open no candidate"
 	stOpenHas = "open has a candidate"
 	stLanded  = "landed"
@@ -122,40 +125,62 @@ var events = [][2]string{
 
 var states = [][2]string{
 	{stAbsent, "the store holds no Goal of that name"},
-	{stOpenNo, "no build is a candidate; status offers place, withdraw, run and close"},
-	{stOpenHas, "one or more builds are candidates; status offers place, withdraw, run, a land for each, and close"},
-	{stLanded, "the owner landed a candidate; status offers nothing"},
-	{stClosed, "the owner closed the Goal; status offers nothing"},
+	{stOpen, "an add names the Goal, and no land or close does; it holds the two states below, and status shows one of them"},
+	{stOpenNo, "in open, no build is a candidate"},
+	{stOpenHas, "in open, one or more builds are candidates"},
+	{stLanded, "the owner landed a candidate"},
+	{stClosed, "the owner closed the Goal"},
 }
 
-// Move is one edge of the machine. From and To are states, or the words
-// "any open state", "any state" and "the same state". The tests walk this
-// table, and spec prints it.
+// Move is one edge of the machine: an act from a state to a state. A From
+// state of open holds the two states below it. The acts check their state
+// after against this table, status offers its acts from it, the tests walk
+// it, and spec prints it.
 type Move struct {
 	Name string
-	From string
 	Act  string
+	From string
 	To   string
-	When string
 }
 
 // Moves is the machine's table of edges.
 var Moves = []Move{
-	{"add", stAbsent, "add", stOpenNo, "the owner adds a Goal whose examples pass form, Lines and Kind"},
-	{"place-new", "any open state", "place", stOpenNo, "the owner places new examples that pass form, Lines, Adds only and Kind"},
-	{"place-nothing-new", "any open state", "place", "the same state", "the owner places only examples the Goal holds"},
-	{"withdraw-meets", stOpenNo, "withdraw", stOpenHas, "the owner withdraws an example and a build is then a candidate"},
-	{"withdraw-keeps", "any open state", "withdraw", "the same state", "the owner withdraws an example, and the Goal had a candidate or still has none"},
-	{"run-meets", "any open state", "run", stOpenHas, "the run gives a new verdict and its build is then a candidate"},
-	{"run-fails", "any open state", "run", "the same state", "the run gives a new verdict, its build is then no candidate, and it was not the only one"},
-	{"run-blocks", stOpenHas, "run", stOpenNo, "the run gives a new failed verdict to the only candidate"},
-	{"run-again", "any open state", "run", "the same state", "the run gives only verdicts the store holds"},
-	{"take-meets", "any open state", "take", stOpenHas, "a result the take copies makes a build a candidate"},
-	{"take-blocks", stOpenHas, "take", stOpenNo, "the results the take copies leave no candidate"},
-	{"take-keeps", "any open state", "take", "the same state", "no build becomes a candidate, and the Goal had none or still has one"},
-	{"land", stOpenHas, "land", stLanded, "the owner lands a candidate; the land runs nothing"},
-	{"close", "any open state", "close", stClosed, "the owner closes"},
-	{"read", "any state", "read", "the same state", "anyone runs try, status, log, show, get, clone, init, spec, help or version"},
+	{"add", "add", stAbsent, stOpenNo},
+	{"place-to-none", "place", stOpen, stOpenNo},
+	{"place-to-has", "place", stOpenHas, stOpenHas},
+	{"withdraw-to-has", "withdraw", stOpen, stOpenHas},
+	{"withdraw-to-none", "withdraw", stOpenNo, stOpenNo},
+	{"run-to-has", "run", stOpen, stOpenHas},
+	{"run-to-none", "run", stOpen, stOpenNo},
+	{"take-to-has", "take", stOpen, stOpenHas},
+	{"take-to-none", "take", stOpen, stOpenNo},
+	{"land", "land", stOpenHas, stLanded},
+	{"close", "close", stOpen, stClosed},
+}
+
+// holdsState tells whether state from is s, or the parent state that
+// holds s.
+func holdsState(from, s string) bool {
+	return from == s || (from == stOpen && (s == stOpenNo || s == stOpenHas))
+}
+
+// toList gives the To list of an act and its From state: the To state of
+// each move row of that act from that state, or from the state that holds
+// it, in the order of the state rows.
+func toList(act, from string) []string {
+	to := map[string]bool{}
+	for _, m := range Moves {
+		if m.Act == act && holdsState(m.From, from) {
+			to[m.To] = true
+		}
+	}
+	var out []string
+	for _, s := range states {
+		if to[s[0]] {
+			out = append(out, s[0])
+		}
+	}
+	return out
 }
 
 var exits = [][2]string{
@@ -185,6 +210,8 @@ var rules = [][2]string{
 	{"ends", "a landed or closed Goal is ended; an ended Goal takes no place, withdraw, run, land or close"},
 	{"actors", "HYP_ACTOR names the actor; the name owner is the owner, and any other name is a runner; only the owner adds, places, withdraws, lands and closes"},
 	{"clones", "a clone takes runs only"},
+	{"moves", "the move rows of an act from a state, or from the state that holds it, name each state the act can lead to; the state after is in the To list of its act and its From state"},
+	{"writes", "an act writes one event or more; a call whose act would write none is refused"},
 	{"hyps", "each act is by a hyp that an earlier owner act names; the first act of a store, and an owner act with --new-hyp, may name a new hyp"},
 	{"folders", "get, clone and init each write a new folder, and never into a folder that exists"},
 	{"refused", "a call that a guard blocks is refused; it prints a row for each block, and after each the row of the rule it breaks; a block of exit 2 starts hyp:, and a block of exit 1 starts refused:; a refused act writes no event"},
@@ -194,7 +221,7 @@ var rules = [][2]string{
 	{"points", "an example may name an owner act as its point; its run then finds the store right after that act at the point's path"},
 	{"when", "a read filters the events, computes the state, then filters the lines; --when ID keeps only the events of that act's list"},
 	{"kept", "the store keeps H0 at each add, the landed build at each land, and the hyp of each owner act; get gives each one back"},
-	{"ready", "each ready line names its store as HYP_STORE=S, as given; in a clone, status offers only the run"},
+	{"ready", "each ready line names its store as HYP_STORE=S, as given; in a clone, status offers only the acts of a runner"},
 	{"skip", "hyp skips each owner act that it cannot read, with every act of that act's Goal; a read prints one past line for each act it skips, even when it is refused, and a skip alone exits 0; a skipped act is gone for every read and act"},
 }
 
@@ -211,7 +238,7 @@ const (
 	fmtDraft     = "met draft line-N/KEY pair=H check=H build=H judge=H: CHECK"
 	fmtUnchecked = "unchecked draft line-N/KEY pair=H build=H judge=H"
 	fmtOutput    = "output: LINE"
-	fmtReady     = "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS"
+	fmtReady     = "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # -> STATES"
 )
 
 var prints = [][2]string{
@@ -226,7 +253,7 @@ var prints = [][2]string{
 	{"draft", fmtDraft + ", once for each check; when failed, failed in place of met"},
 	{"unchecked", fmtUnchecked + ", for a draft with no check"},
 	{"output", fmtOutput + ", indented under a failed or unchecked draft, once for each line of its output"},
-	{"ready", fmtReady + ", indented under allowed:, once for each act that status offers"},
+	{"ready", fmtReady + ", indented under allowed:, once for each act that status offers, with each state its act can lead to from the state; a land row names its build=H before the arrow"},
 	{"when", "when: ID + N results, hyp=H; with --when, when: ID, hyp=H; on a store with no act, when: no acts, hyp=H"},
 	{"past", "past ID: hyp=H: FILE is absent, or past ID: hyp=H: FILE does not decode, after the other lines of a read, each on a line of its own"},
 }
@@ -262,7 +289,7 @@ func Spec() string {
 		line("state", s[0], s[1])
 	}
 	for _, m := range Moves {
-		line("move", m.Name, m.From+" -> "+m.To+", when "+m.When)
+		line("move", m.Name, m.Act+" from "+m.From+" to "+m.To)
 	}
 	for _, e := range exits {
 		line("exit", e[0], e[1])
