@@ -775,8 +775,8 @@ def cmd_scratch(a):
     h0_switches = []
     for spec in a.h0_switch:
         line, sep, path = spec.partition("=")
-        if not sep or kinds.get(line) != "guard":
-            raise Fail(2, f"--h0-switch {spec}: write line-N=BUILD, with N a guard line")
+        if not sep or kinds.get(line) != "keep":
+            raise Fail(2, f"--h0-switch {spec}: write line-N=BUILD, with N a keep line")
         h0_switches.append((line, path))
     tmp = None
     if a.keep:
@@ -860,10 +860,10 @@ def scratch(a, judge, store, kinds, h0_switches):
             print(f"  {r['role']} {r['path']}: no new verdict; its bytes match a build that ran before")
         else:
             print(f"  {name(r)}: failed {', '.join(r['failed']) or 'nothing'}")
-    guards = [ln for ln, k in kinds.items() if k == "guard"]
-    if guards:
-        print("guard lines:")
-    for ln in guards:
+    keeps = [ln for ln, k in kinds.items() if k == "keep"]
+    if keeps:
+        print("keep lines:")
+    for ln in keeps:
         mine = [r for r in ran if r["line"] == ln]
         if not mine:
             print(f"  {ln}: no switched build of H0")
@@ -872,7 +872,7 @@ def scratch(a, judge, store, kinds, h0_switches):
             if hit:
                 print(f"  {ln}: {name(r)}: failed {', '.join(hit)}")
             else:
-                print(f"  {ln}: {name(r)}: no example of {ln} failed; nothing shows that its guard check can fail")
+                print(f"  {ln}: {name(r)}: no example of {ln} failed; nothing shows that its keep check can fail")
     outside = [(r, key, check) for r in ran if r["of"] for key, check in r["checks"]
                if not key.startswith(r["of"] + "/")]
     if outside:

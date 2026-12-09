@@ -135,7 +135,7 @@ func Parse(data []byte) (*Example, error) {
 				finish = func(t string) {
 					t = strings.TrimSuffix(t, "\n")
 					if strings.TrimSpace(t) == "" || strings.Contains(t, "\n") {
-						fail("has a look that is not one line")
+						fail("has a look that is not one row")
 					}
 					ex.Look = t
 				}
@@ -181,7 +181,7 @@ func Parse(data []byte) (*Example, error) {
 				finish = func(t string) {
 					t = strings.TrimSuffix(t, "\n")
 					if t == "" || strings.Contains(t, "\n") {
-						fail("has a point that is not one line")
+						fail("has a point that is not one row")
 					}
 					pt.Text = t
 				}

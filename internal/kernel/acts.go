@@ -81,7 +81,7 @@ func (a *actx) check(b *blocks) error {
 			b.add(blocked("Clone", "clones", "this store is a clone; it takes runs only"))
 		}
 		if !a.knownHyp() {
-			b.add(blocked("Known hyp", "hyps/1", "hyp=%s is named by no owner act of this store", short(k.Self.Hash)))
+			b.add(blocked("Known hyp", "hyps/1", "hyp=%s is named by no owner call of this store", short(k.Self.Hash)))
 		}
 		a.tail = nil
 		var ids []string
@@ -683,7 +683,7 @@ func (a *actx) kindBlocks(b *blocks) {
 		switch {
 		case lines[n-1].Kind == "gap" && r.Verdict == "met":
 			b.add(blocked(guard, "kinds/1", "%s %s check=%s is met on H0: %s", a.name, r.Key, short(r.CheckID), escapeCheck(r.Check)))
-		case lines[n-1].Kind == "guard" && r.Verdict == "failed":
+		case lines[n-1].Kind == "keep" && r.Verdict == "failed":
 			b.add(blocked(guard, "kinds/2", "%s %s check=%s fails on H0: %s", a.name, r.Key, short(r.CheckID), escapeCheck(r.Check)))
 		}
 	}
@@ -766,8 +766,8 @@ func cmdAdd(k *K, args []string) error {
 		a.baseArg, a.words, a.exDir = av.one("--base"), av.one("--words"), av.one("--examples")
 		for _, l := range av.vals["--line"] {
 			kind, text, good := strings.Cut(l, ":")
-			if !good || (kind != "gap" && kind != "guard") {
-				b.add(badArg("--line takes gap: TEXT or guard: TEXT"))
+			if !good || (kind != "gap" && kind != "keep") {
+				b.add(badArg("--line takes gap: TEXT or keep: TEXT"))
 				ok = false
 				break
 			}

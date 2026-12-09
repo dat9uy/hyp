@@ -57,7 +57,7 @@ func goals(v *View) map[string]*Goal {
 			if g != nil {
 				continue
 			}
-			g = &Goal{Name: e.Name, Words: e.Words, H0: e.H0, Lines: e.Lines, Held: map[string]string{},
+			g = &Goal{Name: e.Name, Words: e.Words, H0: e.H0, Lines: keepLines(e.Lines), Held: map[string]string{},
 				Data: map[string][]byte{}, Ex: map[string]*example.Example{}, Withdrawn: map[string]bool{}}
 			gs[e.Name] = g
 		}
@@ -277,4 +277,17 @@ func lineOf(e *Event) string {
 		return row("close", id, e.Name, short(e.Hyp))
 	}
 	return ""
+}
+
+// keepLines gives the lines of an add with each line of the kind guard read
+// as keep: an add before the kind keep stored its keep lines as guard.
+func keepLines(ls []LineDef) []LineDef {
+	out := make([]LineDef, len(ls))
+	for i, l := range ls {
+		if l.Kind == "guard" {
+			l.Kind = "keep"
+		}
+		out[i] = l
+	}
+	return out
 }

@@ -14,8 +14,8 @@ hyp takes the word "done" from the agent and gives it to your examples. It keeps
 
 ## The rules hyp follows
 
-- **You state what must be true before any build.** A Goal has one to ten lines. A `gap` line is false on the starting build, H0, and a build must make it true. A `guard` line is true on H0, and a build must keep it true.
-- **An example counts only if it can fail.** hyp runs each new example on H0 first. It refuses a gap example when H0 meets any of its checks, and a guard example when H0 fails any of its checks.
+- **You state what must be true before any build.** A Goal has one to ten lines. A `gap` line is false on the starting build, H0, and a build must make it true. A `keep` line is true on H0, and a build must keep it true.
+- **An example counts only if it can fail.** hyp runs each new example on H0 first. It refuses a gap example when H0 meets any of its checks, and a keep example when H0 fails any of its checks.
 - **A verdict is a fixed compare.** Each check of an example gets its own verdict on the output. Nobody reads the output to decide.
 - **One check, on one build, by one judge, gives one verdict.** hyp stores it for good. A second, different verdict for the same three is refused.
 - **hyp calculates every state.** A Goal's state comes from its stored verdicts. No command sets a state.
@@ -105,12 +105,12 @@ When you see a gap in a candidate, you have two ways on:
 
 ### Before the add
 
-When you say yes to a want, an agent drafts a coarse Goal at once. It holds your words, a line for each part you accepted, and an example for each line. A part that H0 already does is a guard line. You add it at once, so the want waits in your store, and `hyp status` lists it.
+When you say yes to a want, an agent drafts a coarse Goal at once. It holds your words, a line for each part you accepted, and an example for each line. A part that H0 already does is a keep line. You add it at once, so the want waits in your store, and `hyp status` lists it.
 
 - When no build gives the reply you want yet, an agent writes a trial build. You cut each check from its replies.
 - A look writes `$ COMMAND` before each call. H0 is the breaking build of each gap line. The cut keeps one check for each call whose reply rows differ on H0.
 - The agent may make more switched builds: copies of the trial build, each with one source change. A gap line needs none of them.
-- It makes one switched build of H0 for each guard line. A guard check must fail on it, or nothing shows that the check can fail.
+- It makes one switched build of H0 for each keep line. A keep check must fail on it, or nothing shows that the check can fail.
 - In a scratch store, the agent adds the Goal and runs the trial build and each switched build. The rehearsal shows the name that the add gives the Goal.
 
 ### Before the land

@@ -420,7 +420,7 @@ func (k *K) resolveBuild(arg string, st *Store, land bool) (files.Set, string, e
 		var nr *files.NotRegularError
 		switch {
 		case errors.As(err, &nr):
-			return nil, "", blocked("Builds", "builds/2", "form: %s is not a regular file", nr.Path)
+			return nil, "", blocked("Builds", "builds/2", "%s is not a regular file", nr.Path)
 		case errors.Is(err, files.ErrNoGit):
 			return nil, "", envFail("git is missing")
 		case errors.Is(err, files.ErrNotCommit):
@@ -478,10 +478,10 @@ func (k *K) runOne(set files.Set, x *example.Example, st func() (*Store, error))
 		}
 		id, n := resolve(x.Point.Text, acts)
 		if n == 0 {
-			return nil, blocked("Ids", "points/1", "point %s names no owner act", x.Point.Text)
+			return nil, blocked("Ids", "points/1", "point %s names no owner call", x.Point.Text)
 		}
 		if n > 1 {
-			return nil, blocked("Ids", "points/1", "point %s names more than one owner act", x.Point.Text)
+			return nil, blocked("Ids", "points/1", "point %s names more than one owner call", x.Point.Text)
 		}
 		l := s.ListOf[id]
 		var lacks blocks
@@ -540,7 +540,7 @@ func (k *K) readView(st *Store, when string) (*View, error, error) {
 		}
 		id, n := resolve(when, acts)
 		if n == 0 {
-			return nil, nil, blocked("Ids", "when/2", "%s names no owner act", when)
+			return nil, nil, blocked("Ids", "when/2", "%s names no owner call", when)
 		}
 		if n > 1 {
 			return nil, nil, blocked("Ids", "when/2", "%s names more than one", when)
