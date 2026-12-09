@@ -3,13 +3,11 @@
 package files
 
 import (
-	"archive/tar"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -111,7 +109,10 @@ func ReadFolder(dir string) (Set, error) {
 }
 
 // ReadCommit reads the files of a commit of the git repository at the
-// current folder, with git cat-file -e and git archive only.
+// current folder, with git cat-file and git ls-tree only. It reads the whole
+// tree of the commit from any folder of the repository, and each file as the
+// commit holds it: no attribute of the repository changes a path or a byte.
+// A submodule holds no file of the commit, so it gives none.
 func ReadCommit(name string) (Set, error) {
 	if _, err := exec.LookPath("git"); err != nil {
 		return nil, ErrNoGit
@@ -119,32 +120,55 @@ func ReadCommit(name string) (Set, error) {
 	if err := exec.Command("git", "cat-file", "-e", name+"^{commit}").Run(); err != nil {
 		return nil, ErrNotCommit
 	}
-	out, err := exec.Command("git", "archive", "--format=tar", name).Output()
+	out, err := exec.Command("git", "ls-tree", "-r", "-z", "--full-tree", name+"^{commit}").Output()
 	if err != nil {
 		return nil, ErrNotCommit
 	}
 	var s Set
-	tr := tar.NewReader(bytes.NewReader(out))
-	for {
-		h, err := tr.Next()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return nil, err
-		}
-		switch h.Typeflag {
-		case tar.TypeDir, tar.TypeXGlobalHeader, tar.TypeXHeader:
+	var ids bytes.Buffer
+	for _, rec := range strings.Split(string(out), "\x00") {
+		if rec == "" {
 			continue
-		case tar.TypeReg:
-		default:
-			return nil, &NotRegularError{Path: strings.TrimSuffix(h.Name, "/")}
 		}
-		b, err := io.ReadAll(tr)
+		meta, path, ok := strings.Cut(rec, "\t")
+		f := strings.Fields(meta)
+		if !ok || len(f) != 3 {
+			return nil, fmt.Errorf("git ls-tree gives %q", rec)
+		}
+		switch f[0] {
+		case "160000":
+			continue
+		case "100644", "100755":
+		default:
+			return nil, &NotRegularError{Path: path}
+		}
+		s = append(s, File{Path: path, Exec: f[0] == "100755"})
+		ids.WriteString(f[2])
+		ids.WriteByte('\n')
+	}
+	if len(s) > 0 {
+		cmd := exec.Command("git", "cat-file", "--batch")
+		cmd.Stdin = &ids
+		blobs, err := cmd.Output()
 		if err != nil {
 			return nil, err
 		}
-		s = append(s, File{Path: h.Name, Exec: h.Mode&0o111 != 0, Data: b})
+		for i := range s {
+			j := bytes.IndexByte(blobs, '\n')
+			if j < 0 {
+				return nil, errors.New("git cat-file gives too few blobs")
+			}
+			h := strings.Fields(string(blobs[:j]))
+			if len(h) != 3 || h[1] != "blob" {
+				return nil, fmt.Errorf("git cat-file gives %q", blobs[:j])
+			}
+			n, err := strconv.Atoi(h[2])
+			if err != nil || n < 0 || len(blobs) < j+1+n+1 {
+				return nil, fmt.Errorf("git cat-file gives %q", blobs[:j])
+			}
+			s[i].Data = blobs[j+1 : j+1+n]
+			blobs = blobs[j+1+n+1:]
+		}
 	}
 	s.sort()
 	return s, nil
