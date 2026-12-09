@@ -601,8 +601,13 @@ func cmdStatus(k *K, args []string) error {
 		names = append(names, n)
 	}
 	sort.Strings(names)
+	var all []*Goal
 	for _, n := range names {
 		k.println(n + ": " + gs[n].State())
+		all = append(all, gs[n])
+	}
+	if !v.Fixed {
+		k.printOffers(st, all, "")
 	}
 	return trail
 }
@@ -631,22 +636,83 @@ func (k *K) printGoal(st *Store, v *View, g *Goal) {
 	if v.Fixed {
 		return
 	}
-	if g.Ended != "" {
+	k.printOffers(st, []*Goal{g}, g.Name)
+}
+
+// offerArgs gives the arguments of an act's usage line with no optional
+// part, and NAME as the Goal's name.
+func offerArgs(c *command, name string) string {
+	var out []string
+	for _, w := range strings.Fields(c.Usage) {
+		if strings.HasPrefix(w, "[") || strings.HasSuffix(w, "]") || strings.HasSuffix(w, "]...") {
+			continue
+		}
+		if w == "NAME" {
+			w = name
+		}
+		out = append(out, w)
+	}
+	return strings.Join(out, " ")
+}
+
+// printOffers prints the allowed acts. Each block of offers comes from the
+// moves: an act is offered when its To list from a state is not empty. For
+// one Goal, name is its name, and an offer names it; the overview offers
+// only the acts that name no Goal, from absent and from the state of each
+// Goal.
+// A clone offers only the acts of a runner.
+func (k *K) printOffers(st *Store, gs []*Goal, name string) {
+	var rows []string
+	for _, c := range commands {
+		if c.Who == "a read" || (c.Who == "owner" && st.Clone) {
+			continue
+		}
+		if name == "" && strings.Contains(c.Usage, " NAME ") {
+			continue
+		}
+		from := []string{}
+		if name == "" {
+			from = append(from, stAbsent)
+		}
+		for _, g := range gs {
+			from = append(from, g.State())
+		}
+		to := map[string]bool{}
+		for _, f := range from {
+			for _, s := range toList(c.Name, f) {
+				to[s] = true
+			}
+		}
+		var tos []string
+		for _, s := range states {
+			if to[s[0]] {
+				tos = append(tos, s[0])
+			}
+		}
+		if len(tos) == 0 {
+			continue
+		}
+		actor := "RUNNER"
+		if c.Who == "owner" {
+			actor = "owner"
+		}
+		row := fmt.Sprintf("  HYP_STORE=%s HYP_ACTOR=%s %s #", k.Store, actor, offerArgs(c, name))
+		arrow := " -> " + strings.Join(tos, ", ")
+		if c.Name == "land" {
+			for _, b := range gs[0].Candidates() {
+				rows = append(rows, row+" build="+short(b)+arrow)
+			}
+			continue
+		}
+		rows = append(rows, row+arrow)
+	}
+	if len(rows) == 0 {
 		k.println("allowed: none")
 		return
 	}
-	s, n := k.Store, g.Name
 	k.println("allowed:")
-	if !st.Clone {
-		k.println(fmt.Sprintf("  HYP_STORE=%s HYP_ACTOR=owner hyp place %s --examples DIR", s, n))
-		k.println(fmt.Sprintf("  HYP_STORE=%s HYP_ACTOR=owner hyp withdraw %s line-N/KEY --why TEXT", s, n))
-	}
-	k.println(fmt.Sprintf("  HYP_STORE=%s HYP_ACTOR=RUNNER hyp run %s BUILD", s, n))
-	if !st.Clone {
-		for _, b := range g.Candidates() {
-			k.println(fmt.Sprintf("  HYP_STORE=%s HYP_ACTOR=owner hyp land %s BUILD # build=%s", s, n, short(b)))
-		}
-		k.println(fmt.Sprintf("  HYP_STORE=%s HYP_ACTOR=owner hyp close %s --why TEXT", s, n))
+	for _, r := range rows {
+		k.println(r)
 	}
 }
 

@@ -189,8 +189,79 @@ func (a *actx) check(b *blocks) error {
 			a.kindBlocks(b)
 			a.stableBlocks(b)
 		}
+		if !ok {
+			return nil
+		}
 	}
+	// The guards that read the events the act writes: they run when the
+	// act can form them, on a store.
+	if st == nil {
+		return nil
+	}
+	switch c {
+	case "add", "place", "run", "take":
+		if !produce {
+			return nil
+		}
+	case "land":
+		if !goalOK || !buildOK {
+			return nil
+		}
+	default:
+		if !goalOK {
+			return nil
+		}
+	}
+	evs := a.events()
+	if len(evs) == 0 {
+		b.add(a.nothingNew())
+		return nil
+	}
+	a.moveBlocks(b, evs)
 	return nil
+}
+
+// nothingNew gives the Nothing new block of an act that would write no
+// event.
+func (a *actx) nothingNew() error {
+	switch a.cmd.Name {
+	case "place":
+		return blocked("Nothing new", "writes/2", "place %s places only examples the Goal holds", a.name)
+	case "run":
+		return blocked("Nothing new", "writes/2", "run %s on build=%s gives only verdicts the store holds", a.name, short(a.build))
+	case "take":
+		return blocked("Nothing new", "writes/2", "take %s copies no result that this store lacks", a.fromDir)
+	}
+	return blocked("Nothing new", "writes/2", "%s %s writes no event", a.cmd.Name, a.name)
+}
+
+// moveBlocks runs the fold: it adds the act's events to the view, and
+// gives a Move block for each Goal whose state after is not in the To list
+// of the act and its state before.
+func (a *actx) moveBlocks(b *blocks, evs []*Event) {
+	v := *a.v
+	v.Events = append(append([]*Event{}, a.v.Events...), evs...)
+	v.Acts = append([]*List{}, a.v.Acts...)
+	if a.owner() {
+		v.Acts = append(v.Acts, &List{Act: evs[0].ID})
+	}
+	after := goals(&v)
+	seen := map[string]bool{}
+	for _, e := range evs {
+		if seen[e.Name] {
+			continue
+		}
+		seen[e.Name] = true
+		from, to := a.gs[e.Name].State(), after[e.Name].State()
+		ok := false
+		for _, s := range toList(a.cmd.Name, from) {
+			ok = ok || s == to
+		}
+		if !ok {
+			b.add(blocked("Move", "moves/2", "%s of %s leads from %s to %s, and the To list of %s from %s holds only %s",
+				a.cmd.Name, e.Name, from, to, a.cmd.Name, from, strings.Join(toList(a.cmd.Name, from), ", ")))
+		}
+	}
 }
 
 // verdicts runs one example on a.set once for its do + look pair, and

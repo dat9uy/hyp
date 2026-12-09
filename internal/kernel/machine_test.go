@@ -313,7 +313,10 @@ func refusesInStore(o op, pre *snap, clonePre *snap) bool {
 	switch o.name {
 	case "add":
 		return pre.exists
-	case "place-by-hyp2", "close":
+	case "place-by-hyp2":
+		// Nothing new: ex2 brings only line-1/b, once placed.
+		return !open || pre.held["line-1/b"] != ""
+	case "close":
 		return !open
 	case "withdraw-t":
 		return !open || pre.held["line-1/t"] == ""
@@ -322,6 +325,17 @@ func refusesInStore(o op, pre *snap, clonePre *snap) bool {
 			return true
 		}
 		b := buildHash(o.build)
+		news := false
+		for k := range pre.held {
+			had := false
+			for _, r := range pre.results {
+				had = had || (r.Key == k && r.Pair == pre.pair[k] && r.Build == b && r.Judge == o.h.Hash)
+			}
+			news = news || !had
+		}
+		if !news {
+			return true // Nothing new
+		}
 		for k := range pre.held {
 			got := "failed"
 			if expectMet(k, o.build, pre.mark) {
@@ -337,6 +351,20 @@ func refusesInStore(o op, pre *snap, clonePre *snap) bool {
 	case "take":
 		if !known {
 			return true
+		}
+		copies := false
+		for _, c := range clonePre.results {
+			if !open || pre.held[c.Key] == "" || pre.pair[c.Key] != c.Pair {
+				continue
+			}
+			had := false
+			for _, r := range pre.results {
+				had = had || r.ID == c.ID || (r.Key == c.Key && r.Pair == c.Pair && r.CheckID == c.CheckID && r.Build == c.Build && r.Judge == c.Judge && r.Verdict == c.Verdict)
+			}
+			copies = copies || !had
+		}
+		if !copies {
+			return true // Nothing new
 		}
 		for _, c := range clonePre.results {
 			if !open || pre.pair[c.Key] != c.Pair {
@@ -355,60 +383,16 @@ func refusesInStore(o op, pre *snap, clonePre *snap) bool {
 	panic(o.name)
 }
 
-// fits tells whether a move row fits the act, from the states and verdicts.
-func fits(m Move, o op, pre, post *snap, newResults []*Event, placed bool) bool {
-	ps := pre.state()
-	if m.Act != o.act {
-		return false
-	}
-	switch m.From {
-	case "any open state":
-		if ps != stOpenNo && ps != stOpenHas {
-			return false
-		}
-	case "any state":
-	default:
-		if m.From != ps {
-			return false
+// leadsTo gives the states a move row of the act leads to from state ps,
+// read from the rows alone: a From state of open holds both open states.
+func leadsTo(act, ps string) map[string]bool {
+	to := map[string]bool{}
+	for _, m := range Moves {
+		if m.Act == act && (m.From == ps || (m.From == stOpen && (ps == stOpenNo || ps == stOpenHas))) {
+			to[m.To] = true
 		}
 	}
-	b := buildHash(o.build)
-	newCand := false
-	for c := range post.cands {
-		newCand = newCand || !pre.cands[c]
-	}
-	failed := false
-	for _, r := range newResults {
-		failed = failed || r.Verdict == "failed"
-	}
-	onlyB := len(pre.cands) == 1 && pre.cands[b]
-	switch m.Name {
-	case "add", "land", "close":
-		return true
-	case "place-new":
-		return placed
-	case "place-nothing-new":
-		return !placed
-	case "withdraw-meets":
-		return len(post.cands) > 0
-	case "withdraw-keeps":
-		return ps == stOpenHas || len(post.cands) == 0
-	case "run-meets":
-		return len(newResults) > 0 && post.cands[b]
-	case "run-fails":
-		return len(newResults) > 0 && !post.cands[b] && !(ps == stOpenHas && onlyB && failed)
-	case "run-blocks":
-		return len(newResults) > 0 && failed && onlyB
-	case "run-again":
-		return len(newResults) == 0
-	case "take-meets":
-		return newCand
-	case "take-blocks":
-		return len(post.cands) == 0
-	case "take-keeps":
-		return !newCand && (ps == stOpenNo || len(post.cands) > 0)
-	}
-	return false
+	return to
 }
 
 // linkTree copies a world with hard links: store files never change.
@@ -504,7 +488,6 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 	st, _ := loadStore(filepath.Join(world, "store"))
 	var newResults, newEvents []*Event
 	var newLists []string
-	placed := false
 	for _, p := range added {
 		d, id, _ := strings.Cut(p, "/")
 		if d == dirLists {
@@ -518,8 +501,6 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 		switch {
 		case e.Kind == "result":
 			newResults = append(newResults, e)
-		case e.Kind == "place":
-			placed = true
 		case e.owner():
 			// Invariant 9: only the owner's acts, and none in a clone.
 			if o.actor != "owner" || pre.clone {
@@ -534,26 +515,13 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 	if pre.ended != "" && len(newEvents) > 0 {
 		fail("an act wrote after a land or a close")
 	}
-	// The move rows: exactly one fits an act that no guard blocks.
-	var rows []string
-	var to string
-	for _, m := range Moves {
-		if fits(m, o, pre, post, newResults, placed) {
-			rows = append(rows, m.Name)
-			to = m.To
-		}
+	// The move rows: the state after is one that a move row of the act
+	// leads to from the state before, and an act writes an event.
+	if len(newEvents) == 0 {
+		fail("an act wrote no event")
 	}
-	if o.name == "take" && (pre.state() == stAbsent || pre.ended != "") {
-		rows, to = []string{"none moves"}, "the same state"
-	}
-	if len(rows) != 1 {
-		fail("rows %v fit", rows)
-	}
-	if to == "the same state" {
-		to = pre.state()
-	}
-	if post.state() != to {
-		fail("row %s leads to %q, the store is %q", rows[0], to, post.state())
+	if !leadsTo(o.act, pre.state())[post.state()] {
+		fail("%s leads from %q to %q, which no move row gives", o.act, pre.state(), post.state())
 	}
 	// Invariant 1: status shows the state the candidate rule gives.
 	if got := stateOf(fx, world); got != post.state() {
@@ -968,5 +936,35 @@ func TestActPrintsChecksInOrder(t *testing.T) {
 	}
 	if strings.Join(got, "|") != "see hi|see there|see hi there|see oh|see yes" {
 		t.Fatalf("the add printed its checks in the order %q", got)
+	}
+}
+
+// An act whose state after no move row of its act gives is refused by
+// Move, and writes nothing: here a machine with no row from run to open
+// has a candidate.
+func TestMoveRefusesStateOutsideToList(t *testing.T) {
+	fx := fixture(t)
+	world := t.TempDir()
+	add := []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "guard: one", "--examples", "ex1"}
+	if r := do(fx, world, "store", "owner", hyp1, add...); r.code != 0 {
+		t.Fatalf("add: %d %s", r.code, r.err)
+	}
+	saved := Moves
+	defer func() { Moves = saved }()
+	Moves = nil
+	for _, m := range saved {
+		if m.Name != "run-to-has" {
+			Moves = append(Moves, m)
+		}
+	}
+	pre := read(t, world)
+	r := do(fx, world, "store", "bot", hyp1, "run", "greet", "b1")
+	r.err = proquintRe.ReplaceAllString(r.err, "greet")
+	want := "refused: Move: run of greet leads from open no candidate to open has a candidate, and the To list of run from open no candidate holds only open no candidate\nrule moves/2: the state after is in the To list of its act and its From state\n"
+	if r.code != 1 || r.err != want || r.out != "" {
+		t.Errorf("run to a state outside the To list: %d %q %q", r.code, r.out, r.err)
+	}
+	if post := read(t, world); len(post.files) != len(pre.files) {
+		t.Errorf("a refused act wrote %d files", len(post.files)-len(pre.files))
 	}
 }
