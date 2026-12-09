@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, named by its row and its call, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.19.0
+  version: 0.20.0
 ---
 
 # Goal rehearsal
@@ -47,9 +47,9 @@ Read another flow's file only for a step that the first file names.
 - **Work in a scratch folder:** `plans/spikes/WANT-ID/` for a want item, otherwise
   `plans/spikes/NAME/`. A later rehearsal of the same want reuses its folder, as step 1 of
   `references/add.md` says. `hyp get` refuses a folder that exists. So remove an earlier
-  `./judge`, `./landed`, `./before` or `./ex-ID` before you get it again.
-  `scripts/rehearse.py` runs each mechanical step; its header lists each command. Show the
-  owner its output as it stands, never a summary of it.
+  `./judge`, `./landed` or `./ex-ID` before you get it again. `scripts/rehearse.py` runs
+  each mechanical step; its header lists each command. Show the owner its output as it
+  stands, never a summary of it.
 - **Get the judge first.** Build a hyp from `main` with the first command under "Build and
   test" in `AGENTS.md`. Run `HYP_STORE=~/.hyp hyp log` with it. When its reply holds an
   owner act, take the `hyp=H` of the last one, never one from a `past` row. Then run
@@ -96,9 +96,11 @@ Each rule below is the owner's. Do not drop or weaken one.
 - **A variant changes one row of the app's spec.** The spec is the reply of a read that
   states the app's rows, such as `hyp spec`. A variant is a switched build whose spec
   differs from `build`'s in one row only. Make one for each row that `build` adds or words
-  otherwise than the before. Its change gives that row another state, act or exit code, at
-  the place that writes the row. A row with none of these gets no variant. No variant
-  changes a rule of the model, because such a rule is no row of the app.
+  otherwise than the build of the last land. With no land after the add, H0 takes its
+  place. Its change gives that row another state, act, exit code or shape, at the place
+  that writes the row. Give another shape only to a row that the code reads to write reply
+  rows. A row with none of these gets no variant. No variant changes a rule of the model,
+  because such a rule is no row of the app.
 - **A variant that no example's call moves is no choice.** Each example's try on it and on
   `build` gives the same rows, apart from hashes and Goal names. List its row as one that
   no example reaches. It never reaches the owner as a choice.
@@ -122,11 +124,11 @@ Each rule below is the owner's. Do not drop or weaken one.
   source change, named such as `s2`. A variant is the switched build of the rule "A
   variant changes one row of the app's spec". A choice is one numbered input on the picks
   page. It holds the outputs of `build`, of each switched build that answers its question
-  otherwise, and of H0. The before is the build B of the newest land after the Goal's add
-  in `hyp log`, or H0 when no land follows it. Get it with `HYP_STORE=~/.hyp ./judge/hyp
-  get B ./before`. Step 2 of "Run a Goal with /goal" in AGENTS.md runs it, so status holds
-  the Goal's verdicts on it. "Pair" means only the do + look pair, as `pair=H` shows it.
-  Do not use "demo".
+  otherwise, and of H0. The last land is the newest land after the Goal's add in `hyp
+  log`. It is the land that "After a land" finds, so `./landed` holds its build. Step 2 of
+  "Run a Goal with /goal" in AGENTS.md runs that build, so status holds the Goal's
+  verdicts on it. "Pair" means only the do + look pair, as `pair=H` shows it. Do not use
+  "demo".
 - **The words of a reply.** A call is an act or a read. Its reply holds rows: an act's
   reply is its trace, and a read's reply is a view. A row ends at a newline. The form of a
   row is its shape. "Line" means only a Goal's line. Do not write `print` for a reply.
@@ -173,8 +175,8 @@ Four rules decide what a look shows, what a check holds and what the owner sees.
 - A switched build of H0 fails no guard example. Try that example's probe on H0 and on the
   switched build, and show both outputs.
 - A choice has a consequence, or a pick reaches an output that no choice showed. Show it.
-- A new gap example is met on the before. A land already meets it. Show its try on H0 and
-  on the before.
+- A new gap example is met on the build of the last land. That land already meets it. Show
+  its try on H0 and on that build.
 - The scratch exits 1 with a `failed outside its line:` block. A build that breaks one line
   then fails a check of another line. Show each row of the block as it stands, and that
   check on the checks page. Ask the owner before the add.
