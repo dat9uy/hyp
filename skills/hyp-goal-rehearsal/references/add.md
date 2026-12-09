@@ -148,7 +148,10 @@ patch that makes it from H0.
    deletes the store. When an example has a point, give `--store ~/.hyp`. The scratch
    store then starts as a copy. Its reads reply with a `past` row for each act that the
    judge skips. An add by a hyp that no owner act names needs `--new-hyp`, unless it is the
-   store's first act. Give `scratch` the same flags as the owner's add.
+   store's first act. Give `scratch` the same flags as the owner's add. Each `break` entry of
+   the list names its line. When its build fails a check of another line, the scratch names
+   that check under `failed outside its line:` and exits 1. Stop and show it, as `SKILL.md`
+   says.
 7. **Give the owner the add command.** The scratch gives the Goal's name from the reply of
    its add. The name holds only for the exact add: the same words, lines, examples, base,
    hyp and flags. Write `HYP_STORE=~/.hyp HYP_ACTOR=owner ./judge/hyp add` into `add.sh`
@@ -183,7 +186,8 @@ picks, hits and finer examples to `references/place.md`.
   has a breaking build. Otherwise your message lists the part as free for the builder or
   not checked.
 - The last `rehearse.py scratch` ran from the repository root, gave no refusal, and gave
-  one land row: the trial build's.
+  one land row: the trial build's. It exited 0, or the owner saw each row of its
+  `failed outside its line:` block before the add.
 - Each guard line has a switched build of H0 that a guard example fails, or the owner saw
   both outputs.
 - Each relation word of a line, such as "each" or "every", has a relation example with one
