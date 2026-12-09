@@ -39,11 +39,11 @@ patch that makes it from H0.
    With a want item, first run
    `python3 ~/.claude/skills/hyp-rethinking/scripts/check_chain.py plans/visuals --want WANT-ID`.
    It shows the want, its parts, and each item they rest on. The want's text gives the
-   Goal's words. Write one line for each part, and cite the ids in its `rests_on`. Read the
-   whole data file and each page it names, the later wants too. No line may take an output
-   that a later want owns. Show the owner each part that rests on an item not tagged Owner
-   said, with the trial build's output under that reading. A case that no part names goes
-   under "Not covered" in your message, not into a new line.
+   Goal's words. Write one line for each part, and cite the ids in its `rests_on`. Read
+   the whole data file and each page it names, the later wants too. No line may take an
+   output that a later want owns. A part that rests on an item not tagged Owner said
+   becomes a choice at step 5, with `build` under that reading. A case that no part names
+   goes under "Not covered" in your message, not into a new line.
 
    When `plans/spikes/WANT-ID/` existed before this rehearsal, an earlier rehearsal of
    this want left it. Keep its probes, its list file, its patch and its saved tries.
@@ -61,7 +61,10 @@ patch that makes it from H0.
    rehearsal's folder, make the trial build again from the current H0 with its saved
    patch. A hunk that does not apply is a failed change. The owner's earlier picks stand,
    because the patch holds them. Show the owner each reply that differs from that
-   rehearsal's saved try.
+   rehearsal's saved try. Ask the owner nothing else yet. When the words leave an output
+   open, such as which rows a line covers, the trial build takes one output. A keeping
+   build of step 3 gives each other output, and step 5 shows them as one choice. An output
+   that no one source change gives stays open to the owner as `N="words"` on that choice.
 
    Then find the open Goals that this Goal touches. `HYP_STORE=~/.hyp ./judge/hyp status`
    names each open Goal. The reply of its `status NAME` has a row
@@ -84,9 +87,9 @@ patch that makes it from H0.
      its list. One switched build of H0 goes under `h0_break`, for the scratch. A guard
      check must fail on it, or nothing shows that the check can fail.
    - A keeping build keeps every line and replies otherwise. It is a variant of a row, as
-     `SKILL.md` says, or another wording that a decision item or the owner names. Make the
-     variants after the add, as `references/visualize.md` says. Make the wordings before
-     the add, as step 5 says.
+     `SKILL.md` says, or another output that the words leave open, or that a decision item
+     or the owner names. Make the variants after the add, as `references/visualize.md`
+     says. Make the other outputs before the add, as step 5 says.
 
    A part is free for the builder when its line gives the rule and leaves the shape to the
    builder. Write no breaking build for it, because a check written from your reading only
@@ -125,22 +128,23 @@ patch that makes it from H0.
    KEY needs no check. Another probe fails on each breaking build, and on a gap line no call
    of KEY differs on H0. Never drop a breaking build to make the cut pass. Repeat until the
    cut gives `mismatches: none` and names no such line or build.
-5. **Show the picks that the checks hold.** A check can hold rows that the owner picks, such
-   as the words of a row or the name of a command. After the add, an example cannot change,
-   so show such rows on the picks page before the scratch add. Make one keeping build for
-   each other wording that a decision item or the owner names. Give each keeping build of
-   one question to the same `choice`. When none is named, give `choice` no `--switched`. H0
-   then stands beside build, as the reply before the Goal. Give no `--of`: it names only an
-   earlier pick that a choice follows from. Capture each with `rehearse.py choice`, and
-   write the page with `rehearse.py page` and no `--pr`, as `references/visualize.md` says.
-   The owner picks as `N=build`, `N=s2` or `N="words"`. H0 is no pick: a gap check cut from
-   its reply is met on H0. In a Goal on hyp, guard Kind then refuses the add. Fold
-   the pick into the patch of the trial build, and make it again from H0. In the list file,
-   take out the entry of a picked switched build. Its `old` text is gone from the new trial
-   build. Move each build of the choice with another output than the pick to `break`. Give
-   it the line of its draft and the part that the pick decides. Under `keep`, the cut would
-   drop the picked rows from each check. Run `switch --list` again, since each switched
-   build is a copy. Then cut again.
+5. **Show the picks that the checks hold.** A check can hold rows that the owner picks,
+   such as the words of a row or the name of a command. It can also hold the rows that a
+   line covers. After the add, an example cannot change, so show such rows on the picks
+   page before the scratch add. Make one keeping build for each other output that the
+   words leave open, or that a decision item or the owner names. Give each keeping build
+   of one question to the same `choice`. When none is named, give `choice` no
+   `--switched`. H0 then stands beside build, as the reply before the Goal. Give no
+   `--of`: it names only an earlier pick that a choice follows from. Capture each with
+   `rehearse.py choice`, and write the page with `rehearse.py page` and no `--pr`, as
+   `references/visualize.md` says. The owner picks as `N=build`, `N=s2` or `N="words"`. H0
+   is no pick: a gap check cut from its reply is met on H0. In a Goal on hyp, guard Kind
+   then refuses the add. Fold the pick into the patch of the trial build, and make it
+   again from H0. In the list file, take out the entry of a picked switched build. Its
+   `old` text is gone from the new trial build. Move each build of the choice with another
+   output than the pick to `break`. Give it the line of its draft and the part that the
+   pick decides. Under `keep`, the cut would drop the picked rows from each check. Run
+   `switch --list` again, since each switched build is a copy. Then cut again.
 6. **Rehearse the add in a scratch store.** Run it from the root of the app's repository,
    with the base as a commit hash. From a subfolder, hyp reads only that subfolder of a
    commit, so H0 is another build. `rehearse.py scratch --list FILE` adds the Goal in a new
@@ -195,7 +199,8 @@ picks, hits and finer examples to `references/place.md`.
   your message lists it as not checked.
 - With a want item: each line cites its part's ids, and each probe of a needed want was
   met on H0.
-- Each pick that the checks hold reached the owner on the picks page before the scratch add.
+- Each pick that the checks hold reached the owner on the picks page before the scratch
+  add. No question whose options differ in a reply reached the owner in chat.
 - Your message names `add.sh` by its absolute path. The script shows each row up to its
   `judge=` hash, keeps the whole reply in `add-reply.txt`, and exits with hyp's code.
 - Your message names each reply that this Goal and an open Goal both change, with the try
