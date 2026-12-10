@@ -36,11 +36,23 @@ A sentence that crosses the two layers names both: "the store of hyp-cli impleme
 
 ### What an app is
 
-- **An app is its log, its machine and its representations.** The log keeps the app's events, in order. The machine calculates state from the log. A representation, such as a command line, replies to a call. "Store" is a word of hyp-cli, not of the model.
+- **An app is its log, its machine and its representations.** The log keeps the app's events, in order. A representation, such as a command line, replies to a call. "Store" is a word of hyp-cli, not of the model.
+- **The machine has two parts.** Its acts come before the log: they say which calls an actor can make and what a call can take in. Its fold comes after the log: it calculates state, guards and offers from events, and writes nothing back. A change of the acts changes only later calls. A change of the fold reads the same log in a new way.
+- **The parts make one loop.** An actor takes an offer as a call of an act. The call keeps events in the log. The fold calculates state from the log, and the state gives the next offers.
+
+```mermaid
+flowchart LR
+  O["offer"] -- "an actor takes it" --> C["call of an act"]
+  C -- "keeps" --> E["events in the log"]
+  E -- "the fold calculates" --> S["state"]
+  S -- "gives" --> O
+```
+
 - **An app has a functional core and an imperative shell.** The core returns the events and the reply of a call as values. The shell then writes the events, writes the reply, and exits.
 - **An act is an ability, and a call produces.** An act with no call produces nothing. A call of an act gives a reply, and it can write events.
 - **A refused call stores nothing.** Its reply shows each block. A refusal that must be kept is an event of its app.
 - **A result that can differ between two runs is stored at its first run.** The app keeps that event for good.
+- **An act that keeps no event shows that its input can be produced again.** What its call took in comes again from what the app keeps. Some of it cannot come again, such as who called or the clock. The act keeps that part, or names its loss in words.
 - **An app states its own words through its own calls.** `hyp spec` is the first instance. No terms file holds them.
 
 ### Actors and their instructions
