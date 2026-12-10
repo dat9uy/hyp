@@ -13,7 +13,7 @@ import (
 // spec prints them from this value.
 type command struct {
 	Name   string
-	Who    string // "owner", "any actor" or "a read"
+	Who    string // "owner", "any actor" or "a read", which any actor takes
 	Checks []string
 	Does   string
 	Usage  string
@@ -139,27 +139,74 @@ var states = [][2]string{
 // Move is one edge of the machine: an act from a state to a state. A From
 // state of open holds the two states below it. The acts check their state
 // after against this table, status offers its acts from it, the tests walk
-// it, and spec prints it.
+// it, and spec prints it: one move row for each path, named by its path,
+// which acts that take it share, and on each act row the paths of its act.
 type Move struct {
-	Name string
 	Act  string
 	From string
 	To   string
 }
 
-// Moves is the machine's table of edges.
-var Moves = []Move{
-	{"add", "add", stAbsent, stOpenNo},
-	{"place-to-none", "place", stOpen, stOpenNo},
-	{"place-to-has", "place", stOpenHas, stOpenHas},
-	{"withdraw-to-has", "withdraw", stOpen, stOpenHas},
-	{"withdraw-to-none", "withdraw", stOpenNo, stOpenNo},
-	{"run-to-has", "run", stOpen, stOpenHas},
-	{"run-to-none", "run", stOpen, stOpenNo},
-	{"take-to-has", "take", stOpen, stOpenHas},
-	{"take-to-none", "take", stOpen, stOpenNo},
-	{"land", "land", stOpenHas, stLanded},
-	{"close", "close", stOpen, stClosed},
+// Moves is the machine's table of edges. A read leads from each state to
+// that same state; its edges follow the acts that write.
+var Moves = append([]Move{
+	{"add", stAbsent, stOpenNo},
+	{"place", stOpen, stOpenNo},
+	{"place", stOpenHas, stOpenHas},
+	{"withdraw", stOpen, stOpenHas},
+	{"withdraw", stOpenNo, stOpenNo},
+	{"run", stOpen, stOpenHas},
+	{"run", stOpen, stOpenNo},
+	{"take", stOpen, stOpenHas},
+	{"take", stOpen, stOpenNo},
+	{"land", stOpenHas, stLanded},
+	{"close", stOpen, stClosed},
+}, readMoves()...)
+
+// readMoves gives the edges of each read: from each state that status
+// shows to that same state.
+func readMoves() []Move {
+	var out []Move
+	for _, c := range []string{"try", "status", "log", "show", "get", "clone", "init", "spec", "help", "version"} {
+		for _, s := range states {
+			if s[0] != stOpen {
+				out = append(out, Move{c, s[0], s[0]})
+			}
+		}
+	}
+	return out
+}
+
+// path names the path of a move: its From state, to, and its To state,
+// with each space a dash.
+func (m Move) path() string {
+	return strings.ReplaceAll(m.From+" to "+m.To, " ", "-")
+}
+
+// paths gives the move rows: each path of the table once, in the order
+// of its first edge, with the edge that names it.
+func paths() []Move {
+	seen := map[string]bool{}
+	var out []Move
+	for _, m := range Moves {
+		if !seen[m.path()] {
+			seen[m.path()] = true
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// actPaths gives the paths of the moves of one act, in the order of its
+// edges.
+func actPaths(act string) []string {
+	var out []string
+	for _, m := range Moves {
+		if m.Act == act {
+			out = append(out, m.path())
+		}
+	}
+	return out
 }
 
 // holdsState tells whether state from is s, or the parent state that
@@ -402,13 +449,9 @@ func Spec() string {
 	for _, k := range model.Kinds {
 		line("kind", k.Name, k.Clause)
 	}
-	var acts, reads, anyActor []string
+	var acts, anyActor []string
 	for _, c := range commands {
-		switch c.Who {
-		case "a read":
-			reads = append(reads, c.Name)
-			continue
-		case "any actor":
+		if c.Who != "owner" {
 			anyActor = append(anyActor, c.Name)
 		}
 		acts = append(acts, c.Name)
@@ -416,20 +459,16 @@ func Spec() string {
 	line("actor", "owner", "HYP_ACTOR is owner; takes "+strings.Join(acts, ", "))
 	line("actor", "runner", "HYP_ACTOR is any other name; takes "+strings.Join(anyActor, ", "))
 	for _, c := range commands {
-		if c.Who == "a read" {
-			continue
-		}
 		text := c.Who
+		if c.Who == "a read" {
+			text = "any actor"
+		}
 		if len(c.Checks) > 0 {
 			text += "; checks " + strings.Join(c.Checks, ", ")
 		}
-		line("act", c.Name, text+"; "+c.Does)
+		line("act", c.Name, text+"; "+c.Does+"; moves "+strings.Join(actPaths(c.Name), ", "))
 	}
 	for _, c := range commands {
-		if c.Who == "a read" {
-			line("call", c.Name, c.Usage+"; a read; "+c.Does)
-			continue
-		}
 		line("call", c.Name, c.Usage)
 	}
 	for _, s := range states {
@@ -459,8 +498,8 @@ func Spec() string {
 	for _, s := range states {
 		line("state", s[0], s[1])
 	}
-	for _, m := range Moves {
-		line("move", m.Name, m.Act+" from "+m.From+" to "+m.To)
+	for _, m := range paths() {
+		line("move", m.path(), "from "+m.From+" to "+m.To)
 	}
 	for _, r := range rules {
 		line("rule", r[0], r[1])

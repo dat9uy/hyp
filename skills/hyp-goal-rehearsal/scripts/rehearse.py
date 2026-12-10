@@ -158,13 +158,13 @@ def judge_path(judge):
     return p
 
 
-def hyp(judge, args, store=None, actor=None):
-    """Run the judge with no HYP_ variable but the ones given; return (output, exit)."""
+def hyp(judge, args, store=None, actor="rehearsal"):
+    """Run the judge with no HYP_ variable but the ones given; return (output, exit).
+    Every call names its actor, a read too: a read is by the actor rehearsal."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("HYP_")}
     if store:
         env["HYP_STORE"] = store
-    if actor:
-        env["HYP_ACTOR"] = actor
+    env["HYP_ACTOR"] = actor
     try:
         r = subprocess.run([judge] + args, env=env, capture_output=True, text=True)
     except OSError as err:

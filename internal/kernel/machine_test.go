@@ -416,7 +416,7 @@ func linkTree(t *testing.T, src, dst string) {
 }
 
 func status(fx, world string) string {
-	r := do(fx, world, "store", "", hyp1, "status", "greet")
+	r := do(fx, world, "store", "bot", hyp1, "status", "greet")
 	return r.out + r.err
 }
 
@@ -720,7 +720,7 @@ func TestCut(t *testing.T) {
 			if next.code != 0 && next.code != 1 {
 				t.Fatalf("act %d cut before write %d: the next act exits %d: %s", i, cut, next.code, next.err)
 			}
-			if st := do(fx, world, "store", "", hyp1, "status"); st.code != 0 {
+			if st := do(fx, world, "store", "bot", hyp1, "status"); st.code != 0 {
 				t.Fatalf("act %d cut before write %d: status exits %d: %s%s", i, cut, st.code, st.out, st.err)
 			}
 		}
@@ -737,8 +737,8 @@ func TestTakeOrder(t *testing.T) {
 	os.MkdirAll(base, 0o755)
 	do(fx, base, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--line", "keep: one", "--examples", "ex1")
 	do(fx, base, "store", "owner", hyp1, "withdraw", "greet", "line-1/t", "--why", "x")
-	do(fx, base, "store", "", hyp1, "clone", filepath.Join(base, "c1"))
-	do(fx, base, "store", "", hyp1, "clone", filepath.Join(base, "c2"))
+	do(fx, base, "store", "bot", hyp1, "clone", filepath.Join(base, "c1"))
+	do(fx, base, "store", "bot", hyp1, "clone", filepath.Join(base, "c2"))
 	do(fx, base, "c1", "bot", hyp1, "run", "greet", "b1")
 	do(fx, base, "c2", "bot", hyp1, "run", "greet", "b2")
 	var outs []string
@@ -851,18 +851,18 @@ func TestSkipUnreadableActs(t *testing.T) {
 	if err := k.writeList(store, ev.ID, hyp2.Hash); err != nil {
 		t.Fatal(err)
 	}
-	r := do(fx, world, "store", "", hyp1, "status")
+	r := do(fx, world, "store", "bot", hyp1, "status")
 	want := "past " + short(ev.ID) + ": hyp=" + short(hyp2.Hash) + ": events/" + ev.ID + " does not decode\n"
 	if r.code != 0 || !strings.Contains(r.out, nameOf(world, "greet")+": open no candidate\n") || strings.Contains(r.out, kernel+":") || !strings.HasSuffix(r.out, want) {
 		t.Fatalf("status: %d %q %q, want it to end %q", r.code, r.out, r.err, want)
 	}
-	if g := do(fx, world, "store", "", hyp1, "get", hyp2.Hash, filepath.Join(world, "g")); g.code != 1 {
+	if g := do(fx, world, "store", "bot", hyp1, "get", hyp2.Hash, filepath.Join(world, "g")); g.code != 1 {
 		t.Fatalf("get of a hyp only a skipped act names: %d %q", g.code, g.err)
 	}
 	if a := do(fx, world, "store", "owner", hyp1, "add", "kernel", "--base", "h0", "--words", "w", "--line", "gap: hi", "--examples", "ext"); a.code != 0 {
 		t.Fatalf("add of a skipped name: %d %q", a.code, a.err)
 	}
-	r = do(fx, world, "store", "", hyp1, "status")
+	r = do(fx, world, "store", "bot", hyp1, "status")
 	if r.code != 0 || !strings.Contains(r.out, kernel+": open no candidate\n") || !strings.HasSuffix(r.out, want) {
 		t.Fatalf("status after the add: %d %q %q", r.code, r.out, r.err)
 	}
@@ -891,12 +891,12 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 	if err := k.writeFile(store, land.path(), land.encode()); err != nil {
 		t.Fatal(err)
 	}
-	r := do(fx, world, "store", "", hyp1, "status", kernel)
+	r := do(fx, world, "store", "bot", hyp1, "status", kernel)
 	if r.code != 1 || strings.Count("\n"+r.out, "\npast ") != 2 || !strings.Contains(r.err, "refused: Name: no Goal named "+kernel) {
 		t.Fatalf("refused status: %d %q %q, want two past lines", r.code, r.out, r.err)
 	}
 	for _, args := range [][]string{{"status", "--when", "abc"}, {"show", "abc"}} {
-		r = do(fx, world, "store", "", hyp1, args...)
+		r = do(fx, world, "store", "bot", hyp1, args...)
 		if r.code != 1 || strings.Count("\n"+r.out, "\npast ") != 2 {
 			t.Fatalf("%v: %d %q %q, want two past lines", args, r.code, r.out, r.err)
 		}
@@ -904,7 +904,7 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 	if a := do(fx, world, "store", "owner", hyp1, "add", "kernel", "--base", "h0", "--words", "w", "--line", "gap: hi", "--examples", "ext"); a.code != 0 {
 		t.Fatalf("add of a skipped name: %d %q", a.code, a.err)
 	}
-	r = do(fx, world, "store", "", hyp1, "status", kernel)
+	r = do(fx, world, "store", "bot", hyp1, "status", kernel)
 	if r.code != 0 || !strings.Contains(r.out, "state: open no candidate\n") || strings.Contains(r.out, "land ") {
 		t.Fatalf("status of the new kernel: %d %q %q", r.code, r.out, r.err)
 	}
@@ -915,7 +915,7 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 	if a := do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--examples", filepath.Join(world, "nonl")); a.code != 0 {
 		t.Fatalf("add greet: %d %q", a.code, a.err)
 	}
-	r = do(fx, world, "store", "", hyp1, "show", files.Sum(nonl)[:12])
+	r = do(fx, world, "store", "bot", hyp1, "show", files.Sum(nonl)[:12])
 	if r.code != 0 || !strings.Contains(r.out, "\n-- see --\nhi\npast ") || strings.Count(r.out, "\npast ") != 2 {
 		t.Fatalf("show of an example with no final newline: %d %q %q", r.code, r.out, r.err)
 	}
@@ -958,7 +958,7 @@ func TestMoveRefusesStateOutsideToList(t *testing.T) {
 	defer func() { Moves = saved }()
 	Moves = nil
 	for _, m := range saved {
-		if m.Name != "run-to-has" {
+		if m.Act != "run" || m.To != stOpenHas {
 			Moves = append(Moves, m)
 		}
 	}
