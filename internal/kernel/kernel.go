@@ -204,16 +204,24 @@ func isStore(dir string) bool {
 	return err == nil && fi.IsDir()
 }
 
-// storeBlocks gives to b the blocks of HYP_STORE, and of HYP_ACTOR for an
-// act. It tells whether HYP_STORE names a store.
-func (k *K) storeBlocks(b *blocks, act bool) bool {
+// actorBlocks gives to b the block of a call with no HYP_ACTOR: each
+// command is an act, a read too.
+func (k *K) actorBlocks(b *blocks) {
+	if k.Actor == "" {
+		b.add(blocked("Actor set", "actors/1", "HYP_ACTOR is not set"))
+	}
+}
+
+// storeBlocks gives to b the blocks of HYP_STORE, and of HYP_ACTOR when
+// actor is true. It tells whether HYP_STORE names a store.
+func (k *K) storeBlocks(b *blocks, actor bool) bool {
 	ok := true
 	if !k.StoreSet {
 		b.add(blocked("Store set", "store/1", "HYP_STORE is not set"))
 		ok = false
 	}
-	if act && k.Actor == "" {
-		b.add(blocked("Actor set", "actors/1", "HYP_ACTOR is not set"))
+	if actor {
+		k.actorBlocks(b)
 	}
 	if k.StoreSet && !isStore(k.Store) {
 		b.add(blocked("Store", "store/2", "%s holds no store", k.Store))
@@ -597,7 +605,7 @@ func (k *K) printTail(st *Store, e *Event) {
 func cmdStatus(k *K, args []string) error {
 	var b blocks
 	a, ok := parseUsage(&b, "status", args, []string{"--when"}, 0, 1)
-	if !k.storeBlocks(&b, false) || !ok {
+	if !k.storeBlocks(&b, true) || !ok {
 		return b.err()
 	}
 	st, err := k.readStore()
@@ -605,16 +613,21 @@ func cmdStatus(k *K, args []string) error {
 		return err
 	}
 	v, trail, err := k.readView(st, a.one("--when"))
-	if err != nil {
+	if _, err := b.keep(err); err != nil {
 		return err
 	}
+	if v == nil {
+		return b.err()
+	}
 	gs := goals(v)
+	if len(a.pos) == 1 && gs[a.pos[0]] == nil {
+		b.add(blocked("Name", "names/5", "no Goal named %s", a.pos[0]))
+	}
+	if err := b.err(); err != nil {
+		return err
+	}
 	if len(a.pos) == 1 {
-		name := a.pos[0]
-		g := gs[name]
-		if g == nil {
-			return blocked("Name", "names/5", "no Goal named %s", name)
-		}
+		g := gs[a.pos[0]]
 		k.println(k.whenLine(v))
 		k.println(k.judgeLine(v))
 		k.printGoal(st, v, g)
@@ -745,7 +758,7 @@ func (k *K) printOffers(st *Store, gs []*Goal, name string) {
 func cmdLog(k *K, args []string) error {
 	var b blocks
 	a, ok := parseUsage(&b, "log", args, []string{"--when"}, 0, 0)
-	if !k.storeBlocks(&b, false) || !ok {
+	if !k.storeBlocks(&b, true) || !ok {
 		return b.err()
 	}
 	st, err := k.readStore()
@@ -753,7 +766,10 @@ func cmdLog(k *K, args []string) error {
 		return err
 	}
 	v, trail, err := k.readView(st, a.one("--when"))
-	if err != nil {
+	if _, err := b.keep(err); err != nil {
+		return err
+	}
+	if err := b.err(); err != nil {
 		return err
 	}
 	k.println(k.whenLine(v))
@@ -785,7 +801,7 @@ func (s *Store) exampleBytes() map[string][]byte {
 func cmdShow(k *K, args []string) error {
 	var b blocks
 	a, ok := parseUsage(&b, "show", args, []string{"--when"}, 1, 1)
-	if !k.storeBlocks(&b, false) || !ok {
+	if !k.storeBlocks(&b, true) || !ok {
 		return b.err()
 	}
 	st, err := k.readStore()
@@ -872,7 +888,7 @@ func cmdGet(k *K, args []string) error {
 	if ok {
 		newFolder(&b, a.pos[1])
 	}
-	if !k.storeBlocks(&b, false) || !ok {
+	if !k.storeBlocks(&b, true) || !ok {
 		return b.err()
 	}
 	st, err := k.readStore()
@@ -982,7 +998,7 @@ func cmdClone(k *K, args []string) error {
 	if ok {
 		newFolder(&b, a.pos[0])
 	}
-	if !k.storeBlocks(&b, false) || !ok {
+	if !k.storeBlocks(&b, true) || !ok {
 		return b.err()
 	}
 	if err := b.err(); err != nil {
@@ -1048,8 +1064,12 @@ func cmdClone(k *K, args []string) error {
 func cmdInit(k *K, args []string) error {
 	var b blocks
 	a, ok := parseUsage(&b, "init", args, nil, 1, 1)
-	if !ok {
-		return b.err()
+	if ok {
+		newFolder(&b, a.pos[0])
+	}
+	k.actorBlocks(&b)
+	if err := b.err(); err != nil {
+		return err
 	}
 	return stage(a.pos[0], func(tmp string) error {
 		return os.Mkdir(filepath.Join(tmp, dirEvents), 0o755)
@@ -1057,18 +1077,29 @@ func cmdInit(k *K, args []string) error {
 }
 
 func cmdSpec(k *K, args []string) error {
-	if len(args) == 1 && args[0] == "--exact" {
+	var b blocks
+	exact := len(args) == 1 && args[0] == "--exact"
+	if !exact && len(args) != 0 {
+		b.add(usage("spec"))
+	}
+	k.actorBlocks(&b)
+	if err := b.err(); err != nil {
+		return err
+	}
+	if exact {
 		k.out.WriteString(Exact())
 		return nil
-	}
-	if len(args) != 0 {
-		return usage("spec")
 	}
 	k.out.WriteString(Spec())
 	return nil
 }
 
 func cmdHelp(k *K, args []string) error {
+	var b blocks
+	k.actorBlocks(&b)
+	if err := b.err(); err != nil {
+		return err
+	}
 	for _, c := range commands {
 		k.println(row("usage", strings.TrimPrefix(c.Usage, "hyp ")))
 	}
@@ -1076,8 +1107,13 @@ func cmdHelp(k *K, args []string) error {
 }
 
 func cmdVersion(k *K, args []string) error {
+	var b blocks
 	if len(args) != 0 {
-		return usage("version")
+		b.add(usage("version"))
+	}
+	k.actorBlocks(&b)
+	if err := b.err(); err != nil {
+		return err
 	}
 	k.println(row("version", short(k.Self.Hash)))
 	return nil
@@ -1086,6 +1122,7 @@ func cmdVersion(k *K, args []string) error {
 func cmdTry(k *K, args []string) error {
 	var b blocks
 	a, ok := parseUsage(&b, "try", args, nil, 2, 2)
+	k.actorBlocks(&b)
 	if !ok {
 		return b.err()
 	}
