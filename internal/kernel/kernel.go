@@ -680,10 +680,14 @@ func (k *K) printGoal(st *Store, v *View, g *Goal) {
 }
 
 // offerArgs gives the arguments of an act's usage line with no optional
-// part, and NAME as the Goal's name.
+// part, and NAME as the Goal's name. An optional [NAME] is kept as the
+// Goal's name when the offer names a Goal.
 func offerArgs(c *command, name string) string {
 	var out []string
 	for _, w := range strings.Fields(c.Usage) {
+		if w == "[NAME]" && name != "" {
+			w = "NAME"
+		}
 		if strings.HasPrefix(w, "[") || strings.HasSuffix(w, "]") || strings.HasSuffix(w, "]...") {
 			continue
 		}
@@ -700,11 +704,13 @@ func offerArgs(c *command, name string) string {
 // one Goal, name is its name, and an offer names it; the overview offers
 // only the acts that name no Goal, from absent and from the state of each
 // Goal.
-// A clone offers only the acts of a runner.
+// A clone offers only the acts of a runner. A read is offered too, with
+// the actor of the status call; in the view of one Goal, show and get come
+// once for each example of the Goal, with its id.
 func (k *K) printOffers(st *Store, gs []*Goal, name string) {
 	var rows []string
 	for _, c := range commands {
-		if c.Who == "a read" || (c.Who == "owner" && st.Clone) {
+		if c.Who == "owner" && st.Clone {
 			continue
 		}
 		if name == "" && strings.Contains(c.Usage, " NAME ") {
@@ -736,7 +742,20 @@ func (k *K) printOffers(st *Store, gs []*Goal, name string) {
 		if c.Who == "owner" {
 			actor = "owner"
 		}
+		if c.Who == "a read" {
+			actor = k.Actor
+		}
 		args := strings.TrimPrefix(offerArgs(c, name), "hyp ")
+		if name != "" && (c.Name == "show" || c.Name == "get") {
+			for _, id := range gs[0].exampleIDs() {
+				a := strings.Replace(args, "ID", id, 1)
+				if c.Name == "get" {
+					a = "get " + id + " ./ex-" + id
+				}
+				rows = append(rows, "  "+row("ready", k.Store, actor, a, strings.Join(tos, ", ")))
+			}
+			continue
+		}
 		if c.Name == "land" {
 			for _, b := range gs[0].Candidates() {
 				rows = append(rows, "  "+row("ready-land", k.Store, actor, args, short(b), strings.Join(tos, ", ")))

@@ -133,6 +133,21 @@ func (g *Goal) heldKeys() []string {
 	return ks
 }
 
+// exampleIDs gives the short id of each example the Goal holds, once, in
+// the order of its keys.
+func (g *Goal) exampleIDs() []string {
+	seen := map[string]bool{}
+	var ids []string
+	for _, key := range g.heldKeys() {
+		id := short(g.Held[key])
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
 func sortKeys(ks []string) {
 	sort.Slice(ks, func(i, j int) bool {
 		if a, b := lineNum(ks[i]), lineNum(ks[j]); a != b {
