@@ -146,6 +146,15 @@ func TestGoalRequest(t *testing.T) {
 		t.Fatalf("status shows %d examples, hyp %v and H0 %v, want 2, one hash and one H0\n%s", len(ids), hash, h0, status)
 	}
 
+	// Each offer that the section names by its act is a row under allowed: in
+	// the status of an open Goal, for a runner.
+	_, allowed, _ := strings.Cut(status, "\nallowed:\n")
+	for _, m := range regexp.MustCompile("`([a-z-]+)` offer").FindAllStringSubmatch(strings.Join(section, "\n"), -1) {
+		if !regexp.MustCompile(`(?m)^  HYP_STORE=\S+ HYP_ACTOR=\S+ hyp ` + m[1] + `( |$)`).MatchString(allowed) {
+			t.Errorf("the section names the %s offer, and status offers no %s to a runner\n%s", m[1], m[1], status)
+		}
+	}
+
 	// hyp spec prints the word in its prose, so only a line that starts with it counts.
 	refused := regexp.MustCompile(`(?m)^refused:`)
 	metDraft := regexp.MustCompile(`(?m)^met draft `)

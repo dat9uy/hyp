@@ -68,16 +68,16 @@ its source change.
 
 ## Rehearse the place on a copy
 
-9. **Place on a copy.** Copy `~/.hyp` to a temp folder COPY. Run
-   `HYP_STORE=COPY HYP_ACTOR=owner ./judge/hyp place NAME --examples DIR`. Never copy the
-   place row of the reply of status: it names `~/.hyp`. Show the place row or the refusal,
-   then the status of the copy.
+9. **Place on a copy.** Copy `~/.hyp` to a temp folder COPY. Make the entry call with
+   NAME on COPY, as the actor `owner`: its offers then name COPY. Take its `place` offer
+   with DIR. Never take an offer of the status of `~/.hyp` here: it names `~/.hyp`. Show
+   the place row or the refusal, then the status of the copy.
 10. **Withdraw on the copy.** A placed example can replace another: a coarse one, or one
     whose check failed on `build` when the owner picked `build`. Withdraw the old one on
     the same copy, after the place. The new one takes a new key, such as `KEY-2`, because
-    guard Adds only blocks a place that changes an example the Goal holds:
-    `HYP_STORE=COPY HYP_ACTOR=owner ./judge/hyp withdraw NAME line-N/KEY --why TEXT`. hyp
-    refuses a withdraw that empties a line, so the place comes first.
+    guard Adds only blocks a place that changes an example the Goal holds. Take the
+    `withdraw` offer of the same status of COPY. hyp refuses a withdraw that empties a
+    line, so the place comes first.
 11. **Show the checks page.** `rehearse.py checks-page` writes it from the cut's report,
     the list file, and the words and lines of the reply of status. It shows each line's
     checks as the cut wrote them, and the builds that each one fails on, H0 first. It
@@ -85,16 +85,18 @@ its source change.
     The owner edits or removes checks there. A placed example cannot change: an edited
     check is a new example to place, and the old one is withdrawn.
 12. **Give the owner the commands.** Only the owner places and withdraws in `~/.hyp`.
-    Write the place command, with the examples in a folder that stays, and then each
-    withdraw command into `place.sh` in the scratch folder. Name it by its absolute path,
+    The entry call with NAME offers `place` and `withdraw` to the owner. Write the `place`
+    offer into `place.sh` in the scratch folder as PLACE, with the examples in a folder
+    that stays. Then write each `withdraw` offer as WITHDRAW. Each takes
+    `"$D/judge/hyp"` for `hyp`. Name it by its absolute path,
     as step 7 of `references/add.md` says for `add.sh`. A place writes result rows too, so
     the script keeps the whole reply in `place-reply.txt` and shows each row up to its
     `judge=` hash. It stops at the first command that exits otherwise than 0:
     ```sh
     D=$(cd "$(dirname "$0")" && pwd)
     cd ROOT || exit 3
-    { HYP_STORE=~/.hyp HYP_ACTOR=owner "$D/judge/hyp" place NAME --examples DIR &&
-      HYP_STORE=~/.hyp HYP_ACTOR=owner "$D/judge/hyp" withdraw NAME line-N/KEY --why TEXT
+    { PLACE &&
+      WITHDRAW
     } >"$D/place-reply.txt" 2>&1
     s=$?
     sed 's/\(judge=[0-9a-f]*\): .*/\1/' "$D/place-reply.txt"

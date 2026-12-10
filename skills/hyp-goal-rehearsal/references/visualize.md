@@ -29,15 +29,14 @@ Each choice shows the output of these builds, each by its name:
 
 Get them first.
 
-1. **H0.** Run `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal ./judge/hyp get H0BUILD ./h0`, with the H0 build that
-   the reply of `status NAME` holds.
+1. **H0.** Call `get` with the build of the `H0:` row of the entry call with NAME, into
+   `./h0`.
 2. **`build`.** Without `#N`, it is the trial build of the add. With `#N`, run
    `gh pr view N` in the app's repository. The body gives the actor, the build and each
    choice, and the Goal NAME is the end of the branch `feat/goal-NAME`. `git archive` its
-   head commit into a new folder, such as `./cand`, with no binary in it. Get each example
-   of the Goal with `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal ./judge/hyp get ID ./ex-ID`. Then the reply of
-   `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal ./judge/hyp try ./ex-ID ./cand` must name the build that the body
-   names.
+   head commit into a new folder, such as `./cand`, with no binary in it. Take the `get`
+   offer of each example of the Goal. Then the reply of the `try` offer with each `./ex-ID`
+   and `./cand` must name the build that the body names.
 3. **Each switched build**, in a folder with its name. With `#N`, it is `build` with the
    change that the body gives it. Make a change of one place with `rehearse.py switch`,
    and a larger change by hand. Without `#N`, make the variants of `SKILL.md`, "A variant

@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, named by its row and its call, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.25.1
+  version: 0.26.0
 ---
 
 # Goal rehearsal
@@ -50,17 +50,20 @@ Read another flow's file only for a step that the first file names.
   `./judge`, `./landed` or `./ex-ID` before you get it again. `scripts/rehearse.py` runs
   each mechanical step; its header lists each command. Show the owner its output as it
   stands, never a summary of it.
+- **The entry call** is `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal hyp status`, or with NAME
+  after `status`. It is the one call that this skill spells. Each other call is an offer
+  under `allowed:` in its reply. Take the offer, and put your own values where it holds a
+  word in capitals. You are the actor `rehearsal`, never `owner`. So take only the offers
+  of reads in `~/.hyp`, and never an act of the owner.
 - **Get the judge first.** Build a hyp from `main` with the first command under "Build and
-  test" in `AGENTS.md`. Run `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal hyp status` with it. Take the `hyp=H` of
-  its `judge:` row: the hyp of the last owner call. Then run
-  `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal hyp get H ./judge`. When the reply starts `when: no acts`, this hyp
-  reads no call of the store, and the `judge:` row names the hyp you built. Copy it to
-  `./judge/hyp`. Every step runs `./judge/hyp`, and the owner's acts use
-  that same binary.
-- **After a land, in a Goal on hyp.** The landed build can make a new hyp. Find the last
-  land among the owner calls of `hyp log`, apart from its `past` rows. A later act, such as
-  a close, does not hide it. Run `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal ./judge/hyp get B ./landed` with its
-  `build=B`. In that folder, run the first command under "Build and test" with
+  test" in `AGENTS.md`, and make the entry call with it. Call `get` with the hash of its
+  `judge:` row into `./judge`: that is the hyp of the last owner call. When the reply
+  holds the view row `when-none`, this hyp reads no call of the store, and the `judge:`
+  row names the hyp you built. Copy it to `./judge/hyp`. Every step runs `./judge/hyp`,
+  and the owner's acts use that same binary.
+- **After a land, in a Goal on hyp.** The landed build can make a new hyp. Take the `log`
+  offer, and find the last land among its owner calls, apart from the view rows `past-absent` and `past-bad`. A later
+  act, such as a close, does not hide it. Call `get` with its `build=B` into `./landed`. In that folder, run the first command under "Build and test" with
   `-o ../judge/hyp`, so that the folder stays build B. This hyp is the judge. When no
   owner call of the log has its hash as `hyp=H`, no owner call names it yet. The `when:`
   row names only the hyp that reads the log, not a call. Then the first owner call by it
@@ -90,7 +93,8 @@ Each rule below is the owner's. Do not drop or weaken one.
   whose reply rows differ on H0. Breaking builds of the trial build are optional there.
   A guard line keeps its breaking builds and one switched build of H0.
 - **Switched builds never run in the owner's store.** They run only at a `hyp try`, or in
-  a scratch store that no one keeps. A call of yours that names `~/.hyp` is a read, by the actor `rehearsal`.
+  a scratch store that no one keeps. Your calls on `~/.hyp` are reads by the actor
+  `rehearsal`.
   `--store ~/.hyp` only copies it, and the acts go to the copy.
 - **A row counts as pinned when a check fails on H0 or on a switched build.** In a Goal
   on hyp, the calls of a do + look pair name the state, command or move row that it pins.

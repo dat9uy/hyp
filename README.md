@@ -38,34 +38,44 @@ A sentence that crosses the two layers names both: "the store of hyp-cli impleme
 
 - **An app is its log, its machine and its representations.** The log keeps the app's events, in order. The machine calculates state from the log. A representation, such as a command line, replies to a call. "Store" is a word of hyp-cli, not of the model.
 - **An app has a functional core and an imperative shell.** The core returns the events and the reply of a call as values. The shell then writes the events, writes the reply, and exits.
-- **An actor's instructions are no part of the app.** A skill or a prompt tells an actor what to do. What the actor makes enters the app only as the content of a call. The app keeps that content as given.
 - **An act is an ability, and a call produces.** An act with no call produces nothing. A call of an act gives a reply, and it can write events.
 - **A refused call stores nothing.** Its reply shows each block. A refusal that must be kept is an event of its app.
 - **A result that can differ between two runs is stored at its first run.** The app keeps that event for good.
-- **An app states its own words through its own commands.** `hyp spec` is the first instance. No terms file holds them.
+- **An app states its own words through its own calls.** `hyp spec` is the first instance. No terms file holds them.
+
+### Actors and their instructions
+
+- **An actor's instructions are no part of the app.** A skill or a prompt tells an actor what to do. What the actor makes enters the app only as the content of a call. The app keeps that content as given.
+- **An instruction holds no fact of its app.** Each fact that an actor needs is a row of a reply.
+- **Each call that an actor may make is an offer of the app.** Each call that it may not make is a guard. An instruction names an offer by its act, and the app spells the call.
+- **An instruction keeps the actor's name.** The app cannot prove a name, so the instruction gives it, as "never `owner`" in [AGENTS.md](AGENTS.md).
+- **A step that must give two actors the same result is a call of the app.** It is no step of an instruction.
+- **Text that a later call or another actor reads is a view or an event of the app.** An actor carries it as given.
+
+So an instruction holds four things: the actor's name, one entry call, the names of acts and rows as the app states them, and the order of the steps. When a build changes the app, the instruction stays true, or it names an act or a row that the app no longer states. The gate of this repository checks both.
 
 ### The kinds
 
-The model has one list of kinds, the same in every app. Each app shows its own words under these kinds, in the reply of a read. The third column reads today's `hyp spec`. The reply of `hyp spec` is the map from each kind to hyp-cli's word, and no other file holds it.
+The model has one list of kinds, the same in every app. Each app states them in the reply of a read: hyp-cli states each one in a `kind` row of `hyp spec`, in these words. A test of this repository compares this table with those rows.
 
-| Kind | What it is in the model | What implements it in hyp-cli |
-|---|---|---|
-| actor | a party that takes acts | `HYP_ACTOR`: the owner, or a runner |
-| act | an ability that an actor can take | the `command` rows of add, place, withdraw, run, take, land and close |
-| call | one act, taken one time, with its arguments | one `hyp` command line |
-| offer | an act that the app offers to one actor | each row under `allowed:` in `hyp status` |
-| guard | a condition that blocks a call | the `guard` rows |
-| rule | a statement that the app keeps true | the `rule` rows |
-| event | what the app's program cannot compute: what an actor gave in a call, or what the app observed from the world. A value that a program computes from events is no event | the `event` rows |
-| log | the events of an app, in order | the events of a store. The read `hyp log` shows only the owner calls, so it is a view, not the log |
-| state | what the machine calculates from the log | the `state` rows |
-| move | an act from one state to the states it can lead to | the `move` rows |
-| view | the rows that a read replies with | the `prints` rows in the replies of `status`, `log`, `show` and `spec` |
-| reply | what one call gives back, with its exit code | the `exit` rows |
-| trace | the reply of one call: the call, its move, and each event it wrote or each block | the `prints` row of each event that an act wrote |
-| kind | the name of one of these kinds | the first word of each `hyp spec` row |
+| Kind | What it is in the model |
+|---|---|
+| actor | a party that takes acts |
+| act | an ability that an actor can take, with the moves that a call of it can take |
+| call | one act, taken one time by one actor, with its arguments |
+| offer | an act that the app offers to one actor |
+| guard | a condition that blocks a call |
+| rule | a statement that the app keeps true |
+| event | what the app's program cannot compute: what an actor gave in a call, or what the app observed from the world |
+| log | the events of an app, in order |
+| state | what the machine calculates from the log |
+| move | a path from one state to a state, the same state or another; acts share it; an accepted call takes one move of its act, and a refused call takes none |
+| view | the rows that a read replies with |
+| reply | what one call gives back, with its exit code |
+| trace | the reply of one call: the call, its move, and each event it wrote or each block |
+| kind | the name of one of these kinds |
 
-`hyp spec` names its rows by hyp-cli's own words today: `command`, `guard`, `event`, `state`, `move`, `exit`, `rule` and `prints`. The reply of a hyp-cli act shows no move row.
+Each row of `hyp spec` starts with the kind that it fills. So `hyp spec` is the map from each kind to hyp-cli's words, and no other file holds it.
 
 ### Two implementations of the model
 
@@ -74,40 +84,55 @@ The model has one list of kinds, the same in every app. Each app shows its own w
 - **hyp-rethinking** is a second implementation of the model. It helps the owner rethink one concept and decide its items on pages. Its prototype is the skill [skills/hyp-rethinking](skills/hyp-rethinking): pages and Python scripts. It keeps a log of its own. It takes none of hyp-cli's words, and it never writes the hyp-cli store. A Goal on hyp-rethinking lives in a hyp-cli store, as each Goal does.
 - **The rehearsal is in hyp-cli's scope.** It turns an item of a hyp-rethinking page into a Goal. A page is scratch that ends at the rehearsal.
 
-## hyp-cli
+## A tour of hyp-cli
 
-hyp-cli implements the hyp model, and this section uses hyp-cli's words. hyp is the command of hyp-cli. A hyp is one binary of it. The words below are the words of `hyp spec`, which shows the machine as the code acts on it. When this page differs from `hyp spec`, `hyp spec` wins.
+This page states no fact of hyp-cli. hyp states each one in a reply, and this tour shows where to read it. It uses hyp-cli's words.
 
-### The rules hyp follows
+### Start
 
-- **You state what must be true before any build.** A Goal has one gap line or more, and at most 10 lines. A `gap` line is false on the starting build, H0, and a build must make it true. A `keep` line is true on H0, and a build must keep it true.
-- **An example counts only if it can fail.** Guard `Kind` blocks an add where a check of a gap example is met on H0. It also blocks an add where a check of a keep example fails on H0. Guard `Goal kind` does the same at a place, on the Goal's last land.
-- **A verdict is a fixed compare.** Each check of an example gets its own verdict on the output. Nobody reads the output to decide.
-- **A check gets one verdict on one build by one judge.** The judge is the hyp that runs and compares. hyp stores the verdict for good. Guard `Stable` blocks a second verdict for the same check, build and judge.
-- **A description counts only when hyp runs the build.** hyp compares the rows of the build's replies. A model that nothing runs can drift from the code, and nothing fails.
-- **hyp calculates every state.** A Goal's state comes from its stored events. No command sets a state.
-- **Only the owner changes the want.** Only the owner adds, places, withdraws, lands and closes. A runner runs builds.
-- **hyp writes no git state.** It may read the bytes of a commit, and nothing more.
+hyp needs Go 1.27.3 or later to build, and `/bin/sh` to run examples. It needs git only to read a commit as a build.
 
-### A Goal's states
-
-```mermaid
-flowchart LR
-  A(["absent"]) -- "owner: add" --> N(["open,<br/>no candidate"])
-  N -- "run: a build meets<br/>every example" --> C(["open,<br/>has a candidate"])
-  C -- "run: a failed verdict<br/>on the only candidate" --> N
-  C -- "owner: place<br/>new examples" --> N
-  N -- "owner: withdraw<br/>makes a candidate" --> C
-  C -- "owner: land" --> L(["landed"])
-  N -- "owner: close" --> X(["closed"])
-  C -- "owner: close" --> X
+```sh
+git clone https://github.com/dat9uy/hyp && cd hyp
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp
+HYP_ACTOR=owner ./hyp version
+HYP_ACTOR=owner ./hyp spec
+HYP_ACTOR=owner ./hyp init ./store
+HYP_STORE=$PWD/store HYP_ACTOR=owner ./hyp status
 ```
 
-A candidate is a build other than H0 with a met verdict on every check of every example the Goal holds. It has no failed verdict on any check. A land takes a candidate. The `move` rows of `hyp spec` give every move.
+These are the only calls that this page spells. The reply of `hyp status` ends with `allowed:`, and each row under it is a call that hyp offers you now, spelled in full. Take an offer, put your own values where it holds a word in capitals, and call `hyp status` again to see the next offers.
+
+### Read the machine
+
+`hyp spec` replies with the machine, one clause to a row. Each row starts with its kind:
+
+- The `actor` rows say who takes which act. The `act` rows give each act's checks, what it writes and its moves. The `call` rows give each usage.
+- The `offer` rows give the acts of each state. The `state` and `move` rows give each state and each path between states.
+- The `guard` rows give each block, with its exit code. The `rule` rows are the rules that hyp keeps true, such as rule `kinds`: each check of a gap example fails on H0.
+- The `event` and `log` rows say what the store keeps. The `view`, `reply` and `trace` rows give the shape of each reply. `hyp spec --exact` gives each shape exactly.
+
+### A Goal
+
+A Goal is what you want, as lines, with examples that test each line. Rules `goals`, `kinds`, `candidates` and `stable` say what a Goal holds and when a build is a candidate. A Goal moves through its states by acts:
+
+1. You write examples, and take the `try` offer on H0. A try writes nothing.
+2. You rehearse the add, as "Before the add" says.
+3. You take the `add` offer. hyp runs the examples on H0, and the add row names the Goal.
+4. A runner, often an AI coding agent, takes the `run` offer with a build.
+5. Your `hyp status NAME` shows each verdict. When a build meets every check, it offers its `land`.
+6. You take the `land` offer, or the `close` offer.
+
+When you see a gap in a candidate, you have two ways on:
+
+- **The gap falls under a line of the Goal.** Take the `place` offer with a new example that tests it. No build is a candidate again until a run meets it.
+- **The gap needs a new line.** Lines are fixed at the add. Land the candidate, then add a new Goal on the landed build.
+
+[AGENTS.md](AGENTS.md) gives the steps of a runner that builds a Goal of this repository with `/goal`.
 
 ### An example
 
-An example is one text file. This one tests the line "the greeting says hi":
+An example is one text file. This one tests the line "the greeting says hi". A test of this repository reads it with hyp's own reader:
 
 ```text
 -- words --
@@ -122,54 +147,7 @@ hi, Ann
 debug
 ```
 
-- `-- words --`: what the example shows, in your words.
-- `-- input/PATH --`: a file to add to the build before the run. An example may have several.
-- `-- point: PATH --`: at most one. It names one owner call. The run then finds the store right after that call at PATH.
-- `-- do --`: at most one. Each line is a step that hyp runs with `/bin/sh -c` in a fresh copy of the build's files, with the inputs added.
-- `-- look --`: exactly one, of one row. hyp runs it after the steps, in the same folder.
-- `-- see --`: a text that the output must hold as whole words. A word is a run of letters, digits, `_` and `-`, so `hi` is not in `hi-fi`.
-- `-- never see --`: a text that the output must not hold as whole words.
-- `-- see only --`: the whole output.
-
-The output is the rows of the look, then a row `exit N` with its exit code. A do step that exits 0 adds nothing. A do step that exits other than 0 adds its rows and its `exit N` first. Each check gets its own verdict, named by the hash of the do + look pair and the hash of the check. The words stay out of both hashes, so new words keep each verdict.
-
-`hyp try` shows a row for each check, and the output under each failed row. It shows a draft with no check as an `unchecked` row, with its output. An add or a place refuses an example with no check. An examples folder holds only files `line-N/KEY.txtar`, such as `line-1/greeting-says-hi.txtar`.
-
-### How a Goal runs
-
-```sh
-HYP_ACTOR=owner hyp init ./store # once: make a new store, with no event in it
-export HYP_STORE=$PWD/store # the store; hyp has no default store
-
-# 1. Write the examples into ex/, then see each verdict on H0. try writes nothing.
-HYP_ACTOR=owner hyp try ex H0
-
-# 2. Rehearse the add in a scratch store, which hyp init makes and no one keeps.
-#    See "Before the add" below.
-
-# 3. Add the Goal. hyp runs the examples on H0 and keeps H0's bytes. The add
-#    takes no name. It names the Goal by the proquint of the first 4 bytes of
-#    the sha256 of its add event, and its add row shows that name. NAME below
-#    is that name.
-HYP_ACTOR=owner hyp add --base H0 --words "Say hi." \
-  --line "gap: the greeting says hi" --examples ex
-
-# 4. A runner offers a build, a folder or a commit, and runs it.
-HYP_ACTOR=bot hyp run NAME b1
-
-# 5. Status shows the state, every event, and each act it allows as a command.
-HYP_ACTOR=owner hyp status NAME # state: open has a candidate
-
-# 6. Land the candidate. The land runs nothing, and it keeps the build's bytes.
-HYP_ACTOR=owner hyp land NAME b1
-```
-
-When you see a gap in a candidate, you have two ways on:
-
-- **The gap falls under a line of the Goal.** Place a new example that tests it. No build is a candidate again until a run meets it.
-- **The gap needs a new line.** Lines are fixed at the add. Land the candidate, then add a new Goal with `--base` on the landed build.
-
-[AGENTS.md](AGENTS.md) gives the steps of a runner that builds a Goal of this repository with `/goal`.
+Rules `form`, `examples`, `words`, `output` and `hashes` say how hyp reads an example, runs it and names its verdicts. A try shows each check of a draft, and a draft with no check as an `unchecked` row with its whole output.
 
 ### Before the add
 
@@ -190,48 +168,13 @@ The drafting goes on in your store, by place and withdraw. A rehearsal shows wha
 - **A choice starts at its row.** A page names each variant by its row, as both builds reply it. Then it gives the first call whose rows move, the first moved row, and the source change.
 - **A row that no call moves is no choice.** No example reaches that row. The pull request lists it.
 - **You pick the reply you want.** A check cut from it becomes an example. You place it, and withdraw each coarse example that it replaces.
-- **A line that must change needs a new Goal.** Close the Goal, and add the new one with `--after` the old add.
+- **A line that must change needs a new Goal.** Close the Goal, and add the new one after the old add.
 
 Switched builds run only at a try or in a scratch store, never in your store. The app's own tests never count for a Goal line: they are the runner's check before any run. The skill [skills/hyp-goal-rehearsal](skills/hyp-goal-rehearsal) runs these steps, and writes a page of the choices that you pick from.
 
-### Commands
+### The store
 
-| Command | Who | What it does |
-|---|---|---|
-| `add` | owner | adds a Goal with its words, lines, H0 and examples |
-| `place` | owner | adds new examples to an open Goal |
-| `withdraw` | owner | takes one example out of a Goal for good, with a reason |
-| `run` | any actor | runs a Goal's examples on a build, and stores each new verdict |
-| `take` | any actor | copies results from another store, such as a clone, into this one |
-| `land` | owner | ends a Goal on a candidate, and keeps its bytes |
-| `close` | owner | ends a Goal with no land, with a reason |
-| `try` | a read | runs draft examples on a build, and shows each verdict; writes nothing |
-| `status` | a read | shows every Goal, or one Goal with its state, H0, last land, examples and events, then the acts it allows |
-| `log` | a read | shows each owner call in order, with its tail |
-| `show` | a read | shows one event, or one example, by its id |
-| `get` | a read | writes a kept build, a kept hyp or an example into a new folder |
-| `clone` | a read | copies the store into a new folder, as a clone that takes runs only |
-| `init` | a read | makes a new store in a new folder, and writes no event in it |
-| `spec` | a read | shows the machine that the code acts on |
-| `help` | a read | shows one usage row for each command |
-| `version` | a read | shows the judge hash |
-
-hyp exits 0 when done. It exits 1 when each block of a refused call is one that some store would not give. It exits 2 when a block is one that every store gives. It exits 3 when the environment fails.
-
-## The hyp-cli store
-
-A store is a folder that `hyp init ./DIR` makes. `HYP_STORE` names it, and hyp has no default store. The store implements the model's log for hyp-cli: its `events` folder is that log. Its lists, kept builds and kept hyps are hyp-cli's own, with no kind of the model.
-
-- **The store holds four kept folders.** `events` holds the events. `lists` holds one list for each owner call. `builds` holds the kept builds. `hyps` holds the kept hyps. Each file has the name of its hash.
-- **No file changes.** hyp only adds files, so each event and each verdict stays for good. A read calculates each state from the events.
-- **Each owner call writes a list.** A list names the files present right after that call. `--when ID` makes a read keep only the events of that call's list.
-- **The store keeps the bytes that a later run needs.** It keeps H0 at each add, the landed build at each land, and the hyp of each owner call. `hyp get` gives each one back.
-- **Each call is by a hyp that an earlier owner call names.** The first call in a store may name a new hyp, and so may an owner call with `--new-hyp`. `hyp status` names the judge: the hyp of the last owner call.
-- **`HYP_ACTOR` names the actor of every call, a read too.** The guard `Actor set` refuses a call with no `HYP_ACTOR`. The name `owner` is the owner, and any other name is a runner. No event stores the actor. The guard `Owner acts` refuses an owner act by a runner.
-- **A clone takes runs only.** `hyp clone` copies the store, and `hyp take` carries results from a clone back.
-- **A read skips each owner call that it cannot read.** It skips every call of that call's Goal with it. It replies with one `past` row for each call it skips, and a skip alone exits 0.
-
-A skipped call has a file that is absent, or a file that the current hyp cannot decode, such as one of an older form. The `past` row names that file.
+The store of hyp-cli implements the log of the model: its `events` folder is that log. The `log` rows of `hyp spec` say what else it keeps, and rules `store`, `kept`, `hyps`, `actors`, `clones` and `skip` say how hyp reads and writes it.
 
 ## hyp and TanStack Oracles
 
@@ -274,23 +217,10 @@ The two tools use some words with other meanings. This section says "X in Oracle
 | model | the code that gives the expected result | the hyp model: the specification that each app implements |
 | verdict | `pass` or `violation` of one history | `met` or `failed` of one check |
 
-## Get started
-
-hyp needs Go 1.27.3 or later to build, and `/bin/sh` to run examples. It needs git only to read a commit as a build.
-
-```sh
-git clone https://github.com/dat9uy/hyp && cd hyp
-CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp
-HYP_ACTOR=owner ./hyp version    # hyp H, where H starts the sha256 of this binary
-HYP_ACTOR=owner ./hyp help
-HYP_ACTOR=owner ./hyp spec
-```
-
-The first act in a new store needs nothing more. When you act with a new hyp in a store that has acts, add `--new-hyp`.
-
 ## Read next
 
 - `hyp spec`: the machine, as the code acts on it.
+- `hyp status`: each Goal, and each call that hyp offers you now.
 - [AGENTS.md](AGENTS.md): how hyp is changed, how a runner builds a Goal with `/goal`, and how to build and test hyp.
 - [bootstrap/examples](bootstrap/examples): the examples of the first Goal, the kernel. They use the form before `do`, `look` and the checks, so the current hyp cannot read them.
 - [skills/hyp-goal-rehearsal](skills/hyp-goal-rehearsal): the rehearsal of an add or a place.
