@@ -488,7 +488,7 @@ func (k *K) runAct(a *actx, b *blocks, argsOK bool) error {
 	}
 	if a.cmd.Name == "take" {
 		if !isStore(a.fromDir) {
-			b.add(blocked("Store", "store/3", "%s holds no store", a.fromDir))
+			b.add(blocked("Store", "store/2", "%s holds no store", a.fromDir))
 		} else {
 			unlock, err := lockStore(a.fromDir, false)
 			if err != nil {
