@@ -752,17 +752,17 @@ func (k *K) printOffers(st *Store, gs []*Goal, name string) {
 				if c.Name == "get" {
 					a = "get " + id + " ./ex-" + id
 				}
-				rows = append(rows, "  "+row("ready", k.Store, actor, a, strings.Join(tos, ", ")))
+				rows = append(rows, "  "+row("ready", c.Name, k.Store, actor, a, strings.Join(tos, ", ")))
 			}
 			continue
 		}
 		if c.Name == "land" {
 			for _, b := range gs[0].Candidates() {
-				rows = append(rows, "  "+row("ready-land", k.Store, actor, args, short(b), strings.Join(tos, ", ")))
+				rows = append(rows, "  "+row("ready-land", c.Name, k.Store, actor, args, short(b), strings.Join(tos, ", ")))
 			}
 			continue
 		}
-		rows = append(rows, "  "+row("ready", k.Store, actor, args, strings.Join(tos, ", ")))
+		rows = append(rows, "  "+row("ready", c.Name, k.Store, actor, args, strings.Join(tos, ", ")))
 	}
 	if len(rows) == 0 {
 		k.println(row("allowed-none"))
@@ -897,7 +897,11 @@ func cmdShow(k *K, args []string) error {
 		return trail
 	}
 	exampleLines(id, "", "")
-	k.out.Write(exs[id])
+	for _, ln := range strings.SplitAfter(string(exs[id]), "\n") {
+		if ln != "" {
+			k.println(row("text", strings.TrimSuffix(ln, "\n")))
+		}
+	}
 	return trail
 }
 
@@ -1120,7 +1124,7 @@ func cmdHelp(k *K, args []string) error {
 		return err
 	}
 	for _, c := range commands {
-		k.println(row("usage", strings.TrimPrefix(c.Usage, "hyp ")))
+		k.println(row("usage", c.Name, strings.TrimPrefix(c.Usage, "hyp ")))
 	}
 	return nil
 }

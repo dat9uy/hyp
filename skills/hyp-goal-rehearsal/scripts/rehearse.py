@@ -135,13 +135,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 PROBE_WORDS = "A probe. It has no check, so a try shows its whole reply."
 # A try writes one verdict row for each check, and an unchecked row for a draft with no check.
-VERDICT = re.compile(r"^(met|failed|unchecked) draft (line-\d+/[a-z0-9-]+) pair=\w+ (?:check=\w+ )?build=(\w+) judge=(\w+)", re.M)
+VERDICT = re.compile(r"^state (met|failed|unchecked) draft (line-\d+/[a-z0-9-]+) pair=\w+ (?:check=\w+ )?build=(\w+) judge=(\w+)", re.M)
 # A run writes one result row for each check.
-RESULT = re.compile(r"^result \w+: (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=(\w+) build=(\w+) judge=\w+", re.M)
+RESULT = re.compile(r"^event result \w+: (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=(\w+) build=(\w+) judge=\w+", re.M)
 CHECK_SECTIONS = ("see", "never see", "see only")
 LAND = re.compile(r"hyp land \S+ \S+ # build=(\w+)")
-STATE = re.compile(r"^state: (.+)$", re.M)
-ADDED = re.compile(r"^add \w+: added (\S+) with H0 build=(\w+)", re.M)
+STATE = re.compile(r"^state state: (.+)$", re.M)
+ADDED = re.compile(r"^event add \w+: added (\S+) with H0 build=(\w+)", re.M)
 HEADER = re.compile(r"^-- .* --$", re.M)
 
 
@@ -412,7 +412,9 @@ def cmd_try(a):
 
 # cut
 
-TRY_HEAD = re.compile(r"^(met|failed|unchecked) draft (line-(\d+)/[a-z0-9-]+) ")
+# Each row of a try's output, under its draft row.
+OUTPUT = "  event output: "
+TRY_HEAD = re.compile(r"^state (met|failed|unchecked) draft (line-(\d+)/[a-z0-9-]+) ")
 
 
 def replies(rows):
@@ -426,8 +428,8 @@ def replies(rows):
             key = m.group(2) if m.group(2) not in out else None
             if key:
                 out[key] = []
-        elif key and r.startswith("  output: "):
-            out[key].append(r[len("  output: "):])
+        elif key and r.startswith(OUTPUT):
+            out[key].append(r[len(OUTPUT):])
     return out
 
 
@@ -746,7 +748,7 @@ def cmd_cut(a):
     print("mismatches: " + ("; ".join(bad) or "none"))
     if a.report:
         with open(a.report, "w") as fh:
-            json.dump({"judge": hyp(judge, ["version"])[0].strip(), "trial": a.trial, "h0": a.h0,
+            json.dump({"judge": "hyp " + hyp(judge, ["version"])[0].split()[-1], "trial": a.trial, "h0": a.h0,
                        "builds": len(every), "mask": sorted(keys), "keep": a.keep, "lines": report,
                        "verdicts": rows, "mismatches": bad}, fh, indent=1)
     return 1 if uncaught or bad else 0
@@ -977,7 +979,7 @@ def cmd_choice(a):
     # The first switched build keeps the fields of a choice file with one; each other one goes in more.
     first = alts[0]
     rec = {"question": a.question, "note": a.note, "of": a.of or None, "pick": None,
-           "judge": version[1] if len(version) > 1 else None,
+           "judge": version[-1] if len(version) > 1 else None,
            "draft": draft, "change": first["change"], "sides": sides,
            "name": first["name"], "spec": first["spec"], "lines": first["lines"], "more": alts[1:]}
     with open(a.out, "w", encoding="utf-8") as f:
@@ -1029,9 +1031,9 @@ def spec_of(judge, folder, trial, switched):
         out, code = hyp(judge, ["try", folder, build])
         if code != 0:
             raise Fail(1, f"the try of --spec was refused on {build}:\n{out}")
-        rows[side] = [r for r in out.splitlines() if r.startswith("  output: ")]
+        rows[side] = [r for r in out.splitlines() if r.startswith(OUTPUT)]
     n, ra, rb = differs(rows["A"], rows["B"])
-    cut = lambda rs: [r[len("  output: "):] for r in rs]
+    cut = lambda rs: [r[len(OUTPUT):] for r in rs]
     return {"look": "; ".join(look_of(f["text"]) for f in files), "same": n == 0,
             "build": cut(ra), "switched": cut(rb)}
 
@@ -1153,12 +1155,12 @@ def code(s):
 
 def term(s):
     s = esc(s)
-    s = re.sub(r"^(met draft.*)$", r'<span class="met">\1</span>', s, flags=re.M)
-    s = re.sub(r"^(unchecked draft.*)$", r'<span class="unchecked">\1</span>', s, flags=re.M)
-    return re.sub(r"^(failed draft.*)$", r'<span class="failed">\1</span>', s, flags=re.M)
+    s = re.sub(r"^(state met draft.*)$", r'<span class="met">\1</span>', s, flags=re.M)
+    s = re.sub(r"^(state unchecked draft.*)$", r'<span class="unchecked">\1</span>', s, flags=re.M)
+    return re.sub(r"^(state failed draft.*)$", r'<span class="failed">\1</span>', s, flags=re.M)
 
 
-ROW_VERDICT = re.compile(r"(met|failed|unchecked) draft (line-\d+/\S+)")
+ROW_VERDICT = re.compile(r"state (met|failed|unchecked) draft (line-\d+/\S+)")
 RUN_HASH = re.compile(r"\b(build|judge)=[0-9a-f]+")
 
 
@@ -1167,7 +1169,7 @@ def verdict_of(row):
     m = ROW_VERDICT.match(row)
     if m:
         return m.group(1)
-    return "refused" if row.startswith(("refused:", "hyp: ")) else None
+    return "refused" if row.startswith("guard ") else None
 
 
 def norm(row):
@@ -1228,7 +1230,7 @@ def row_marks(xs, ys):
             # Rows that differ pair up in order and are marked word by word; the extra rows are marked whole.
             n = min(i2 - i1, j2 - j1) if tag == "replace" else 0
             for x, y in zip(xs[i1:i1 + n], ys[j1:j1 + n]):
-                bare = lambda row, seen: re.sub(r"^\s*output:\s*", "", canon(row, seen))
+                bare = lambda row, seen: re.sub(r"^\s*event output:\s*", "", canon(row, seen))
                 if difflib.SequenceMatcher(a=bare(x, nx), b=bare(y, ny), autojunk=False).ratio() < 0.5:
                     # Two rows that are not alike: mark each whole, not the words they share by chance.
                     oa.append([(x, True)])

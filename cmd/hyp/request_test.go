@@ -127,7 +127,7 @@ func TestGoalRequest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("add the toy Goal: %v\n%s", err, out)
 	}
-	added := regexp.MustCompile(`(?m)^add [0-9a-f]+: added (\S+) with `).FindStringSubmatch(out)
+	added := regexp.MustCompile(`(?m)^event add [0-9a-f]+: added (\S+) with `).FindStringSubmatch(out)
 	if added == nil {
 		t.Fatalf("the add printed no name\n%s", out)
 	}
@@ -137,28 +137,28 @@ func TestGoalRequest(t *testing.T) {
 		t.Fatalf("status of the toy Goal: %v\n%s", err, status)
 	}
 	var ids []string
-	for _, m := range regexp.MustCompile(`(?m)^  example ([0-9a-f]{12}): `).FindAllStringSubmatch(status, -1) {
+	for _, m := range regexp.MustCompile(`(?m)^  event example ([0-9a-f]{12}): `).FindAllStringSubmatch(status, -1) {
 		ids = append(ids, m[1])
 	}
 	hash := regexp.MustCompile(`hyp=([0-9a-f]{12})`).FindStringSubmatch(status)
-	h0 := regexp.MustCompile(`(?m)^H0: build=([0-9a-f]{12})$`).FindStringSubmatch(status)
+	h0 := regexp.MustCompile(`(?m)^event H0: build=([0-9a-f]{12})$`).FindStringSubmatch(status)
 	if len(ids) != 2 || hash == nil || h0 == nil {
 		t.Fatalf("status shows %d examples, hyp %v and H0 %v, want 2, one hash and one H0\n%s", len(ids), hash, h0, status)
 	}
 
 	// Each offer that the section names by its act is a row under allowed: in
 	// the status of an open Goal, for a runner.
-	_, allowed, _ := strings.Cut(status, "\nallowed:\n")
+	_, allowed, _ := strings.Cut(status, "\noffer allowed:\n")
 	for _, m := range regexp.MustCompile("`([a-z-]+)` offer").FindAllStringSubmatch(strings.Join(section, "\n"), -1) {
-		if !regexp.MustCompile(`(?m)^  HYP_STORE=\S+ HYP_ACTOR=\S+ hyp ` + m[1] + `( |$)`).MatchString(allowed) {
+		if !regexp.MustCompile(`(?m)^  offer ` + m[1] + `: HYP_STORE=\S+ HYP_ACTOR=\S+ hyp ` + m[1] + `( |$)`).MatchString(allowed) {
 			t.Errorf("the section names the %s offer, and status offers no %s to a runner\n%s", m[1], m[1], status)
 		}
 	}
 
 	// hyp spec prints the word in its prose, so only a line that starts with it counts.
-	refused := regexp.MustCompile(`(?m)^refused:`)
-	metDraft := regexp.MustCompile(`(?m)^met draft `)
-	failedDraft := regexp.MustCompile(`(?m)^failed draft `)
+	refused := regexp.MustCompile(`(?m)^guard `)
+	metDraft := regexp.MustCompile(`(?m)^state met draft `)
+	failedDraft := regexp.MustCompile(`(?m)^state failed draft `)
 	word := func(w string) *regexp.Regexp { return regexp.MustCompile(`\b` + w + `\b`) }
 	for _, c := range cmds {
 		c = strings.ReplaceAll(c, "~/.hyp", store)

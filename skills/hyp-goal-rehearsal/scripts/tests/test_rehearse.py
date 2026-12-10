@@ -99,17 +99,17 @@ class Rehearse(unittest.TestCase):
                                ["add b6e8647a494e: added rotab-vofur with H0 hyp=5a906f8be01d"])
         self.assertEqual((marks(a), marks(b)), ([], []))
         # A name in the refusal is new; the add then takes a second name, not the first.
-        a, b = rehearse.marked(["refused: form: line-1/hello has no check",
+        a, b = rehearse.marked(["guard form: line-1/hello has no check",
                                 "add 70956292a0e2: added hahij-jabas with H0 hyp=82e49e52242d"],
-                               ["refused: form: zujag-zihat line-1/hello has no check",
+                               ["guard form: zujag-zihat line-1/hello has no check",
                                 "add b6e8647a494e: added rotab-vofur with H0 hyp=5a906f8be01d"])
         self.assertEqual(marks(a), ["hahij-jabas"])
         self.assertEqual(marks(b), ["zujag-zihat", "rotab-vofur"])
         # Two rows that are not alike are marked whole, not word by word.
-        a, b = rehearse.marked(["  output: when: b99975ff57aa + 0 results, hyp=82e49e52242d"],
-                               ["  output: refused: no Goal named diroh-tatir"])
-        self.assertEqual(marks(a), ["  output: when: b99975ff57aa + 0 results, hyp=82e49e52242d"])
-        self.assertEqual(marks(b), ["  output: refused: no Goal named diroh-tatir"])
+        a, b = rehearse.marked(["  event output: state when: b99975ff57aa + 0 results, hyp=82e49e52242d"],
+                               ["  event output: refused: no Goal named diroh-tatir"])
+        self.assertEqual(marks(a), ["  event output: state when: b99975ff57aa + 0 results, hyp=82e49e52242d"])
+        self.assertEqual(marks(b), ["  event output: refused: no Goal named diroh-tatir"])
 
     def test_differs_counts_no_row_that_differs_only_in_values(self):
         sys.dont_write_bytecode = True
@@ -117,22 +117,22 @@ class Rehearse(unittest.TestCase):
         import rehearse
         # One fault: the outputs differ only in Goal names, ids and how the names repeat.
         a = ["$ hyp try d cand",
-             "unchecked draft line-2/form pair=568671e0c93f build=0ef13fb1c6e4 judge=ddbdbfe34f5d",
-             "  output: refused: form: line-1/hello has no check", "  output: exit 1",
-             "  output: add 70956292a0e2: added hahij-jabas with H0 build=fbc5e46e3d5b hyp=82e49e52242d",
-             "  output: $ hyp status ", "  output: refused: no Goal named ", "exit 0"]
+             "state unchecked draft line-2/form pair=568671e0c93f build=0ef13fb1c6e4 judge=ddbdbfe34f5d",
+             "  event output: refused: form: line-1/hello has no check", "  event output: exit 1",
+             "  event output: event add 70956292a0e2: added hahij-jabas with H0 build=fbc5e46e3d5b hyp=82e49e52242d",
+             "  event output: $ hyp status ", "  event output: refused: no Goal named ", "exit 0"]
         b = ["$ hyp try d sw/s3",
-             "unchecked draft line-2/form pair=568671e0c93f build=de804d1536c5 judge=ddbdbfe34f5d",
-             "  output: refused: form: zujag-zihat line-1/hello has no check", "  output: exit 1",
-             "  output: add b6e8647a494e: added rotab-vofur with H0 build=fbc5e46e3d5b hyp=5a906f8be01d",
-             "  output: $ hyp status zujag-zihat", "  output: refused: no Goal named zujag-zihat", "exit 0"]
+             "state unchecked draft line-2/form pair=568671e0c93f build=de804d1536c5 judge=ddbdbfe34f5d",
+             "  event output: refused: form: zujag-zihat line-1/hello has no check", "  event output: exit 1",
+             "  event output: event add b6e8647a494e: added rotab-vofur with H0 build=fbc5e46e3d5b hyp=5a906f8be01d",
+             "  event output: $ hyp status zujag-zihat", "  event output: refused: no Goal named zujag-zihat", "exit 0"]
         self.assertEqual(rehearse.differs(a, b), (0, [], []))
         # One fault for each check: each build refuses at another check.
-        a2 = a[:2] + ["  output: refused: form: line-1/hello has no check", "  output: exit 1", "exit 0"]
-        b2 = b[:2] + ["  output: refused: Lines: jogif-lidog has no gap line", "  output: exit 1", "exit 0"]
+        a2 = a[:2] + ["  event output: refused: form: line-1/hello has no check", "  event output: exit 1", "exit 0"]
+        b2 = b[:2] + ["  event output: refused: Lines: jogif-lidog has no gap line", "  event output: exit 1", "exit 0"]
         self.assertEqual(rehearse.differs(a2, b2), (1, [a2[2]], [b2[2]]))
         # A row that one side alone holds counts once.
-        self.assertEqual(rehearse.differs(a2, a2[:3] + ["  output: tail: x"] + a2[3:])[0], 1)
+        self.assertEqual(rehearse.differs(a2, a2[:3] + ["  event output: event tail: x"] + a2[3:])[0], 1)
 
     def test_choice_and_page_give_the_count_and_the_page_hides_it(self):
         code, out = self.run_script("switch", "trial", "s-same", "--file", "greet.sh",
@@ -155,7 +155,7 @@ class Rehearse(unittest.TestCase):
                                     "--question", "Which word starts the greeting?")
         self.assertEqual(code, 0, out)
         self.assertIn("rows that differ apart from hashes and Goal names: 1\n"
-                      "  build:   output: hi, Ann\n  s-hey2:   output: hey, Ann\n", out)
+                      "  build:   event output: hi, Ann\n  s-hey2:   event output: hey, Ann\n", out)
         self.assertNotIn("no consequence", out)
         code, out = self.run_script("page", "--goal", "greet", "--app", "greet", "--out", "count.html",
                                     "count-same.json", "count-hey.json")
@@ -203,8 +203,8 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(code, 0, out)
         code, out = self.run_script("try", "--judge", self.judge, "--examples", "p-run", "trial")
         self.assertEqual(code, 0, out)
-        self.assertRegex(out, r"unchecked draft line-1/probe pair=\w{12} build=\w{12} judge=\w{12}\n"
-                              r"  output: hi, Bo\n  output: exit 0\n")
+        self.assertRegex(out, r"state unchecked draft line-1/probe pair=\w{12} build=\w{12} judge=\w{12}\n"
+                              r"  event output: hi, Bo\n  event output: exit 0\n")
         self.assertEqual(out.split("verdicts:\n", 1)[1].splitlines()[1].split(), ["line-1/probe", "unchecked"])
         code, out = self.run_script("probe", "p-two", "--look", "sh greet.sh\necho x")
         self.assertEqual(code, 2, out)
@@ -219,8 +219,8 @@ class Rehearse(unittest.TestCase):
         self.assertIn(os.path.join("p-keys", "line-2", "source.txtar"), out)
         code, out = self.run_script("try", "--judge", self.judge, "--examples", "p-keys", "trial")
         self.assertEqual(code, 0, out)
-        self.assertRegex(out, r"unchecked draft line-1/hi pair=")
-        self.assertRegex(out, r"unchecked draft line-2/source pair=")
+        self.assertRegex(out, r"state unchecked draft line-1/hi pair=")
+        self.assertRegex(out, r"state unchecked draft line-2/source pair=")
         before = read(os.path.join(self.toy, "p-keys", "line-1", "hi.txtar"))
         code, out = self.run_script("probe", "p-keys", "--look", "true", "--key", "line-1/hi")
         self.assertEqual(code, 2, out)
@@ -235,7 +235,7 @@ class Rehearse(unittest.TestCase):
         code, out = self.run_script("try", "--judge", self.judge, "--examples", "ex",
                                     "h0", "trial", "s-hey", "s-nobody")
         self.assertEqual(code, 0, out)
-        self.assertIn("$ hyp try ex s-hey\nfailed draft line-1/hi ", out)
+        self.assertIn("$ hyp try ex s-hey\nstate failed draft line-1/hi ", out)
         rows = out.split("verdicts:\n", 1)[1].splitlines()
         self.assertEqual(rows[1].split(), ["line-1/hi", "failed", "met", "failed", "met"])
         self.assertEqual(rows[2].split(), ["line-2/quiet", "met", "met", "met", "met"])
@@ -270,7 +270,7 @@ class Rehearse(unittest.TestCase):
                                     "--store", "first")
         self.assertEqual(code, 1, out)
         self.assertIn("The scratch store starts as a copy of first.", out)
-        self.assertIn("refused:", out)
+        self.assertIn("guard ", out)
         self.assertIn("The scratch store is deleted.", out)
         after = sorted(os.path.relpath(os.path.join(r, f), src) for r, _, fs in os.walk(src) for f in fs)
         self.assertEqual(before, after)
@@ -280,7 +280,7 @@ class Rehearse(unittest.TestCase):
                                     "--words", "greet says hi.", "--line", "gap: hi", "--line", "gap: quiet",
                                     "--examples", "ex", "--trial", "trial")
         self.assertEqual(code, 2, out)
-        self.assertIn("hyp: Kind:", out)
+        self.assertIn("guard Kind:", out)
         self.assertIn("rule kinds/1:", out)
         self.assertNotIn("$ hyp run", out)
 
@@ -307,8 +307,8 @@ class Rehearse(unittest.TestCase):
                                     "--switched", "s-hey", "--switched", "s-yo", "--h0", "h0", "--out", "two.json",
                                     "--question", "Which word starts the greeting?")
         self.assertEqual(code, 0, out)
-        self.assertIn("  build:   output: hi, Ann\n  s-hey:   output: hey, Ann\n", out)
-        self.assertIn("  build:   output: hi, Ann\n  s-yo:   output: yo, Ann\n", out)
+        self.assertIn("  build:   event output: hi, Ann\n  s-hey:   event output: hey, Ann\n", out)
+        self.assertIn("  build:   event output: hi, Ann\n  s-yo:   event output: yo, Ann\n", out)
         rec = json.loads(read(os.path.join(self.toy, "two.json")))
         self.assertEqual(rec["change"], ["greet.sh:4", '< echo "hi, $name"', '> echo "hey, $name"'])
         self.assertEqual([x["key"] for x in rec["more"]], ["C"])
@@ -325,8 +325,8 @@ class Rehearse(unittest.TestCase):
             self.assertIn(f"<dt>switched build</dt><dd><b>{name}</b></dd>", page)
         self.assertEqual(len(re.findall(r'<pre class="kb">', page)), 2)
         ka = re.search(r'<pre class="ka">(.*?)</pre>', page, flags=re.S).group(1)
-        self.assertIn("output: <mark>hi,</mark> Ann", ka)
-        self.assertIn("output: <mark>yo,</mark> Ann", page)
+        self.assertIn("event output: <mark>hi,</mark> Ann", ka)
+        self.assertIn("event output: <mark>yo,</mark> Ann", page)
 
     def test_choice_pick_and_page(self):
         code, out = self.run_script("probe", "found", "--look", "sh greet.sh", "--input", "name=inputs/3")
@@ -358,15 +358,15 @@ class Rehearse(unittest.TestCase):
         kb = re.search(r'<pre class="kb">(.*?)</pre>', sections[0], flags=re.S).group(1)
         a, b = (html.unescape(re.sub(r"<[^>]+>", "", k)) for k in (ka, kb))
         # The one word that differs is marked on each side; the build and judge hashes are not.
-        self.assertIn("output: hi, <mark>nobody</mark>", ka)
+        self.assertIn("event output: hi, <mark>nobody</mark>", ka)
         self.assertNotIn("<mark>build=", ka + kb)
         # A probe fails by design, so its choice has no row of verdicts.
         self.assertNotIn('class="verdicts"', sections[0])
         self.assertIn("$ hyp try found trial", a)
-        self.assertRegex(a, r"unchecked draft line-1/probe pair=\w{12} build=\w{12} judge=\w{12}\n")
-        self.assertIn("  output: hi, nobody\n", a)
-        self.assertIn("  output: hi, \n", b)
-        self.assertNotIn("output: hi, nobody", b)
+        self.assertRegex(a, r"state unchecked draft line-1/probe pair=\w{12} build=\w{12} judge=\w{12}\n")
+        self.assertIn("  event output: hi, nobody\n", a)
+        self.assertIn("  event output: hi, \n", b)
+        self.assertNotIn("event output: hi, nobody", b)
         self.assertIn(f"build={rec['sides']['A']['hash']}", page)
         self.assertIn(f"build={rec['sides']['H0']['hash']}", page)
         self.assertIn("<details><summary>H0's output</summary>", sections[0])
@@ -539,9 +539,9 @@ class Rehearse(unittest.TestCase):
         kb = re.search(r'<pre class="kb">(.*?)</pre>', page, flags=re.S).group(1)
         ka = re.search(r'<pre class="ka">([^~]+?)</pre>', page).group(1)
         # The verdict word that differs is marked on its own, and B's extra output rows are marked whole.
-        self.assertIn('<span class="met"><mark>met</mark> draft line-1/hi', ka)
-        self.assertIn('<span class="failed"><mark>failed</mark> draft line-1/hi', kb)
-        self.assertIn("<mark>  output: hey, Ann</mark>", kb)
+        self.assertIn('<span class="met">state <mark>met</mark> draft line-1/hi', ka)
+        self.assertIn('<span class="failed">state <mark>failed</mark> draft line-1/hi', kb)
+        self.assertIn("<mark>  event output: hey, Ann</mark>", kb)
         same = [ln for ln in (ka + "\n" + kb).split("\n") if "line-1/ann" in ln]
         self.assertEqual(len(same), 2)
         self.assertNotIn("<mark>", "".join(same))
@@ -687,7 +687,7 @@ class Rehearse(unittest.TestCase):
         self.assertNotIn("spec look", out)
         self.assertNotIn("checks that name its row", out)
         self.assertIn("rows that differ apart from hashes and Goal names: 1\n"
-                      "  build:   output: hi, Ann\n  H0:   output: hello\n", out)
+                      "  build:   event output: hi, Ann\n  H0:   event output: hello\n", out)
         self.assertIn("name, H0: call the look of line-1/probe: sh greet.sh\n"
                       "  first moved row: 'hello' on H0, 'hi, Ann' on build\n", out)
         self.assertEqual(out.count("$ hyp try h0c-probe h0\n"), 1)
@@ -715,7 +715,7 @@ class Rehearse(unittest.TestCase):
         self.assertNotIn("source change greet.sh", shown)
         self.assertNotIn("<summary>H0's output</summary>", page)
         self.assertIn('<pre class="kb">$ hyp try h0c-probe h0\n', page)
-        self.assertIn("<mark>  output: hello</mark>", page)
+        self.assertIn("<mark>  event output: hello</mark>", page)
 
     def test_cut_keeps_the_call_row_of_a_check_that_a_keeping_build_cuts_down(self):
         write(os.path.join(self.toy, "kc", "h0", "app.sh"), '#!/bin/sh\ncase "$1" in\nhi) echo hello;;\nesac\n')
