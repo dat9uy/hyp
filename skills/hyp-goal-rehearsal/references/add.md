@@ -41,6 +41,12 @@ patch that makes it from H0.
    When the choice shows no consequence, name the member under "Not covered" in your
    message. The owner then sees the narrower list before the add.
 
+   A line can add members to a set that a reply of the app lists, such as a read that
+   becomes an act. Find each row that lists members of that set, such as with a grep
+   of the trial build's spec for an old member. A row that lists only the old members is
+   an output that the words leave open. An example is an offer row that names only the
+   acts that write. Make a keeping build that lists the new members there too.
+
    With a want item, first run
    `python3 ~/.claude/skills/hyp-rethinking/scripts/check_chain.py plans/visuals --want WANT-ID`.
    It shows the want, its parts, and each item they rest on. Under `named by`, it shows
@@ -50,6 +56,10 @@ patch that makes it from H0.
    later want owns. A part that rests on an item not tagged Owner said
    becomes a choice at step 5, with `build` under that reading. A case that no part names
    goes under "Not covered" in your message, not into a new line.
+
+   "Not covered" is a claim that a run decides. It holds only an output whose keeping
+   build `rehearse.py choice` counts at 0, or that no one source change gives. Give that
+   count, or that reason, beside each row. An output with a count above 0 is a choice.
 
    When `plans/spikes/WANT-ID/` existed before this rehearsal, an earlier rehearsal of
    this want left it. Keep its probes, its list file, its patch and its saved tries.
@@ -95,7 +105,11 @@ patch that makes it from H0.
    - A keeping build keeps every line and replies otherwise. It is a variant of a row, as
      `SKILL.md` says, or another output that the words leave open, or that a decision item
      or the owner names. Make the variants after the add, as `references/visualize.md`
-     says. Make the other outputs before the add, as step 5 says.
+     says. Make the other outputs before the add, as step 5 says. Before its choice, read
+     each row that it changes against the words of each line and the items they rest on.
+     A row that the words exclude makes it a breaking build: move it to `break`. For
+     example, a line says that each move goes from a state to a state. A move row that
+     names no state then breaks that line.
 
    A part is free for the builder when its line gives the rule and leaves the shape to the
    builder. Write no breaking build for it, because a check written from your reading only
@@ -206,6 +220,8 @@ picks, hits and finer examples to `references/place.md`.
   call for each input. On a guard line, each input has a breaking build too. Otherwise
   your message lists it as not checked. Each member that a reply of the app names, and
   that the list leaves out, is a choice on the picks page or a row of "Not covered".
+- Each row of "Not covered" gives the count of its keeping build, or says that no one
+  source change gives its output.
 - With a want item: each line cites its part's ids, and each probe of a needed want was
   met on H0.
 - Each pick that the checks hold reached the owner on the picks page before the scratch
