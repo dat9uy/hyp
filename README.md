@@ -14,7 +14,25 @@ hyp takes the word "done" from the agent and gives it to your examples. It keeps
 
 ## The hyp model
 
-The hyp model is one shape for an app: a log, a machine and representations. hyp-cli, the `hyp` command, is one app that follows it. The model does not depend on any one app.
+The hyp model is a specification. An app implements it, as PostgreSQL implements SQL. hyp-cli, the `hyp` command, is one implementation. hyp-rethinking is a second one. The model names no word of any one app.
+
+Two relations link the parts. Keep them apart:
+
+- **Implements.** An app implements the model. Its own words fill the model's kinds. hyp-cli's store implements the model's log, and hyp-cli's commands implement the model's acts.
+- **Measures.** hyp-cli also measures builds of any app, itself included. This is hyp-cli's role as the harness. It is no relation of the model.
+
+```mermaid
+flowchart TB
+  M["the hyp model:<br/>a specification"]
+  C["hyp-cli"]
+  R["hyp-rethinking"]
+  B["builds of any app"]
+  C -- implements --> M
+  R -- implements --> M
+  C -- "measures, as the harness" --> B
+```
+
+A sentence that crosses the two layers names both: "the store of hyp-cli implements the log of the model". A word of one layer never stands alone in a rule of the other.
 
 ### What an app is
 
@@ -28,9 +46,9 @@ The hyp model is one shape for an app: a log, a machine and representations. hyp
 
 ### The kinds
 
-The model has one list of kinds, the same in every app. Each app shows its own words under these kinds, in the reply of a read.
+The model has one list of kinds, the same in every app. Each app shows its own words under these kinds, in the reply of a read. The third column reads today's `hyp spec`. The reply of `hyp spec` is the map from each kind to hyp-cli's word, and no other file holds it.
 
-| Kind | What it is | Where hyp-cli shows it |
+| Kind | What it is in the model | What implements it in hyp-cli |
 |---|---|---|
 | actor | a party that takes acts | `HYP_ACTOR`: the owner, or a runner |
 | act | an ability that an actor can take | the `command` rows of add, place, withdraw, run, take, land and close |
@@ -39,7 +57,7 @@ The model has one list of kinds, the same in every app. Each app shows its own w
 | guard | a condition that blocks a call | the `guard` rows |
 | rule | a statement that the app keeps true | the `rule` rows |
 | event | a fact that a call writes, kept for good | the `event` rows |
-| log | the events of an app, in order | the `events:` rows of `hyp status`; `hyp log` shows the owner calls in order |
+| log | the events of an app, in order | the events of a store. The read `hyp log` shows only the owner calls, so it is a view, not the log |
 | state | what the machine calculates from the log | the `state` rows |
 | move | an act from one state to the states it can lead to | the `move` rows |
 | view | the rows that a read replies with | the `prints` rows in the replies of `status`, `log`, `show` and `spec` |
@@ -49,16 +67,16 @@ The model has one list of kinds, the same in every app. Each app shows its own w
 
 `hyp spec` names its rows by hyp-cli's own words today: `command`, `guard`, `event`, `state`, `move`, `exit`, `rule` and `prints`. The reply of a hyp-cli act shows no move row.
 
-### Two apps under the model
+### Two implementations of the model
 
-- **hyp-cli** is the app in this repository. It is also the harness: a runner builds an app under its Goals, and hyp-cli measures each build. Its words are Goal, line, example, build, run, verdict, judge and land. They are no words of the model. "Want" is a word of hyp-cli too: in hyp-cli a want has one form, a Goal.
+- **hyp-cli** is the app in this repository. It implements the model. It also measures builds: a runner builds an app under its Goals, and hyp-cli measures each build. Its words are Goal, line, example, build, run, verdict, judge and land. They are no words of the model. "Want" is a word of hyp-cli too: in hyp-cli a want has one form, a Goal.
 - **A Goal on any app lives in a hyp-cli store.** "A Goal on X" is a Goal that measures builds of app X. The Goal is events of hyp-cli's log, and the log of app X holds no Goal.
-- **hyp-rethinking** is a second app under the model. It helps the owner rethink one concept and decide its items on pages. Its prototype is the skill [skills/hyp-rethinking](skills/hyp-rethinking): pages and Python scripts. It keeps a log of its own. It takes none of hyp-cli's words, and it never writes the hyp-cli store. A Goal on hyp-rethinking lives in a hyp-cli store, as each Goal does.
+- **hyp-rethinking** is a second implementation of the model. It helps the owner rethink one concept and decide its items on pages. Its prototype is the skill [skills/hyp-rethinking](skills/hyp-rethinking): pages and Python scripts. It keeps a log of its own. It takes none of hyp-cli's words, and it never writes the hyp-cli store. A Goal on hyp-rethinking lives in a hyp-cli store, as each Goal does.
 - **The rehearsal is in hyp-cli's scope.** It turns an item of a hyp-rethinking page into a Goal. A page is scratch that ends at the rehearsal.
 
 ## hyp-cli
 
-hyp is the command of hyp-cli. A hyp is one binary of it. The words below are the words of `hyp spec`, which shows the machine as the code acts on it. When this page differs from `hyp spec`, `hyp spec` wins.
+hyp-cli implements the hyp model, and this section uses hyp-cli's words. hyp is the command of hyp-cli. A hyp is one binary of it. The words below are the words of `hyp spec`, which shows the machine as the code acts on it. When this page differs from `hyp spec`, `hyp spec` wins.
 
 ### The rules hyp follows
 
@@ -202,7 +220,7 @@ hyp exits 0 when done. It exits 1 when each block of a refused call is one that 
 
 ## The hyp-cli store
 
-A store is a folder that `hyp init ./DIR` makes. `HYP_STORE` names it, and hyp has no default store.
+A store is a folder that `hyp init ./DIR` makes. `HYP_STORE` names it, and hyp has no default store. The store implements the model's log for hyp-cli: its `events` folder is that log. Its lists, kept builds and kept hyps are hyp-cli's own, with no kind of the model.
 
 - **The store holds four kept folders.** `events` holds the events. `lists` holds one list for each owner call. `builds` holds the kept builds. `hyps` holds the kept hyps. Each file has the name of its hash.
 - **No file changes.** hyp only adds files, so each event and each verdict stays for good. A read calculates each state from the events.
@@ -253,7 +271,7 @@ The two tools use some words with other meanings. This section says "X in Oracle
 | check | code that compares a trace with the model | `see`, `never see` or `see only` |
 | judge | in its bug-search benchmark, an LLM that classifies repros | the hyp that runs the examples and compares |
 | trace | the observations of one history | the reply of one call |
-| model | the code that gives the expected result | the hyp model: the kinds of every app |
+| model | the code that gives the expected result | the hyp model: the specification that each app implements |
 | verdict | `pass` or `violation` of one history | `met` or `failed` of one check |
 
 ## Get started
@@ -276,7 +294,7 @@ The first act in a new store needs nothing more. When you act with a new hyp in 
 - [AGENTS.md](AGENTS.md): how hyp is changed, how a runner builds a Goal with `/goal`, and how to build and test hyp.
 - [bootstrap/examples](bootstrap/examples): the examples of the first Goal, the kernel. They use the form before `do`, `look` and the checks, so the current hyp cannot read them.
 - [skills/hyp-goal-rehearsal](skills/hyp-goal-rehearsal): the rehearsal of an add or a place.
-- [skills/hyp-rethinking](skills/hyp-rethinking): the prototype of the second app.
+- [skills/hyp-rethinking](skills/hyp-rethinking): the prototype of the second implementation.
 
 ## Status
 
