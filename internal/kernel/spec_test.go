@@ -12,20 +12,20 @@ import (
 func TestExactMatchesRow(t *testing.T) {
 	sample := map[string]string{"[0-9a-f]+": "0a1b2c", "[0-9]+": "42", ".*?": "some-text"}
 	for _, p := range prints {
-		_, names := pieces(shape(p[0]))
+		_, names := pieces(shape(p[1]))
 		var vals []string
 		for _, n := range names {
 			vals = append(vals, sample[slots[n]])
 		}
-		got := "  " + row(p[0], vals...)
-		re := regexp.MustCompile(exact(p[0]))
+		got := "  " + row(p[1], vals...)
+		re := regexp.MustCompile(exact(p[1]))
 		m := re.FindStringSubmatch(got)
 		if m == nil {
-			t.Fatalf("prints %s: row %q does not match %s", p[0], got, re)
+			t.Fatalf("prints %s: row %q does not match %s", p[1], got, re)
 		}
 		for i, v := range vals {
 			if m[i+1] != v {
-				t.Errorf("prints %s: group %s is %q, want %q", p[0], re.SubexpNames()[i+1], m[i+1], v)
+				t.Errorf("prints %s: group %s is %q, want %q", p[1], re.SubexpNames()[i+1], m[i+1], v)
 			}
 		}
 	}
@@ -38,8 +38,8 @@ func TestExactRows(t *testing.T) {
 		t.Fatalf("%d exact rows, want %d", len(rows), len(prints))
 	}
 	for i, p := range prints {
-		if !strings.HasPrefix(rows[i], "exact "+p[0]+": ^") {
-			t.Errorf("exact row %d is %q, want the row of %s", i, rows[i], p[0])
+		if !strings.HasPrefix(rows[i], "exact "+p[1]+": ^") {
+			t.Errorf("exact row %d is %q, want the row of %s", i, rows[i], p[1])
 		}
 	}
 }
