@@ -82,10 +82,9 @@ patch that makes it from H0.
    build of step 3 gives each other output, and step 5 shows them as one choice. An output
    that no one source change gives stays open to the owner as `N="words"` on that choice.
 
-   Then find the open Goals that this Goal touches. `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal ./judge/hyp status`
-   names each open Goal. The reply of its `status NAME` has a row
-   `example ID: NAME line-N/KEY` for each example. Get each one with
-   `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal ./judge/hyp get ID ./ex-ID`. Try it on H0 and on the trial build.
+   Then find the open Goals that this Goal touches. The entry call with no NAME names
+   each open Goal. Make the entry call with each NAME, and take its `get` offer of each
+   example. Take the `try` offer with each one on H0 and on the trial build.
    Another verdict on the trial build, or another row apart from hashes and Goal names,
    shows a reply that both Goals change. Compare the rows too, because a gap example can
    fail on both builds. Also read each open Goal's lines for a reply that this Goal's
@@ -172,7 +171,7 @@ patch that makes it from H0.
    commit, so H0 is another build. `rehearse.py scratch --list FILE` adds the Goal in a new
    store as `owner`, runs the trial build and each switched build, reads status, and
    deletes the store. When an example has a point, give `--store ~/.hyp`. The scratch
-   store then starts as a copy. Its reads reply with a `past` row for each act that the
+   store then starts as a copy. Its reads reply with a row of the view row `past-absent` or `past-bad` for each act that the
    judge skips. An add by a hyp that no owner call names needs `--new-hyp`, unless it is the
    store's first act. Give `scratch` the same flags as the owner's add. Each `break` entry of
    the list names its line. When its build fails a check of another line, the scratch names
@@ -180,9 +179,10 @@ patch that makes it from H0.
    says.
 7. **Give the owner the add command.** The scratch gives the Goal's name from the reply of
    its add. The name holds only for the exact add: the same words, lines, examples, base,
-   hyp and flags. Write `HYP_STORE=~/.hyp HYP_ACTOR=owner ./judge/hyp add` into `add.sh`
-   in the scratch folder, with the scratch's arguments, its examples in a folder that
-   stays, and each check as the cut wrote it. The script starts at the repository root,
+   hyp and flags. The entry call with no NAME offers `add` to the owner. Write that offer
+   into `add.sh` in the scratch folder as OFFER, with `"$D/judge/hyp"` for `hyp`. Give it
+   the scratch's arguments, its examples in a folder that stays, and each check as the cut
+   wrote it. The script starts at the repository root,
    as step 6 says. Name it by its absolute path in your message, because the owner's
    shell may stand in another folder.
 
@@ -193,7 +193,7 @@ patch that makes it from H0.
    ```sh
    D=$(cd "$(dirname "$0")" && pwd)
    cd ROOT || exit 3
-   HYP_STORE=~/.hyp HYP_ACTOR=owner "$D/judge/hyp" add ARGS >"$D/add-reply.txt" 2>&1
+   OFFER >"$D/add-reply.txt" 2>&1
    s=$?
    sed 's/\(judge=[0-9a-f]*\): .*/\1/' "$D/add-reply.txt"
    exit $s
