@@ -300,7 +300,7 @@ var prints = [][3]string{
 	{"view", "draft", "VERDICT draft line-N/KEY pair=H check=H build=H judge=H: CHECK; once for each check; VERDICT is met or failed"},
 	{"view", "unchecked", "unchecked draft line-N/KEY pair=H build=H judge=H; for a draft with no check"},
 	{"view", "output", "output: ROW; indented under a failed or unchecked draft, once for each row of its output"},
-	{"view", "ready", "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # -> STATES; indented under allowed:, once for each act but land that status offers, with each state its act can lead to from the state"},
+	{"view", "ready", "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # -> STATES; indented under allowed:, once for each act but land that status offers, a read too, with each state its act can lead to from the state; a read names the actor of the status call; in the view of one Goal, show and get come once for each example, with its id"},
 	{"view", "ready-land", "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # build=H -> STATES; indented under allowed:, once for each candidate when status offers land, with each state land can lead to from the state"},
 	{"view", "when", "when: ID + N results, hyp=H"},
 	{"view", "when-at", "when: ID, hyp=H; with --when"},
@@ -424,6 +424,9 @@ func whoText(c *command) string {
 	if c.Who == "owner" {
 		return "the owner"
 	}
+	if c.Who == "a read" {
+		return "any actor"
+	}
 	return c.Who
 }
 
@@ -477,7 +480,7 @@ func Spec() string {
 		}
 		var offers []string
 		for _, c := range commands {
-			if c.Who != "a read" && len(toList(c.Name, s[0])) > 0 {
+			if len(toList(c.Name, s[0])) > 0 {
 				offers = append(offers, c.Name+" by "+whoText(c))
 			}
 		}
