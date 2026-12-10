@@ -179,8 +179,16 @@ Markdown, in this order. It has no data file. The page checks do not run on it.
    - Run `scripts/check_chain.py`. It lists the Owner said items that are "not under a
      want". Name each of them in the `rests_on` of a part. Or show it to the owner on
      this page as left out.
-5. What was not verified.
-6. What is left open, and who set it aside.
+5. The order of the wants, as a section of its own. The owner reads it to see what
+   lands next, and why.
+   - List each want in the order it lands. Give the wants its `needs` names, and the
+     reason for each need: what the later want reads or builds on.
+   - Give the Goal name of each want that is added or landed, and its state.
+   - Name each two wants that this page orders, but that no `needs` orders. Ask the
+     owner whether a need joins them. Until the owner rules, a later round can take
+     them in either order.
+6. What was not verified.
+7. What is left open, and who set it aside.
 
 Record that an approach is chosen only in the owner's words, as an Owner said item of
 that page. When the owner's answers imply an approach, show the page and the approach
