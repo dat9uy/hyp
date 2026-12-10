@@ -13,6 +13,7 @@ import (
 
 	"github.com/dat9uy/hyp/internal/example"
 	"github.com/dat9uy/hyp/internal/files"
+	"github.com/dat9uy/hyp/internal/model"
 )
 
 // The small world of the walk: two actors (owner and bot), two hyps, H0 and
@@ -790,14 +791,18 @@ func TestPair(t *testing.T) {
 	}
 }
 
-// TestSpecRowsHoldOneClause checks that each row of spec holds one clause,
-// and that a row split by clause names its parts NAME/1, NAME/2 and so on.
+// TestSpecRowsHoldOneClause checks that each row of spec starts with a kind
+// of the model and holds one clause, and that a row split by clause names its
+// parts NAME/1, NAME/2 and so on.
 func TestSpecRowsHoldOneClause(t *testing.T) {
 	n := map[string]int{}
 	for _, row := range strings.Split(strings.TrimSuffix(Spec(), "\n"), "\n") {
 		head, text, ok := strings.Cut(row, ": ")
 		if !ok || strings.Contains(text, "; ") {
 			t.Fatalf("row %q holds more than one clause", row)
+		}
+		if kind, _, _ := strings.Cut(head, " "); !model.Has(kind) {
+			t.Fatalf("row %q starts with %s, no kind of the model", row, kind)
 		}
 		if base, part, split := strings.Cut(head, "/"); split {
 			n[base]++
@@ -806,7 +811,7 @@ func TestSpecRowsHoldOneClause(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(Spec(), "command add/2: checks Owner acts, Clone, Known hyp, Form, Builds, Name, Lines, Kind\n") {
+	if !strings.Contains(Spec(), "act add/2: checks Owner acts, Clone, Known hyp, Form, Builds, Name, Lines, Kind\n") {
 		t.Fatal("spec lacks the checks of add as its own row")
 	}
 }
