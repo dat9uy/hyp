@@ -35,6 +35,11 @@ patch that makes it from H0.
    probe `--words`: what it shows, in the owner's words. For each "each" or "every" word of
    a line, or a word like them, write one more probe: its relation example. Its look makes
    one call for each input of the fixed list, such as `$ greet Ann` and `$ greet Bo`.
+   When a reply of the app names the members of the relation, take the list from that
+   reply. A member that you leave out, as a state that holds other states, makes the
+   words leave an output open. Make a keeping build that covers it, as step 2 says.
+   When the choice shows no consequence, name the member under "Not covered" in your
+   message. The owner then sees the narrower list before the add.
 
    With a want item, first run
    `python3 ~/.claude/skills/hyp-rethinking/scripts/check_chain.py plans/visuals --want WANT-ID`.
@@ -199,7 +204,8 @@ picks, hits and finer examples to `references/place.md`.
   both outputs.
 - Each relation word of a line, such as "each" or "every", has a relation example with one
   call for each input. On a guard line, each input has a breaking build too. Otherwise
-  your message lists it as not checked.
+  your message lists it as not checked. Each member that a reply of the app names, and
+  that the list leaves out, is a choice on the picks page or a row of "Not covered".
 - With a want item: each line cites its part's ids, and each probe of a needed want was
   met on H0.
 - Each pick that the checks hold reached the owner on the picks page before the scratch
