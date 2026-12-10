@@ -113,8 +113,8 @@ owner's own words; the rest is a summary.
 
 ## Plain data must map to the model it checks
 
-This lesson is behind the last two sentences of "Find the hidden translation"
-in SKILL.md.
+This lesson is behind "read and map to the rule it checks" in "Find the hidden
+translation" in SKILL.md.
 
 - **Event:** the first examples of a new build were plain text files of
   commands and their command-line output. An agent had asked the owner whether
@@ -182,3 +182,85 @@ This lesson is behind the rule of the same name in
 - **Owner asked:** "Why you suggest B as fallback to A?"
 - **Taught:** outputs that resist a fixed rule vary on every run, so labels
   rarely match and every run returns to the owner. Sharpen the words instead.
+
+## Consulting lessons
+
+These lessons are behind "Consult the owner" in SKILL.md and the rejections in
+`consult-shape.md`. They came from one design question asked three times: which
+part of a system is its origin, the record of what happened or the rules that
+compute from it. Two answers were rejected; the third became the model.
+
+### Restate the problem with no mechanism
+
+- **Proposed:** an answer whose "problem with no mechanism" named the parts and
+  types of the current design, then filled the gap it found with a new place
+  for values and a new meaning for a word the owner had chosen.
+- **Owner did:** rejected it, and stated the core problem in plain words:
+  should the record or the rules come first?
+- **Taught:** a problem stated in the design's own terms already assumes its
+  answer. State what must be true and why each obvious answer fails, with no
+  part of the design in it.
+
+### Take the owner's frame first
+
+- **Proposed:** an answer said a call must "see" something before it can
+  produce a record entry.
+- **Owner said:** in functional terms, the call is the function, and what is
+  recorded is what happens at its input and output.
+- **Taught:** the accepted answer began "under your frame" and tested it. An
+  agent's own frame, kept after the owner states one, makes the owner argue
+  the frame instead of deciding the question.
+
+### Weigh each tension at full strength
+
+- **Event:** the owner added a second tension after the question went out: a
+  raw store of "everything" cannot exist before the system that produces it.
+- **Taught:** the accepted answer weighed it as strongly as the first, said
+  plainly that it holds, and in which sense. It also tested the relayed reading
+  of it and corrected one step ("circular" was a loop whose two arrows touch
+  different parts).
+
+### Dissolve before you choose
+
+- **Event:** "which is the origin, A or B?" had no answer as asked.
+- **Taught:** one word held two jobs: the part that decides what can be
+  recorded, and the part that computes from the record. Split, each question
+  had a plain answer. The owner's own candidate phrase had come to hold two
+  senses, so the answer advised to stop using it instead of defending one.
+
+### Ground in decisions and fetched work, not in the current design
+
+- **Owner asked:** whether a rejected answer's sources were "cited from
+  memory?"
+- **Taught:** the accepted answer fetched its sources, quoted them, named the
+  two it cited from memory and the one that did not load, and rested nothing
+  on those. It cited each owner decision by id.
+
+### Prefer an answer the owner already gave
+
+- **Event:** three candidate rules competed for the same question.
+- **Taught:** the accepted answer found that one owner decision already
+  answered it, and that the other two candidates were the same rule seen from
+  the reader's side and from the computing side. No new concept was needed.
+
+### Borrow no label that collides with a system word
+
+- **Event:** an answer named itself with an outside label that shared a word
+  with a concept of the system. The owner asked how the two were related.
+- **Taught:** a borrowed label that reuses a system word is a hidden link the
+  owner must untangle before reading the answer.
+
+### Account for every decision the answer touches
+
+- **Proposed:** a recommendation whose cost was "one decided item reverses",
+  stated as a cost and not asked.
+- **Taught:** the accepted answer listed what it confirms, sharpens and
+  reverses, said it reverses no decided item, turned a sharpening of the
+  owner's chosen words into a question, and named a reversed choice as a
+  builder's pick, never the owner's.
+
+### Turn the rule into checks with two halves
+
+- **Taught:** the accepted answer stated its rule as "nothing lost" and
+  "nothing leaks", and gave each half a check that a run could make, with the
+  variant that would fail it. A rule with no check is prose that nothing runs.
