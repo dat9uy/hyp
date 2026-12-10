@@ -209,14 +209,14 @@ func isStore(dir string) bool {
 func (k *K) storeBlocks(b *blocks, act bool) bool {
 	ok := true
 	if !k.StoreSet {
-		b.add(blocked("Store set", "store/2", "HYP_STORE is not set"))
+		b.add(blocked("Store set", "store/1", "HYP_STORE is not set"))
 		ok = false
 	}
 	if act && k.Actor == "" {
 		b.add(blocked("Actor set", "actors/1", "HYP_ACTOR is not set"))
 	}
 	if k.StoreSet && !isStore(k.Store) {
-		b.add(blocked("Store", "store/3", "%s holds no store", k.Store))
+		b.add(blocked("Store", "store/2", "%s holds no store", k.Store))
 		ok = false
 	}
 	return ok
@@ -892,10 +892,10 @@ func cmdGet(k *K, args []string) error {
 	}
 	h, n := resolve(a.pos[0], cands)
 	if n == 0 {
-		b.add(blocked("Ids", "kept/2", "%s names no kept build, kept hyp or example", a.pos[0]))
+		b.add(blocked("Ids", "kept", "%s names no kept build, kept hyp or example", a.pos[0]))
 	}
 	if n > 1 {
-		b.add(blocked("Ids", "kept/2", "%s names more than one", a.pos[0]))
+		b.add(blocked("Ids", "kept", "%s names more than one", a.pos[0]))
 	}
 	if err := b.err(); err != nil {
 		return err

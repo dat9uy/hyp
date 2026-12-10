@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/dat9uy/hyp/internal/model"
 )
 
 // command is one command of hyp. The acts run Checks in this order, and
@@ -52,7 +54,7 @@ func init() {
 			"hyp clone ./DIR", cmdClone},
 		{"init", "a read", nil, "makes a new store in a new folder, and writes no event in it; replies with nothing; reads no store",
 			"hyp init ./DIR", cmdInit},
-		{"spec", "a read", nil, "replies with this machine; with --exact, replies with the exact shape of each prints row; reads no store",
+		{"spec", "a read", nil, "replies with this machine; with --exact, replies with the exact shape of each trace and view row; reads no store",
 			"hyp spec [--exact]", cmdSpec},
 		{"help", "a read", nil, "replies with one usage row for each command",
 			"hyp help", cmdHelp},
@@ -185,6 +187,12 @@ func toList(act, from string) []string {
 	return out
 }
 
+// logs says what the store holds: the log of hyp-cli and what it keeps.
+var logs = [][2]string{
+	{"store", "the folder HYP_STORE names holds events, lists, kept builds and kept hyps"},
+	{"kept", "the store keeps H0 at each add, the landed build at each land, and the hyp of each owner call"},
+}
+
 var exits = [][2]string{
 	{"0", "done"},
 	{"1", "refused, when each block of the call is by a guard row with exit 1, a block that some store would not give"},
@@ -195,7 +203,7 @@ var exits = [][2]string{
 var rules = [][2]string{
 	{"reply", "hyp replies with only hashes, counts, its own words and the texts it was given, as given; never a clock value, a random value or a path it made"},
 	{"calls", "a call names a command that help shows; it gives the arguments and flags of that command's usage row"},
-	{"store", "the folder HYP_STORE names holds events, lists, kept builds and kept hyps; a command that reads the store needs HYP_STORE, and hyp has no default store; HYP_STORE, and the DIR of a take, name a store that hyp made, and hyp init ./DIR makes one; no file changes; take and clone carry results between stores"},
+	{"store", "a command that reads the store needs HYP_STORE, and hyp has no default store; HYP_STORE, and the DIR of a take, name a store that hyp made, and hyp init ./DIR makes one; no file changes; take and clone carry results between stores"},
 	{"builds", "a build is a folder, a kept build or a commit, named by the hash of its files and their modes; a folder build holds one file or more, and each is a regular file; a BUILD names one set of files: a folder and a commit of one name must hold the same files; only a BUILD that reads build=HASH names a kept build, in try, run and add --base, and no folder or commit is taken as one"},
 	{"examples", "each check gets its own verdict on the output; a see holds when its text is in the output as whole words, a never see when it is not, and a see only when the output is its text and one newline"},
 	{"words", "a word is a run of letters, digits, _ and -"},
@@ -223,55 +231,56 @@ var rules = [][2]string{
 	{"rows", "one event shows as one row in every read; the reply of a call holds the row of each event it wrote, and nothing else"},
 	{"points", "an example may name an owner call as its point; its run then finds the store right after that call at the point's path"},
 	{"when", "a read filters the events, computes the state, then filters the rows; --when ID keeps only the events of that call's list"},
-	{"kept", "the store keeps H0 at each add, the landed build at each land, and the hyp of each owner call; get gives each one back"},
+	{"kept", "get gives back each build and hyp that the store keeps"},
 	{"ready", "each ready row names its store as HYP_STORE=S, as given; in a clone, status offers only the acts of a runner"},
 	{"skip", "hyp skips each owner call that it cannot read, with every call of that call's Goal; a read replies with one past row for each call it skips, even when it is refused, and a skip alone exits 0; a skipped call is gone for every read and act"},
 }
 
-// prints holds one row for each shape of reply row. The first clause of a
-// row is the shape: row fills its slots, and exact gives its pattern. The
-// other clauses tell where the row prints.
-var prints = [][2]string{
-	{"add", "add ID: added NAME with H0 build=H hyp=H"},
-	{"place", "place ID: placed N in NAME hyp=H"},
-	{"withdraw", "withdraw ID: withdrew line-N/KEY from NAME hyp=H"},
-	{"result", "result ID: VERDICT NAME line-N/KEY pair=H check=H build=H judge=H: CHECK; VERDICT is met or failed"},
-	{"result-old", "result ID: VERDICT NAME line-N/KEY example=H build=H judge=H; for a result event that names its example, not its pair and check"},
-	{"land", "land ID: landed NAME on build=H hyp=H"},
-	{"close", "close ID: closed NAME hyp=H"},
-	{"tail", "tail: ROW; indented under an owner call in show and log, once for each event its tail names"},
-	{"example", "example ID: NAME line-N/KEY; indented under examples: in status, once for each key the Goal holds; in show, once for each key that holds the example, then the example's bytes"},
-	{"draft", "VERDICT draft line-N/KEY pair=H check=H build=H judge=H: CHECK; once for each check; VERDICT is met or failed"},
-	{"unchecked", "unchecked draft line-N/KEY pair=H build=H judge=H; for a draft with no check"},
-	{"output", "output: ROW; indented under a failed or unchecked draft, once for each row of its output"},
-	{"ready", "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # -> STATES; indented under allowed:, once for each act but land that status offers, with each state its act can lead to from the state"},
-	{"ready-land", "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # build=H -> STATES; indented under allowed:, once for each candidate when status offers land, with each state land can lead to from the state"},
-	{"when", "when: ID + N results, hyp=H"},
-	{"when-at", "when: ID, hyp=H; with --when"},
-	{"when-none", "when: no acts, hyp=H; on a store with no act"},
-	{"judge", "judge: hyp=H; in status, after when: the hyp of the last owner call, or the hyp that reads with no act"},
-	{"past-absent", "past ID: hyp=H: FILE is absent; after the other rows of a read, once for each call it skips"},
-	{"past-bad", "past ID: hyp=H: FILE does not decode; after the other rows of a read, once for each call it skips"},
-	{"overview", "NAME: STATE; in status, once for each Goal"},
-	{"no-goals", "no goals; in status, for a store with no Goal"},
-	{"goal", "goal NAME"},
-	{"state", "state: STATE"},
-	{"words", "words: TEXT"},
-	{"h0", "H0: build=H"},
-	{"last-land", "last land: build=H, N met, N failed; in status of one Goal, after H0, with this Goal's verdicts on that build"},
-	{"line", "line-N KIND: TEXT; once for each line of the Goal"},
-	{"examples", "examples:"},
-	{"events", "events:"},
-	{"allowed", "allowed:"},
-	{"allowed-none", "allowed: none; in status, when it offers no act"},
-	{"why", "why: TEXT; in show of a withdraw"},
-	{"refused", "refused: GUARD: TEXT; one for each block of a guard of exit 1"},
-	{"hyp", "hyp: GUARD: TEXT; one for each block of a guard of exit 2"},
-	{"fault", "hyp: TEXT; for a call that exits 3"},
-	{"spec", "KIND NAME: TEXT; once for each row of spec; after each block, with the rule row it breaks"},
-	{"exact", "exact NAME: SHAPE; in spec --exact, once for each prints row"},
-	{"usage", "hyp ARGS; in help, once for each command"},
-	{"version", "hyp H"},
+// prints holds one row for each shape of reply row, with its kind: trace
+// for a row that an act replies with, view for a row of a read. The first
+// clause of a row is the shape: row fills its slots, and exact gives its
+// pattern. The other clauses tell where the row prints.
+var prints = [][3]string{
+	{"trace", "add", "add ID: added NAME with H0 build=H hyp=H"},
+	{"trace", "place", "place ID: placed N in NAME hyp=H"},
+	{"trace", "withdraw", "withdraw ID: withdrew line-N/KEY from NAME hyp=H"},
+	{"trace", "result", "result ID: VERDICT NAME line-N/KEY pair=H check=H build=H judge=H: CHECK; VERDICT is met or failed"},
+	{"trace", "result-old", "result ID: VERDICT NAME line-N/KEY example=H build=H judge=H; for a result event that names its example, not its pair and check"},
+	{"trace", "land", "land ID: landed NAME on build=H hyp=H"},
+	{"trace", "close", "close ID: closed NAME hyp=H"},
+	{"view", "tail", "tail: ROW; indented under an owner call in show and log, once for each event its tail names"},
+	{"view", "example", "example ID: NAME line-N/KEY; indented under examples: in status, once for each key the Goal holds; in show, once for each key that holds the example, then the example's bytes"},
+	{"view", "draft", "VERDICT draft line-N/KEY pair=H check=H build=H judge=H: CHECK; once for each check; VERDICT is met or failed"},
+	{"view", "unchecked", "unchecked draft line-N/KEY pair=H build=H judge=H; for a draft with no check"},
+	{"view", "output", "output: ROW; indented under a failed or unchecked draft, once for each row of its output"},
+	{"view", "ready", "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # -> STATES; indented under allowed:, once for each act but land that status offers, with each state its act can lead to from the state"},
+	{"view", "ready-land", "HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # build=H -> STATES; indented under allowed:, once for each candidate when status offers land, with each state land can lead to from the state"},
+	{"view", "when", "when: ID + N results, hyp=H"},
+	{"view", "when-at", "when: ID, hyp=H; with --when"},
+	{"view", "when-none", "when: no acts, hyp=H; on a store with no act"},
+	{"view", "judge", "judge: hyp=H; in status, after when: the hyp of the last owner call, or the hyp that reads with no act"},
+	{"view", "past-absent", "past ID: hyp=H: FILE is absent; after the other rows of a read, once for each call it skips"},
+	{"view", "past-bad", "past ID: hyp=H: FILE does not decode; after the other rows of a read, once for each call it skips"},
+	{"view", "overview", "NAME: STATE; in status, once for each Goal"},
+	{"view", "no-goals", "no goals; in status, for a store with no Goal"},
+	{"view", "goal", "goal NAME"},
+	{"view", "state", "state: STATE"},
+	{"view", "words", "words: TEXT"},
+	{"view", "h0", "H0: build=H"},
+	{"view", "last-land", "last land: build=H, N met, N failed; in status of one Goal, after H0, with this Goal's verdicts on that build"},
+	{"view", "line", "line-N KIND: TEXT; once for each line of the Goal"},
+	{"view", "examples", "examples:"},
+	{"view", "events", "events:"},
+	{"view", "allowed", "allowed:"},
+	{"view", "allowed-none", "allowed: none; in status, when it offers no act"},
+	{"view", "why", "why: TEXT; in show of a withdraw"},
+	{"trace", "refused", "refused: GUARD: TEXT; one for each block of a guard of exit 1"},
+	{"trace", "hyp", "hyp: GUARD: TEXT; one for each block of a guard of exit 2"},
+	{"trace", "fault", "hyp: TEXT; for a call that exits 3"},
+	{"view", "spec", "KIND NAME: TEXT; once for each row of spec; after each block, with the rule row it breaks"},
+	{"view", "exact", "exact NAME: SHAPE; in spec --exact, once for each trace and view row"},
+	{"view", "usage", "hyp ARGS; in help, once for each command"},
+	{"view", "version", "hyp H"},
 }
 
 // slots maps each slot word of a shape to the pattern of its value: a hash
@@ -288,8 +297,8 @@ var wordRe = regexp.MustCompile(`[A-Za-z0-9_]+`)
 // shape gives the shape of the prints row NAME: its first clause.
 func shape(name string) string {
 	for _, p := range prints {
-		if p[0] == name {
-			s, _, _ := strings.Cut(p[1], "; ")
+		if p[1] == name {
+			s, _, _ := strings.Cut(p[2], "; ")
 			return s
 		}
 	}
@@ -358,16 +367,29 @@ func exact(name string) string {
 func Exact() string {
 	var b strings.Builder
 	for _, p := range prints {
-		b.WriteString(row("exact", p[0], exact(p[0])) + "\n")
+		b.WriteString(row("exact", p[1], exact(p[1])) + "\n")
 	}
 	return b.String()
 }
 
-// Spec is the text hyp spec prints. Each row holds one clause: a text of
-// clauses split by "; " gives one row for each, named NAME/N.
+// whoText gives the actor of an act as an offer row names it.
+func whoText(c *command) string {
+	if c.Who == "owner" {
+		return "the owner"
+	}
+	return c.Who
+}
+
+// Spec is the text hyp spec prints. Each row starts with a kind of the
+// model: the kind rows come first, then the rows of hyp-cli, with the rule
+// rows after the rows of the machine. Each row holds one clause: a text of clauses
+// split by "; " gives one row for each, named NAME/N.
 func Spec() string {
 	var b strings.Builder
 	line := func(kind, name, text string) {
+		if !model.Has(kind) {
+			panic("no kind " + kind)
+		}
 		parts := strings.Split(text, "; ")
 		if len(parts) == 1 {
 			b.WriteString(row("spec", kind, name, text) + "\n")
@@ -377,12 +399,53 @@ func Spec() string {
 			b.WriteString(row("spec", kind, fmt.Sprintf("%s/%d", name, i+1), p) + "\n")
 		}
 	}
+	for _, k := range model.Kinds {
+		line("kind", k.Name, k.Clause)
+	}
+	var acts, reads, anyActor []string
 	for _, c := range commands {
+		switch c.Who {
+		case "a read":
+			reads = append(reads, c.Name)
+			continue
+		case "any actor":
+			anyActor = append(anyActor, c.Name)
+		}
+		acts = append(acts, c.Name)
+	}
+	line("actor", "owner", "HYP_ACTOR is owner; takes "+strings.Join(acts, ", "))
+	line("actor", "runner", "HYP_ACTOR is any other name; takes "+strings.Join(anyActor, ", "))
+	for _, c := range commands {
+		if c.Who == "a read" {
+			continue
+		}
 		text := c.Who
 		if len(c.Checks) > 0 {
 			text += "; checks " + strings.Join(c.Checks, ", ")
 		}
-		line("command", c.Name, text+"; "+c.Does)
+		line("act", c.Name, text+"; "+c.Does)
+	}
+	for _, c := range commands {
+		if c.Who == "a read" {
+			line("call", c.Name, c.Usage+"; a read; "+c.Does)
+			continue
+		}
+		line("call", c.Name, c.Usage)
+	}
+	for _, s := range states {
+		if s[0] == stOpen {
+			continue // status shows one of the two states it holds
+		}
+		var offers []string
+		for _, c := range commands {
+			if c.Who != "a read" && len(toList(c.Name, s[0])) > 0 {
+				offers = append(offers, c.Name+" by "+whoText(c))
+			}
+		}
+		if len(offers) == 0 {
+			offers = []string{"no act"}
+		}
+		line("offer", s[0], strings.Join(offers, "; "))
 	}
 	for _, g := range guards {
 		line("guard", g.Name, fmt.Sprintf("%s, with exit %d", g.Blocks, g.Exit))
@@ -390,20 +453,30 @@ func Spec() string {
 	for _, e := range events {
 		line("event", e[0], e[1])
 	}
+	for _, l := range logs {
+		line("log", l[0], l[1])
+	}
 	for _, s := range states {
 		line("state", s[0], s[1])
 	}
 	for _, m := range Moves {
 		line("move", m.Name, m.Act+" from "+m.From+" to "+m.To)
 	}
-	for _, e := range exits {
-		line("exit", e[0], e[1])
-	}
 	for _, r := range rules {
 		line("rule", r[0], r[1])
 	}
 	for _, p := range prints {
-		line("prints", p[0], p[1])
+		if p[0] == "view" {
+			line("view", p[1], p[2])
+		}
+	}
+	for _, e := range exits {
+		line("reply", e[0], e[1])
+	}
+	for _, p := range prints {
+		if p[0] == "trace" {
+			line("trace", p[1], p[2])
+		}
 	}
 	return b.String()
 }
