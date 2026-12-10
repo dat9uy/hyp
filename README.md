@@ -138,11 +138,11 @@ The output is the rows of the look, then a row `exit N` with its exit code. A do
 ### How a Goal runs
 
 ```sh
-hyp init ./store            # once: make a new store, with no event in it
+HYP_ACTOR=owner hyp init ./store # once: make a new store, with no event in it
 export HYP_STORE=$PWD/store # the store; hyp has no default store
 
 # 1. Write the examples into ex/, then see each verdict on H0. try writes nothing.
-hyp try ex H0
+HYP_ACTOR=owner hyp try ex H0
 
 # 2. Rehearse the add in a scratch store, which hyp init makes and no one keeps.
 #    See "Before the add" below.
@@ -158,7 +158,7 @@ HYP_ACTOR=owner hyp add --base H0 --words "Say hi." \
 HYP_ACTOR=bot hyp run NAME b1
 
 # 5. Status shows the state, every event, and each act it allows as a command.
-hyp status NAME             # state: open has a candidate
+HYP_ACTOR=owner hyp status NAME # state: open has a candidate
 
 # 6. Land the candidate. The land runs nothing, and it keeps the build's bytes.
 HYP_ACTOR=owner hyp land NAME b1
@@ -227,7 +227,7 @@ A store is a folder that `hyp init ./DIR` makes. `HYP_STORE` names it, and hyp h
 - **Each owner call writes a list.** A list names the files present right after that call. `--when ID` makes a read keep only the events of that call's list.
 - **The store keeps the bytes that a later run needs.** It keeps H0 at each add, the landed build at each land, and the hyp of each owner call. `hyp get` gives each one back.
 - **Each call is by a hyp that an earlier owner call names.** The first call in a store may name a new hyp, and so may an owner call with `--new-hyp`. `hyp status` names the judge: the hyp of the last owner call.
-- **`HYP_ACTOR` names the actor.** The name `owner` is the owner, and any other name is a runner. No event stores the actor. The guard `Owner acts` refuses an owner act by a runner.
+- **`HYP_ACTOR` names the actor of every call, a read too.** The guard `Actor set` refuses a call with no `HYP_ACTOR`. The name `owner` is the owner, and any other name is a runner. No event stores the actor. The guard `Owner acts` refuses an owner act by a runner.
 - **A clone takes runs only.** `hyp clone` copies the store, and `hyp take` carries results from a clone back.
 - **A read skips each owner call that it cannot read.** It skips every call of that call's Goal with it. It replies with one `past` row for each call it skips, and a skip alone exits 0.
 
@@ -281,9 +281,9 @@ hyp needs Go 1.27.3 or later to build, and `/bin/sh` to run examples. It needs g
 ```sh
 git clone https://github.com/dat9uy/hyp && cd hyp
 CGO_ENABLED=0 go build -trimpath -buildvcs=false -o hyp ./cmd/hyp
-./hyp version    # hyp H, where H starts the sha256 of this binary
-./hyp help
-./hyp spec
+HYP_ACTOR=owner ./hyp version    # hyp H, where H starts the sha256 of this binary
+HYP_ACTOR=owner ./hyp help
+HYP_ACTOR=owner ./hyp spec
 ```
 
 The first act in a new store needs nothing more. When you act with a new hyp in a store that has acts, add `--new-hyp`.

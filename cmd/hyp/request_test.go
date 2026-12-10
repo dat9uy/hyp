@@ -51,7 +51,7 @@ func TestGoalRequest(t *testing.T) {
 	}
 	var cmds []string
 	for _, c := range codes {
-		if !(strings.HasPrefix(c, "hyp") || strings.HasPrefix(c, "./judge/hyp") || strings.HasPrefix(c, "HYP_STORE=")) {
+		if !(strings.HasPrefix(c, "hyp") || strings.HasPrefix(c, "./judge/hyp") || strings.HasPrefix(c, "HYP_STORE=") || strings.HasPrefix(c, "HYP_ACTOR=")) {
 			continue
 		}
 		if !strings.Contains(c, " ") { // a binary named alone is no command
