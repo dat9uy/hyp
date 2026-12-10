@@ -82,10 +82,10 @@ patch that makes it from H0.
    build of step 3 gives each other output, and step 5 shows them as one choice. An output
    that no one source change gives stays open to the owner as `N="words"` on that choice.
 
-   Then find the open Goals that this Goal touches. `HYP_STORE=~/.hyp ./judge/hyp status`
+   Then find the open Goals that this Goal touches. `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal ./judge/hyp status`
    names each open Goal. The reply of its `status NAME` has a row
    `example ID: NAME line-N/KEY` for each example. Get each one with
-   `HYP_STORE=~/.hyp ./judge/hyp get ID ./ex-ID`. Try it on H0 and on the trial build.
+   `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal ./judge/hyp get ID ./ex-ID`. Try it on H0 and on the trial build.
    Another verdict on the trial build, or another row apart from hashes and Goal names,
    shows a reply that both Goals change. Compare the rows too, because a gap example can
    fail on both builds. Also read each open Goal's lines for a reply that this Goal's

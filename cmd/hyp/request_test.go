@@ -98,13 +98,25 @@ func TestGoalRequest(t *testing.T) {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}
 
-	env := append(os.Environ(), "HOME="+home, "HYP_STORE="+store, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	sh := func(actor, line string) (string, error) {
+	// A command of the request runs with only what it names: the test sets no
+	// HYP_ variable for it, so a command that leaves out its actor or its store fails.
+	var env []string
+	for _, e := range os.Environ() {
+		if !strings.HasPrefix(e, "HYP_") {
+			env = append(env, e)
+		}
+	}
+	env = append(env, "HOME="+home, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	run := func(extra []string, line string) (string, error) {
 		c := exec.Command("/bin/sh", "-c", line)
 		c.Dir = work
-		c.Env = append(env, "HYP_ACTOR="+actor)
+		c.Env = append(append([]string{}, env...), extra...)
 		out, err := c.CombinedOutput()
 		return string(out), err
+	}
+	// sh sets up the toy Goal, which is no command of the request.
+	sh := func(actor, line string) (string, error) {
+		return run([]string{"HYP_STORE=" + store, "HYP_ACTOR=" + actor}, line)
 	}
 
 	if out, err := sh("owner", "hyp init "+store); err != nil {
@@ -153,7 +165,7 @@ func TestGoalRequest(t *testing.T) {
 			}
 		}
 		for _, line := range lines {
-			out, err := sh("builder", line)
+			out, err := run(nil, line)
 			if err != nil || refused.MatchString(out) {
 				t.Fatalf("the request's command fails: %s\nerr: %v\n%s", line, err, out)
 			}
