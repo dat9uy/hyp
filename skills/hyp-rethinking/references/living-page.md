@@ -184,8 +184,8 @@ Markdown, in this order. It has no data file. The page checks do not run on it.
    - List each want in the order it lands. Give the wants its `needs` names, and the
      reason for each need: what the later want reads or builds on.
    - Give the Goal name of each want that is added or landed, and its state.
-   - Name each two wants that this page orders, but that no `needs` orders. Ask the
-     owner whether a need joins them. Until the owner rules, a later round can take
+   - Name each pair of wants that this page orders, but that no `needs` orders. Ask
+     the owner whether a need joins them. Until the owner rules, a later round can take
      them in either order.
 6. What was not verified.
 7. What is left open, and who set it aside.
