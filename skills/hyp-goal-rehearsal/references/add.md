@@ -171,7 +171,7 @@ patch that makes it from H0.
    commit, so H0 is another build. `rehearse.py scratch --list FILE` adds the Goal in a new
    store as `owner`, runs the trial build and each switched build, reads status, and
    deletes the store. When an example has a point, give `--store ~/.hyp`. The scratch
-   store then starts as a copy. Its reads reply with a row of the view row `past-absent` or `past-bad` for each act that the
+   store then starts as a copy. Its reads reply with a row of the reply row `past-absent` or `past-bad` for each act that the
    judge skips. An add by a hyp that no owner call names needs `--new-hyp`, unless it is the
    store's first act. Give `scratch` the same flags as the owner's add. Each `break` entry of
    the list names its line. When its build fails a check of another line, the scratch names

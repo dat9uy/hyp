@@ -52,20 +52,20 @@ Read another flow's file only for a step that the first file names.
   stands, never a summary of it.
 - **The entry call** is `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal hyp status`, or with NAME
   after `status`. It is the one call that this skill spells. Each other call is an offer
-  under `allowed:` in its reply. Take the offer, and put your own values where it holds a
+  under `offer allowed:` in its reply, after the act's name. Take the offer, and put your own values where it holds a
   word in capitals. You are the actor `rehearsal`, never `owner`. So take only the offers
   of reads in `~/.hyp`, and never an act of the owner.
 - **Get the judge first.** Build a hyp from `main` with the first command under "Build and
   test" in `AGENTS.md`, and make the entry call with it. Call `get` with the hash of its
-  `judge:` row into `./judge`: that is the hyp of the last owner call. When the reply
-  holds the view row `when-none`, this hyp reads no call of the store, and the `judge:`
+  `state judge:` row into `./judge`: that is the hyp of the last owner call. When the reply
+  holds the reply row `when-none`, this hyp reads no call of the store, and the `state judge:`
   row names the hyp you built. Copy it to `./judge/hyp`. Every step runs `./judge/hyp`,
   and the owner's acts use that same binary.
 - **After a land, in a Goal on hyp.** The landed build can make a new hyp. Take the `log`
-  offer, and find the last land among its owner calls, apart from the view rows `past-absent` and `past-bad`. A later
+  offer, and find the last land among its owner calls, apart from the reply rows `past-absent` and `past-bad`. A later
   act, such as a close, does not hide it. Call `get` with its `build=B` into `./landed`. In that folder, run the first command under "Build and test" with
   `-o ../judge/hyp`, so that the folder stays build B. This hyp is the judge. When no
-  owner call of the log has its hash as `hyp=H`, no owner call names it yet. The `when:`
+  owner call of the log has its hash as `hyp=H`, no owner call names it yet. The `state when:`
   row names only the hyp that reads the log, not a call. Then the first owner call by it
   in each store takes `--new-hyp`. This holds for the scratch add, the place on a copy,
   and each owner call.
@@ -136,13 +136,13 @@ Each rule below is the owner's. Do not drop or weaken one.
   variant changes one row of the app's spec". A choice is one numbered input on the picks
   page. It holds the outputs of `build`, of each switched build that answers its question
   otherwise, and of H0. The last land is the newest land after the Goal's add, or H0
-  with no such land. The `last land:` row of `status NAME` names its build. When a land
+  with no such land. The `state last-land:` row of `status NAME` names its build. When a land
   follows the add, it is the land that "After a land" finds, so `./landed` holds its build. Step
   2 of "Run a Goal with /goal" in AGENTS.md runs that build, so status holds the Goal's
   verdicts on it. "Pair" means only the do + look pair, as `pair=H` shows it. Do not use
   "demo".
-- **The words of a reply.** A call is an act or a read. Its reply holds rows: an act's
-  reply is its trace, and a read's reply is a view. A row ends at a newline. The form of a
+- **The words of a reply.** A call is an act or a read. Its reply holds rows, and each
+  row starts with its kind. A row ends at a newline. The form of a
   row is its shape. "Line" means only a Goal's line. Do not write `print` for a reply.
 
 ## What a check is, and what reaches the owner

@@ -70,12 +70,9 @@ The model has one list of kinds, the same in every app. Each app states them in 
 | log | the events of an app, in order |
 | state | what the machine calculates from the log |
 | move | a path from one state to a state, the same state or another; acts share it; an accepted call takes one move of its act, and a refused call takes none |
-| view | the rows that a read replies with |
-| reply | what one call gives back, with its exit code |
-| trace | the reply of one call: the call, its move, and each event it wrote or each block |
 | kind | the name of one of these kinds |
 
-Each row of `hyp spec` starts with the kind that it fills. So `hyp spec` is the map from each kind to hyp-cli's words, and no other file holds it.
+Each row of `hyp spec` starts with the kind that it fills, and so does each row of every other reply. So `hyp spec` is the map from each kind to hyp-cli's words, and no other file holds it.
 
 ### Two implementations of the model
 
@@ -101,7 +98,7 @@ HYP_ACTOR=owner ./hyp init ./store
 HYP_STORE=$PWD/store HYP_ACTOR=owner ./hyp status
 ```
 
-These are the only calls that this page spells. The reply of `hyp status` ends with `allowed:`, and each row under it is a call that hyp offers you now, spelled in full. Take an offer, put your own values where it holds a word in capitals, and call `hyp status` again to see the next offers.
+These are the only calls that this page spells. The reply of `hyp status` ends with its `offer` rows, and each row under `offer allowed:` gives a call that hyp offers you now, spelled in full after the act's name. Take an offer, put your own values where it holds a word in capitals, and call `hyp status` again to see the next offers.
 
 ### Read the machine
 
@@ -110,7 +107,7 @@ These are the only calls that this page spells. The reply of `hyp status` ends w
 - The `actor` rows say who takes which act. The `act` rows give each act's checks, what it writes and its moves. The `call` rows give each usage.
 - The `offer` rows give the acts of each state. The `state` and `move` rows give each state and each path between states.
 - The `guard` rows give each block, with its exit code. The `rule` rows are the rules that hyp keeps true, such as rule `kinds`: each check of a gap example fails on H0.
-- The `event` and `log` rows say what the store keeps. The `view`, `reply` and `trace` rows give the shape of each reply. `hyp spec --exact` gives each shape exactly.
+- The `event` and `log` rows say what the store keeps. The last `rule` rows give each exit code and the shape of each reply row. `hyp spec --exact` gives each shape exactly.
 
 ### A Goal
 
@@ -213,7 +210,7 @@ The two tools use some words with other meanings. This section says "X in Oracle
 | gap | owned behaviour that no law judges | a `gap` line: false on H0 |
 | check | code that compares a trace with the model | `see`, `never see` or `see only` |
 | judge | in its bug-search benchmark, an LLM that classifies repros | the hyp that runs the examples and compares |
-| trace | the observations of one history | the reply of one call |
+| trace | the observations of one history | no word; the reply of one call |
 | model | the code that gives the expected result | the hyp model: the specification that each app implements |
 | verdict | `pass` or `violation` of one history | `met` or `failed` of one check |
 

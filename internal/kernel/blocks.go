@@ -45,11 +45,7 @@ func (r *refusal) rows() []string {
 	sort.SliceStable(bs, func(i, j int) bool { return guardIndex(bs[i].guard) < guardIndex(bs[j].guard) })
 	var out []string
 	for _, b := range bs {
-		shape := "refused"
-		if guardOf(b.guard).Exit == 2 {
-			shape = "hyp"
-		}
-		out = append(out, row(shape, b.label, b.text), row("spec", "rule", b.rule, ruleText(b.rule)))
+		out = append(out, row("block", b.label, b.text), row("spec", "rule", b.rule, ruleText(b.rule)))
 	}
 	return out
 }
@@ -59,8 +55,8 @@ func blocked(guard, rule, format string, a ...any) error {
 	return &refusal{[]block{{guard, guard, fmt.Sprintf(format, a...), rule}}}
 }
 
-// formBlock gives a refusal of one Form block. Its row starts with form:,
-// as the examples folder's own words do.
+// formBlock gives a refusal of one Form block. Its row names form, as the
+// examples folder's own words do.
 func formBlock(rule, format string, a ...any) error {
 	return &refusal{[]block{{"Form", "form", fmt.Sprintf(format, a...), rule}}}
 }

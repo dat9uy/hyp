@@ -7,7 +7,7 @@ This file is the instruction of an actor who changes hyp. It holds steps, names 
 - **NAME** is the Goal that you build. The owner gives it.
 - **RUNNER** is your own actor name. Pick one name and keep it for the Goal. It is never `owner`.
 - **The entry call** is `HYP_STORE=~/.hyp HYP_ACTOR=RUNNER hyp status NAME`. It is the one call that this file spells.
-- **An offer** is a row under `allowed:` in the reply of the entry call. "Take the `try` offer" means: copy the row that calls `hyp try`, put your own values where it holds a word in capitals, and run it.
+- **An offer** is an `offer` row under `offer allowed:` in the reply of the entry call. "Take the `try` offer" means: copy the call after `offer try:`, put your own values where it holds a word in capitals, and run it.
 - **hyp** is the `./hyp` that the first command under "Build and test" writes, until you have `./judge/hyp`. Then use `./judge/hyp` in each offer.
 
 ## Each change is a Goal
@@ -29,8 +29,8 @@ Each step uses what the steps before it made.
 1. **Start from `origin`.** Run `git fetch origin`. Make a new worktree with `git worktree add --detach PATH origin/main`, at a path under `.claude/worktrees/` that does not exist yet. Work and run each command there. Never build on local `main`, on a local branch, or in a worktree that you did not make.
 2. **Read the Goal.** Run the first command under "Build and test". Make the entry call, and keep its reply.
    - Take the `spec` offer. Take the `show` offer and the `get` offer of each example. Git ignores each `./ex-ID` folder that a `get` writes.
-   - Get the judge: call `get` with the hash of the `judge:` row, into `./judge`. Never take the hash of the `when:` row: that hyp reads, and no owner call names it.
-   - The `last land:` row names B. When B is not H0 and the Goal has no result on B, call `get` with B into `./last-land`, and take the `run` offer with `./last-land`. Its verdicts show which checks the last land already meets.
+   - Get the judge: call `get` with the hash of the `state judge:` row, into `./judge`. Never take the hash of the `state when:` row: that hyp reads, and no owner call names it.
+   - The `state last-land:` row names B. When B is not H0 and the Goal has no result on B, call `get` with B into `./last-land`, and take the `run` offer with `./last-land`. Its verdicts show which checks the last land already meets.
 3. **A second round.** When `origin/feat/goal-NAME` exists, its pull request is open. Run `git checkout --detach origin/feat/goal-NAME`, then `git merge origin/main`. Read the pull request body first: it names the actor, the build and each variant. Use that actor name, and open no second pull request.
 4. **Try before you run.** Take the `try` offer with each `./ex-ID` folder and your build. While you work, your build may be the worktree folder. A try writes nothing. The examples that it shows as failed are your plan. Ask the owner nothing. Do not change an example, or bend the build around it. A check that you cannot meet stays failed, and you still run your commit, as step 5 says.
 5. **Run the commit that you push.** Run a commit, never the worktree folder: the folder also holds the files that git ignores, such as `./hyp`, and they make it another build (rule `builds`). Commit, and push with `git push origin HEAD:refs/heads/feat/goal-NAME`. Show the try of every example on that commit, and show that the commands under "Build and test" pass. Then take the `run` offer with that commit, such as `HEAD`. A verdict stays for good (rule `stable`), so run only a build that you mean to offer, or B. Push no commit after your last run.

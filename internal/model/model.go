@@ -9,7 +9,7 @@ type Kind struct {
 	Clause string
 }
 
-// Kinds lists the 14 kinds of the hyp model, in the order spec replies them.
+// Kinds lists the 11 kinds of the hyp model, in the order spec replies them.
 var Kinds = []Kind{
 	{"actor", "a party that takes acts"},
 	{"act", "an ability that an actor can take, with the moves that a call of it can take"},
@@ -21,9 +21,6 @@ var Kinds = []Kind{
 	{"log", "the events of an app, in order"},
 	{"state", "what the machine calculates from the log"},
 	{"move", "a path from one state to a state, the same state or another; acts share it; an accepted call takes one move of its act, and a refused call takes none"},
-	{"view", "the rows that a read replies with"},
-	{"reply", "what one call gives back, with its exit code"},
-	{"trace", "the reply of one call: the call, its move, and each event it wrote or each block"},
 	{"kind", "the name of one of these kinds"},
 }
 

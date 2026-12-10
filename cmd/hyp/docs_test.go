@@ -80,7 +80,7 @@ func TestDocsNameWhatHypStates(t *testing.T) {
 	guards := regexp.MustCompile("[Gg]uards? `([^`]+)`")
 	rows := regexp.MustCompile("`([a-z]+)` rows\\b")
 	quoted := regexp.MustCompile("`([a-z-]+)`")
-	viewRow := regexp.MustCompile("view row `([a-z-]+)`")
+	replyRow := regexp.MustCompile("reply rows? `([a-z-]+)`")
 	docs := []string{"README.md", "AGENTS.md"}
 	for _, pat := range []string{"skills/*/SKILL.md", "skills/*/references/*.md"} {
 		m, err := filepath.Glob("../../" + pat)
@@ -129,12 +129,12 @@ func TestDocsNameWhatHypStates(t *testing.T) {
 			check("guard", m[1], m[0])
 		}
 		for _, m := range rows.FindAllStringSubmatch(text, -1) {
-			if !names["view"][m[1]] { // a row of a reply, such as past
+			if !names["rule"]["row-"+m[1]] { // a row of a reply, such as past
 				check("kind", m[1], m[0])
 			}
 		}
-		for _, m := range viewRow.FindAllStringSubmatch(text, -1) {
-			check("view", m[1], m[0])
+		for _, m := range replyRow.FindAllStringSubmatch(text, -1) {
+			check("rule", "row-"+m[1], m[0])
 		}
 	}
 }
