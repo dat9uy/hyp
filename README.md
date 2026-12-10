@@ -14,17 +14,16 @@ hyp takes the word "done" from the agent and gives it to your examples. It keeps
 
 ## The hyp model
 
-The hyp model is the shape of an app that hyp can drive. hyp-cli, the `hyp` command, is one app that follows it. The model does not depend on any one app.
+The hyp model is one shape for an app: a log, a machine and representations. hyp-cli, the `hyp` command, is one app that follows it. The model does not depend on any one app.
 
 ### What an app is
 
-- **An app is its store, its machine and its representations.** The store keeps events. The machine calculates state from the events. A representation, such as a command line, replies to a call.
+- **An app is its log, its machine and its representations.** The log keeps the app's events, in order. The machine calculates state from the log. A representation, such as a command line, replies to a call. "Store" is a word of hyp-cli, not of the model.
 - **An app has a functional core and an imperative shell.** The core returns the events and the reply of a call as values. The shell then writes the events, writes the reply, and exits.
 - **An actor's instructions are no part of the app.** A skill or a prompt tells an actor what to do. What the actor makes enters the app only as the content of a call. The app keeps that content as given.
 - **An act is an ability, and a call produces.** An act with no call produces nothing. A call of an act gives a reply, and it can write events.
-- **A refused call stores nothing.** Its reply shows each block. A want that cares about a refusal names it as an event of its app.
+- **A refused call stores nothing.** Its reply shows each block. A refusal that must be kept is an event of its app.
 - **A result that can differ between two runs is stored at its first run.** The app keeps that event for good.
-- **A description counts only when hyp runs the product.** hyp compares the rows of the product's replies. A model that nothing runs can drift from the code, and nothing fails.
 - **An app states its own words through its own commands.** `hyp spec` is the first instance. No terms file holds them.
 
 ### The kinds
@@ -40,7 +39,7 @@ The model has one list of kinds, the same in every app. Each app shows its own w
 | guard | a condition that blocks a call | the `guard` rows |
 | rule | a statement that the app keeps true | the `rule` rows |
 | event | a fact that a call writes, kept for good | the `event` rows |
-| log | the events in the store's order | the `events:` rows of `hyp status`; `hyp log` shows the owner calls in order |
+| log | the events of an app, in order | the `events:` rows of `hyp status`; `hyp log` shows the owner calls in order |
 | state | what the machine calculates from the log | the `state` rows |
 | move | an act from one state to the states it can lead to | the `move` rows |
 | view | the rows that a read replies with | the `prints` rows in the replies of `status`, `log`, `show` and `spec` |
@@ -52,13 +51,14 @@ The model has one list of kinds, the same in every app. Each app shows its own w
 
 ### Two apps under the model
 
-- **hyp-cli** is the app in this repository. Its words are Goal, line, example, build, run, verdict and land. "Want" is a word of hyp-cli too: in hyp-cli a want has one form, a Goal.
-- **hyp-rethinking** is a second app under the model. It helps the owner rethink one concept and decide its items on pages. Its prototype is the skill [skills/hyp-rethinking](skills/hyp-rethinking): pages and Python scripts. It takes none of hyp-cli's words, and it never writes the hyp-cli store.
+- **hyp-cli** is the app in this repository. It is also the harness: a runner builds an app under its Goals, and hyp-cli measures each build. Its words are Goal, line, example, build, run, verdict, judge and land. They are no words of the model. "Want" is a word of hyp-cli too: in hyp-cli a want has one form, a Goal.
+- **A Goal on any app lives in a hyp-cli store.** "A Goal on X" is a Goal that measures builds of app X. The Goal is events of hyp-cli's log, and the log of app X holds no Goal.
+- **hyp-rethinking** is a second app under the model. It helps the owner rethink one concept and decide its items on pages. Its prototype is the skill [skills/hyp-rethinking](skills/hyp-rethinking): pages and Python scripts. It keeps a log of its own. It takes none of hyp-cli's words, and it never writes the hyp-cli store. A Goal on hyp-rethinking lives in a hyp-cli store, as each Goal does.
 - **The rehearsal is in hyp-cli's scope.** It turns an item of a hyp-rethinking page into a Goal. A page is scratch that ends at the rehearsal.
 
 ## hyp-cli
 
-hyp-cli is the `hyp` command. The words below are the words of `hyp spec`, which shows the machine as the code acts on it. When this page differs from `hyp spec`, `hyp spec` wins.
+hyp is the command of hyp-cli. A hyp is one binary of it. The words below are the words of `hyp spec`, which shows the machine as the code acts on it. When this page differs from `hyp spec`, `hyp spec` wins.
 
 ### The rules hyp follows
 
@@ -66,6 +66,7 @@ hyp-cli is the `hyp` command. The words below are the words of `hyp spec`, which
 - **An example counts only if it can fail.** Guard `Kind` blocks an add where a check of a gap example is met on H0. It also blocks an add where a check of a keep example fails on H0. Guard `Goal kind` does the same at a place, on the Goal's last land.
 - **A verdict is a fixed compare.** Each check of an example gets its own verdict on the output. Nobody reads the output to decide.
 - **A check gets one verdict on one build by one judge.** The judge is the hyp that runs and compares. hyp stores the verdict for good. Guard `Stable` blocks a second verdict for the same check, build and judge.
+- **A description counts only when hyp runs the build.** hyp compares the rows of the build's replies. A model that nothing runs can drift from the code, and nothing fails.
 - **hyp calculates every state.** A Goal's state comes from its stored events. No command sets a state.
 - **Only the owner changes the want.** Only the owner adds, places, withdraws, lands and closes. A runner runs builds.
 - **hyp writes no git state.** It may read the bytes of a commit, and nothing more.
