@@ -108,6 +108,13 @@ calls two equal failures the same, such as `command not found` with `exit 127`.
    repeats an earlier value and the other shows a new one. A mark on such a value alone is
    no consequence. A row unlike its partner is marked whole. With fewer calls, the row of
    the choice stands out.
+
+   On a gap line, a check must fail on the last land. When `build` replies to the
+   choice's call as the last land does, a pick of `build` gives no gap check. Guard
+   Goal kind then refuses its place. So add one more call to the draft's look, on the
+   same line. The last land must lack its rows, such as a row that the line adds. The cut
+   then keeps one check that fails on the last land and holds the picked rows. A call
+   of another line makes a breaking build of that line fail this check too.
 2. **Run `rehearse.py choice`** once for each question. Write the calls into one script,
    because zsh does not split a variable into words. A rerun needs `--force`, because
    `choice` refuses an output file that exists. `pick` writes into that file too, so
