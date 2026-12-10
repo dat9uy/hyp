@@ -56,7 +56,7 @@ The model has one list of kinds, the same in every app. Each app shows its own w
 | offer | an act that the app offers to one actor | each row under `allowed:` in `hyp status` |
 | guard | a condition that blocks a call | the `guard` rows |
 | rule | a statement that the app keeps true | the `rule` rows |
-| event | a fact that a call writes, kept for good | the `event` rows |
+| event | what the app's program cannot compute: what an actor gave in a call, or what the app observed from the world. A value that a program computes from events is no event | the `event` rows |
 | log | the events of an app, in order | the events of a store. The read `hyp log` shows only the owner calls, so it is a view, not the log |
 | state | what the machine calculates from the log | the `state` rows |
 | move | an act from one state to the states it can lead to | the `move` rows |
