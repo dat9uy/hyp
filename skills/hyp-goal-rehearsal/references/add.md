@@ -128,7 +128,27 @@ patch that makes it from H0.
    builder. Write no breaking build for it, because a check written from your reading only
    tests your reading. List it under `free`, with why. The checks page shows it, so the
    owner can cut its words out of a check. List a part with no check yet under `unchecked`.
-4. **Cut the checks.** Run `rehearse.py cut --list FILE`, with `--guard line-N` for each
+4. **Cut the checks and rehearse the add with the `rehearse` offer.** Take it from the
+   root of the app's repository, with H0 as `--base` and a commit hash. Give it each probe
+   folder, the trial build as BUILD and each switched build as SWITCHED. It tries, cuts,
+   gives each build its part and adds the Goal in a scratch store, by rules rehearse/1 to
+   rehearse/4 of `hyp spec`. Each `state stop` row of its reply is a stop:
+   - `stop keep`: the build is an output that the words leave open. Give it a choice at
+     step 5, or move it to `break` and grow the probe until a check fails on it.
+   - `stop lines`: the build breaks more than one line. Show the row, as `SKILL.md` says
+     for `failed outside its line:`.
+   - `stop no-check`: grow the probe of that line until it gets a check.
+   - `stop refused` and `stop lands`: show the row, as `SKILL.md` says.
+
+   Its `state cut` rows are the checks. Show them to the owner in place of the checks
+   page, and its last row as the add command of step 7. Cut again into a new folder
+   after each change.
+
+   The offer does not carry three cases: an example with a point, a guard line, and a
+   relation example whose members H0 already meets in part. For them, use the program's
+   cut below and the scratch of step 6.
+
+   **The program's cut.** Run `rehearse.py cut --list FILE`, with `--guard line-N` for each
    guard line. It tries each probe on every build, and splits each reply at its
    `$ COMMAND` rows.
    - On a gap line, each call whose rows differ on H0 gets one check, by rules cut/1 to
@@ -179,7 +199,8 @@ patch that makes it from H0.
    `break`. Give it the line of its draft and the part that the pick decides. Under
    `keep`, the cut would drop the picked rows from each check. Run `switch --list` again,
    since each switched build is a copy. Then cut again.
-6. **Rehearse the add in a scratch store.** Run it from the root of the app's repository,
+6. **Rehearse the add in a scratch store**, after the program's cut. The `rehearse` offer
+   did this at step 4. Run it from the root of the app's repository,
    with the base as a commit hash. From a subfolder, hyp reads only that subfolder of a
    commit, so H0 is another build. Run `rehearse.py scratch --list FILE`. When an example
    has a point, give `--store ~/.hyp`. The scratch store then starts as a copy. Give
