@@ -38,6 +38,8 @@ A sentence that crosses the two layers names both: "the store of hyp-cli impleme
 
 - **An app is its log, its machine and its representations.** The log keeps the app's events, in order. A representation, such as a command line, replies to a call. "Store" is a word of hyp-cli, not of the model.
 - **The machine has two parts.** Its acts come before the log: they say which calls an actor can make and what a call can take in. Its fold comes after the log: it calculates state, guards and offers from events, and writes nothing back. A change of the acts changes only later calls. A change of the fold reads the same log in a new way.
+- **A program is one version of an app's machine.** Each kept event and each state row names its program. Two programs can calculate two states from one log.
+- **The machine calculates one state for each subject that events name.** A move joins two states of one subject.
 - **The parts make one loop.** An actor takes an offer as a call of an act. The call keeps events in the log. The fold calculates state from the log, and the state gives the next offers.
 
 ```mermaid
