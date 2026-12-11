@@ -51,7 +51,7 @@ These are the owner's steps, not the builder's.
 
 - `cmd/hyp` and `internal/`: the kernel. `internal/kernel` holds the store, the acts and the machine. `internal/example` reads examples and gives verdicts. `internal/files` reads the bytes of a build.
 - `bootstrap/`: the examples and the gate of the first Goal, `kernel`. They are its record, so do not edit them. The store holds the same examples.
-- `skills/hyp-bayes-thinking` and `skills/hyp-rethinking`: design lenses that the owner uses. A builder does not load them.
+- `skills/hyp-model-thinking` and `skills/hyp-rethinking`: design lenses that the owner uses. A builder does not load them.
 - `skills/hyp-goal-rehearsal`: the rehearsal of an add or a place. The agent who drafts a Goal with the owner loads it before the add or the place. A `/goal` builder does not load it.
 - `plans/`: local plans, pages and reports. Git ignores this folder.
 - The `v2` branch holds hyp v2, a different model. Take no rule from it.
