@@ -27,11 +27,11 @@ Get them first.
    offer of each example of the Goal. Then the reply of the `try` offer with each `./ex-ID`
    and `./cand` must name the build that the body names.
 3. **Each switched build**, in a folder with its name. With `#N`, it is `build` with the
-   change that the body gives it. Make a change of one place with `rehearse.py switch`,
+   change that the body gives it. Make a change of one place with the `switch` offer,
    and a larger change by hand. Without `#N`, make the variants of `SKILL.md`, "A variant
-   changes one row of the app's spec". Run `rehearse.py scratch` with them. A variant
+   changes one row of the app's spec". Take the `scratch` offer with them. A variant
    with no land row is pinned. A land row that names a variant
-   marks a choice. Write a draft of each example of the Goal with `rehearse.py probe`, from
+   marks a choice. Write a draft of each example of the Goal with the `probe` offer, from
    its `do` steps and its look. Run `rehearse.py choice` with each draft, with `--spec DIR`,
    and with `--checks ./ex-ID` for each example of the Goal. The spec rows must differ in
    the variant's row only. The first draft with a count above 0 gives the call of the
@@ -56,7 +56,7 @@ The source change comes under them. Another switched build starts at its call.
 
 A switched build can change what the app does while the app's own words read the same.
 Such a build is no variant. A run must show this, so give `choice` a spec look with
-`--spec DIR`. DIR holds a probe from `rehearse.py probe`, whose look reads the app's own
+`--spec DIR`. DIR holds a probe from the `probe` offer, whose look reads the app's own
 words. Its `do` steps make the app, as the `do` steps of the Goal's examples do. Its look
 calls that app, such as `echo '$ hyp spec'; ./hyp spec`. `choice` tries it on `build` and on
 the switched build. The page then states whether that reply is the same on both builds,
@@ -69,13 +69,13 @@ calls two equal failures the same, such as `command not found` with `exit 127`.
    step 3 of "The builds" whose call moves. With `#N`, start from the choice's draft in the
    body, under the line it names. When the body quotes the app's rows for the choice,
    start from them too. When the body gives only prose or no line, write the draft with
-   `rehearse.py probe`, and name the line you chose. Take its inputs and `do` steps from
+   the `probe` offer, and name the line you chose. Take its inputs and `do` steps from
    the Goal's examples. Its words state no output, because the look shows it.
 
    A choice of the body can be a check that failed in the run. It names the example's key
    and its check, with the try output of `build` and of the build of the last land. With
    no land after the add, H0 takes its place. It has no switched build. Write its draft
-   with `rehearse.py probe`, from the `do` steps and the look of that example. A pick
+   with the `probe` offer, from the `do` steps and the look of that example. A pick
    `build` takes the reply of `build` as a new check, as `references/place.md` says. Until
    a place and a withdraw replace the example, its check stands.
 

@@ -50,7 +50,7 @@ its source change.
 ## Write and cut the examples
 
 5. **Write each example** from one pick, one hit, or a finer case of a coarse line, with
-   the owner's words. Write its look with `rehearse.py probe --key line-N/NAME`.
+   the owner's words. Write its look with the `probe` offer and `--key line-N/NAME`.
 6. **Cut its checks**, as step 4 of `references/add.md`, "Cut the checks", says. The
    folded trial build is `--trial`. On a gap line, H0 breaks each call that it replies to
    otherwise. For each choice, each build with another output of that choice is also a
@@ -104,7 +104,7 @@ its source change.
     ```
 
 When a line must change, the owner closes the Goal and adds a new one with `--after` the
-old add. `rehearse.py scratch` has no `--after`: rehearse that add by hand on a copy.
+old add. The `scratch` offer has no `--after`: rehearse that add by hand on a copy.
 
 ## Done when
 

@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. Members of a relation that H0 meets become guard checks. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.30.1
+  version: 0.31.0
 ---
 
 # Goal rehearsal
@@ -79,7 +79,7 @@ Each rule below is the owner's. Do not drop or weaken one.
   such a question waits until the trial build exists. In chat, ask only which want to
   rehearse, and show only a stop of "When to stop and show the owner".
 - **One rule cuts each check, and the owner may edit it.** You write only how to look (`do`,
-  `look`), never what to see. `rehearse.py cut` cuts each check from real replies. The
+  `look`), never what to see. The cut cuts each check from real replies. The
   owner reads the checks and may edit or remove any of them.
 - **H0 is the breaking build of each gap line**, as rule cut/3 of `hyp spec` cuts it.
   Breaking builds of the trial build are optional there.

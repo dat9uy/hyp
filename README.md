@@ -64,7 +64,7 @@ flowchart LR
 - **A step that must give two actors the same result is a call of the app.** It is no step of an instruction.
 - **Text that a later call or another actor reads is a view or an event of the app.** An actor carries it as given.
 
-So an instruction holds four things: the actor's name, one entry call, the names of acts and rows as the app states them, and the order of the steps. When a build changes the app, the instruction stays true, or it names an act or a row that the app no longer states. The gate of this repository checks both.
+So an instruction holds five things: the actor's name, one entry call, the names of acts and rows as the app states them, the order of the steps, and how to make the content of a call. When a build changes the app, the instruction stays true, or it names an act or a row that the app no longer states. The gate of this repository checks both.
 
 ### The kinds
 

@@ -26,8 +26,8 @@ patch that makes it from H0.
    that H0 lacks is a gap line; a part that H0 already does is a guard line. Sort each
    fact of a part, not only the part. A part with a fact that H0 lacks and a fact that H0
    shows becomes two lines, a gap line and a guard line, before the first probe. The owner
-   keeps or edits each line. Then write one probe for each line with `rehearse.py probe
-   DIR --key line-N/NAME`: its inputs, its `do` steps and one `look`, and no check. A `do`
+   keeps or edits each line. Then write one probe for each line with the `probe` offer and
+   `--key line-N/NAME`, or with `rehearse.py probe --input` when it takes a file: its inputs, its `do` steps and one `look`, and no check. A `do`
    step sets up a state, such as an add before a status. A probe needs no `do` when its
    `look` alone shows the line. The `look` makes one call for each part of the line. It
    shows each thing the line names: an exit code, a refusal, two hashes that must be
@@ -81,7 +81,7 @@ patch that makes it from H0.
    makes a call whose reply holds a row that only that want made. Try it on H0. When the
    reply of H0 lacks that row, stop and show the try: that want has not landed.
 2. **Write a trial build** when no build replies as the Goal wants yet. Try each probe on
-   it and on H0 with `rehearse.py try`. Save the reply of each try in the scratch folder,
+   it and on H0 with the `try` offer. Save the reply of each try in the scratch folder,
    such as with `| tee try1.out`. Keep the trial build so that one saved file makes it
    again from a fresh copy of H0, such as `diff -ruN h0 trial > trial.patch` and
    `patch -p1`. A reset, and each fold of picks, then starts from H0. Stop at the first
@@ -217,12 +217,12 @@ picks, hits and finer examples to `references/place.md`.
 
 ## Done when
 
-- The last `rehearse.py cut` gave `mismatches: none`, and named no line or breaking build
+- The last cut of step 4 gave `mismatches: none`, and named no line or breaking build
   that no check fails on.
 - Each gap line has a check for each call that its parts name. Each part of a guard line
   has a breaking build. Otherwise your message lists the part as free for the builder or
   not checked.
-- The last `rehearse.py scratch` ran from the repository root, gave no refusal, and gave
+- The last scratch of step 6 ran from the repository root, gave no refusal, and gave
   one land row: the trial build's. It exited 0, or the owner saw each row of its
   `failed outside its line:` block before the add.
 - Each guard line has a switched build of H0 that a guard example fails, or the owner saw
