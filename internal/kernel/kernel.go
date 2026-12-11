@@ -26,9 +26,10 @@ type Hyp struct {
 	Bytes func() ([]byte, error)
 }
 
-// Runner runs one example on a build and gives its output. setup, when not
-// nil, puts the example's point under the given folder.
-type Runner func(set files.Set, ex *example.Example, setup func(dir string) error) ([]byte, error)
+// Runner runs one example on a build and gives what each of its steps
+// observed: each do step, then the look. setup, when not nil, puts the
+// example's point under the given folder.
+type Runner func(set files.Set, ex *example.Example, setup func(dir string) error) ([]Step, error)
 
 // K is one run of hyp, with what it reads from its environment.
 type K struct {
@@ -324,10 +325,9 @@ func parseUsage(b *blocks, name string, args, valued []string, min, max int) (*a
 // RunSh runs one example as the spec states: a new folder with the build's
 // files and the inputs, then each do step and the look, each through
 // /bin/sh -c, with an empty stdin, one stream for stdout and stderr, and no
-// HYP_ variable. A do step that exits 0 adds nothing to the output; one that
-// exits other than 0 adds its lines and its exit code. The look adds its
-// lines and its exit code last.
-func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]byte, error) {
+// HYP_ variable. It gives the exit code and the output of each step; the
+// output that the checks read comes from them by rule output.
+func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]Step, error) {
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		return nil, envFail("sh is missing")
 	}
@@ -363,23 +363,15 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 	if env == nil {
 		env = []string{}
 	}
-	var out []byte
-	for _, s := range ex.Do {
+	var steps []Step
+	for _, s := range append(append([]string{}, ex.Do...), ex.Look) {
 		b, code, err := runStep(w, env, s)
 		if err != nil {
 			return nil, err
 		}
-		if code != 0 {
-			out = append(out, b...)
-			out = append(out, fmt.Sprintf("exit %d\n", code)...)
-		}
+		steps = append(steps, Step{Exit: code, Output: string(b)})
 	}
-	b, code, err := runStep(w, env, ex.Look)
-	if err != nil {
-		return nil, err
-	}
-	out = append(out, b...)
-	return append(out, fmt.Sprintf("exit %d\n", code)...), nil
+	return steps, nil
 }
 
 // runStep runs one line through /bin/sh -c in dir, and gives its output,
@@ -542,8 +534,9 @@ func (s *Store) keptBuild(h string) (files.Set, error) {
 	return set, nil
 }
 
-// runOne runs one example on a build. A point is read from st.
-func (k *K) runOne(set files.Set, x *example.Example, st func() (*Store, error)) ([]byte, error) {
+// runOne runs one example on a build, and gives its steps. A point is read
+// from st.
+func (k *K) runOne(set files.Set, x *example.Example, st func() (*Store, error)) ([]Step, error) {
 	var setup func(string) error
 	if x.Point != nil {
 		var b blocks
@@ -670,6 +663,12 @@ func (k *K) judgeLine(v *View) string {
 	return row("judge", short(h))
 }
 
+// verdictRow is the row of one verdict that the hyp that reads computes.
+func (k *K) verdictRow(name string, v verdict) string {
+	n, key := keyRow(v.Key)
+	return row("verdict", v.word(), name, n, key, short(v.Pair), short(v.Check.Hash()), short(v.Build), short(k.Self.Hash), escapeCheck(v.Check.String()))
+}
+
 func (k *K) printTail(st *Store, e *Event) {
 	for _, id := range e.Tail {
 		if t := st.Events[id]; t != nil {
@@ -745,10 +744,14 @@ func (k *K) printGoal(st *Store, v *View, g *Goal) {
 	for _, e := range g.Acts {
 		k.println("  " + lineOf(e))
 	}
-	for _, r := range g.Results {
+	for _, r := range g.Runs {
 		if g.holds(r) {
 			k.println("  " + lineOf(r))
 		}
+	}
+	k.println(row("verdicts"))
+	for _, vd := range g.Verdicts() {
+		k.println("  " + k.verdictRow(g.Name, vd))
 	}
 	if v.Fixed {
 		return
@@ -955,21 +958,22 @@ func cmdShow(k *K, args []string) error {
 		if e.Kind == "withdraw" {
 			n, kk := keyRow(e.Key)
 			k.println(row("example", short(e.Example), e.Name, n, kk))
-			var rs []*Event
-			var ex *example.Example
 			if g := gs[e.Name]; g != nil {
-				ex = g.Ex[e.Example]
-			}
-			for _, r := range v.Events {
-				if r.Kind == "result" && r.Name == e.Name && r.Key == e.Key && checkIndex(ex, r) >= 0 {
-					rs = append(rs, r)
+				for _, vd := range verdictsOf(e.Key, g.Ex[e.Example], g.Runs, g.H0) {
+					k.println(k.verdictRow(e.Name, vd))
 				}
 			}
-			sortResults(rs, gs)
-			for _, r := range rs {
-				k.println(lineOf(r))
-			}
 			k.println(row("why", e.Why))
+		}
+		if e.Kind == "run" {
+			for i, sp := range e.Steps {
+				k.println(row("step", strconv.Itoa(i+1), strconv.Itoa(sp.Exit)))
+				for _, ln := range strings.SplitAfter(sp.Output, "\n") {
+					if ln != "" {
+						k.println("  " + row("output", strings.TrimSuffix(ln, "\n")))
+					}
+				}
+			}
 		}
 		return trail
 	}
@@ -1146,7 +1150,7 @@ func cmdClone(k *K, args []string) error {
 		}
 		var ids []string
 		for id, e := range st.Events {
-			if e.Kind == "result" {
+			if !e.owner() {
 				ids = append(ids, id)
 			}
 		}
@@ -1259,12 +1263,13 @@ func cmdTry(k *K, args []string) error {
 	outs := map[string][]byte{} // by pair
 	for _, x := range exs {
 		pair := x.Ex.Pair()
-		b := outs[pair]
-		if b == nil {
-			b, err = k.runOne(set, x.Ex, getStore)
+		b, ok := outs[pair]
+		if !ok {
+			steps, err := k.runOne(set, x.Ex, getStore)
 			if err != nil {
 				return err
 			}
+			b = outputOf(steps)
 			outs[pair] = b
 		}
 		output := func() {
