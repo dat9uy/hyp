@@ -40,10 +40,13 @@ patch that makes it from H0.
    words leave an output open. Make a keeping build that covers it, as step 2 says.
    When the choice shows no consequence, name the member under "Not covered" in your
    message. The owner then sees the narrower list before the add.
-   When a relation word sits on a gap line, and H0 already gives some members, give the
-   cut `--relation line-N/KEY=line-M`, where line-M is the guard line of the facts that H0
-   shows. Each call of that relation example that H0 replies to alike then becomes a guard
-   check of line-M, so a build that breaks a member that H0 gives fails a check.
+   A relation word on a gap line can name members that H0 already meets. Each such member
+   is a fact that H0 shows, so it needs a guard line, as the first sentences of this step
+   say. Write that guard line before the first probe, such as "Each other row keeps the
+   kind that H0 gives it." It needs no probe of its own: step 4 cuts its checks from the
+   relation example. Before the add, read each of those members against the words of
+   each line. A member that breaks them is no guard check: it is an output that the gap
+   line changes, so make the trial build change it.
 
    A line can add members to a set that a reply of the app lists, such as a read that
    becomes an act. Find each row that lists members of that set, such as with a grep
@@ -105,6 +108,9 @@ patch that makes it from H0.
      from them. A relation word on a guard line gets one breaking build for each input of
      its list. One switched build of H0 goes under `h0_break`, for the scratch. A guard
      check must fail on it, or nothing shows that the check can fail.
+   - The guard line of a relation's members needs only the switched build of H0, at one
+     member that the relation example calls. Its guard checks hold all the rows of each
+     call, so a breaking build of each member adds nothing.
    - A keeping build keeps every line and replies otherwise. It is a variant of a row, as
      `SKILL.md` says, or another output that the words leave open, or that a decision item
      or the owner names. Make the variants after the add, as `references/visualize.md`
@@ -130,6 +136,11 @@ patch that makes it from H0.
      breaking builds. It keeps the fewest checks that fail on every one of them.
    - Each check holds on the trial build and on each keeping build, on whole words, as a
      `see` holds.
+   - Give `--relation line-N/KEY=line-M` for each relation example line-N/KEY whose
+     members H0 already meets in part. line-M is their guard line from step 1. Each call
+     of that example that H0 replies to alike becomes a guard check of line-M: its
+     `$ COMMAND` row and all its rows. The cut writes them to the probe line-M/KEY. The
+     list file does not give this flag, so give it beside `--list`.
 
    The cut writes the probes, each check as a `see`, then tries them on every build again.
    So a long list runs for minutes. Give it `--jobs N`, and run it in the background. It
@@ -148,8 +159,8 @@ patch that makes it from H0.
      the check holds on it and fails on H0. A keeping build that changes a part the line
      names is a breaking build. Move it to `break`.
 
-   A call that H0 replies to alike gets no check. When the owner wants a part of that call
-   pinned, add a breaking build for it, from step 3. `no check: KEY is left out` means that
+   Outside a relation example, a call that H0 replies to alike gets no check. When the
+   owner wants a part of that call pinned, add a breaking build for it, from step 3. `no check: KEY is left out` means that
    KEY needs no check. Another probe fails on each breaking build, and on a gap line no call
    of KEY differs on H0. Never drop a breaking build to make the cut pass. Repeat until the
    cut gives `mismatches: none` and names no such line or build.
@@ -190,6 +201,11 @@ patch that makes it from H0.
    as step 6 says. Name it by its absolute path in your message, because the owner's
    shell may stand in another folder.
 
+   Before the owner runs it, write the checks page with `rehearse.py checks-page`, from
+   the cut's report, with the name that the scratch gave. It shows each guard check of a
+   relation example under its guard line. The owner reads each one, and may edit or
+   remove it, before the add.
+
    Each result row of the add's reply ends with the whole text of its check. On a gap
    line, each such row is a failure that guard Kind needs, and its text repeats the checks
    page. So the script keeps the whole reply in `add-reply.txt`, shows each row up to its
@@ -224,6 +240,9 @@ picks, hits and finer examples to `references/place.md`.
   call for each input. On a guard line, each input has a breaking build too. Otherwise
   your message lists it as not checked. Each member that a reply of the app names, and
   that the list leaves out, is a choice on the picks page or a row of "Not covered".
+- Each relation example whose members H0 already meets in part went to the cut with
+  `--relation`. Its guard line has a switched build of H0 that one of its guard checks
+  fails. The owner saw those checks on the checks page before the add.
 - Each row of "Not covered" gives the count of its keeping build, or says that no one
   source change gives its output.
 - With a want item: each line cites its part's ids, and each probe of a needed want was

@@ -58,6 +58,9 @@ its source change.
    otherwise. For each choice, each build with another output of that choice is also a
    `--break`, on the line that its draft names. With a pick of `build`, that is each
    switched build of the choice. Give each one to the cut as `--break line-N=DIR`.
+   A relation example on a gap line takes `--relation` only when the Goal has a guard line
+   for the members that H0 meets. Lines are fixed at the add. Without such a line, name
+   those members under "Not covered" in your message, with the calls that hold them.
 7. **Try each example on H0, and on the build of the last land when one follows the add.**
    A gap example must fail on both, and a guard example must be met on H0. Guard Goal kind
    reads only H0. A gap example met on the build of the last land is met by that land

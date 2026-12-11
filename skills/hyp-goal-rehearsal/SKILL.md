@@ -1,9 +1,9 @@
 ---
 name: hyp-goal-rehearsal
-description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, named by its row and its call, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder of an added Goal, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
+description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. Members of a relation that H0 meets become guard checks. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.26.0
+  version: 0.27.0
 ---
 
 # Goal rehearsal
@@ -92,6 +92,11 @@ Each rule below is the owner's. Do not drop or weaken one.
 - **H0 is the breaking build of each gap line.** The cut keeps one check for each call
   whose reply rows differ on H0. Breaking builds of the trial build are optional there.
   A guard line keeps its breaking builds and one switched build of H0.
+- **No member of a relation is left out in silence.** A relation example on a gap line
+  can hold calls that H0 replies to alike. Each such call is a member that H0 already
+  meets. The cut keeps it as a guard check of a guard line, with all its rows. The owner
+  reads each one on the checks page before the add. A member whose rows break the words
+  of a line is a hit, not a guard check.
 - **Switched builds never run in the owner's store.** They run only at a `hyp try`, or in
   a scratch store that no one keeps. Your calls on `~/.hyp` are reads by the actor
   `rehearsal`.
@@ -194,6 +199,8 @@ Four rules decide what a look shows, what a check holds and what the owner sees.
 - The scratch exits 1 with a `failed outside its line:` block. A build that breaks one line
   then fails a check of another line. Show each row of the block as it stands, and that
   check on the checks page. Ask the owner before the add.
+- A relation example has members that H0 already meets, and the owner has not read
+  their guard checks. Show the checks page before the add.
 - The owner says the page does not show what its note says. That is a fault in the page.
   Fix it: mark what differs, or add one example per output. Do not answer with more words.
 
