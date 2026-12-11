@@ -1231,8 +1231,13 @@ def verdict_of(row):
 
 
 def norm(row):
-    """A try row with the parts that differ by design blanked: the command, and each build and judge hash."""
-    return "$" if row.startswith("$ ") else RUN_HASH.sub(r"\1=", row)
+    """A try row with the parts that differ by design blanked: the command, the request row that
+    names the build, and each build and judge hash."""
+    if row.startswith("$ "):
+        return "$"
+    if row.startswith("call try: "):
+        return "call try:"
+    return RUN_HASH.sub(r"\1=", row)
 
 
 def paint(row, marks=None):

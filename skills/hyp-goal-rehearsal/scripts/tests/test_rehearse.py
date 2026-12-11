@@ -235,7 +235,8 @@ class Rehearse(unittest.TestCase):
         code, out = self.run_script("try", "--judge", self.judge, "--examples", "ex",
                                     "h0", "trial", "s-hey", "s-nobody")
         self.assertEqual(code, 0, out)
-        self.assertIn("$ hyp try ex s-hey\nstate failed draft line-1/hi ", out)
+        self.assertIn("$ hyp try ex s-hey\ncall try: HYP_ACTOR=rehearsal hyp try ex s-hey\n"
+                      "move absent-to-absent: none\nstate failed draft line-1/hi ", out)
         rows = out.split("verdicts:\n", 1)[1].splitlines()
         self.assertEqual(rows[1].split(), ["line-1/hi", "failed", "met", "failed", "met"])
         self.assertEqual(rows[2].split(), ["line-2/quiet", "met", "met", "met", "met"])
