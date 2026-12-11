@@ -2,8 +2,7 @@
 
 Read this for `place #N PICKS`, for picks in the owner's words, for a hit, or for a finer
 case of a coarse line. It rehearses a place on a copy of the owner's store, and ends with
-the commands that the owner runs. Get the judge first, as `SKILL.md` says. Its rules hold
-here.
+the commands that the owner runs. Get the judge first, as `SKILL.md` says.
 
 ## Record the picks
 
@@ -42,7 +41,7 @@ A new choice names its switched build as the picks page does:
 - then by its first moved row;
 - then by its source change.
 
-A run decides each part, never your reading. For a new choice of step 4, give `choice` the
+For a new choice of step 4, give `choice` the
 spec look with `--spec DIR`, as `references/visualize.md` says. A run then states whether
 the reply of the spec look is the same on the switched build and on `build`. On the checks
 page, each check of a gap line starts with its call. Each breaking build under it shows
@@ -51,8 +50,7 @@ its source change.
 ## Write and cut the examples
 
 5. **Write each example** from one pick, one hit, or a finer case of a coarse line, with
-   the owner's words. Write its look with `rehearse.py probe --key line-N/NAME`. The look
-   writes `$ COMMAND` before each call, then the app's own rows, as `SKILL.md` says.
+   the owner's words. Write its look with the `probe` offer and `--key line-N/NAME`.
 6. **Cut its checks**, as step 4 of `references/add.md`, "Cut the checks", says. The
    folded trial build is `--trial`. On a gap line, H0 breaks each call that it replies to
    otherwise. For each choice, each build with another output of that choice is also a
@@ -66,8 +64,7 @@ its source change.
    reads only H0. A gap example met on the build of the last land is met by that land
    already, so stop, as `SKILL.md` says.
 8. **With `#N`, try each one on `build`.** Show the owner each row of the try. When one
-   fails there, try it on a copy of `build` with the fix. This shows that the example can
-   be met. The builder writes the real fix.
+   fails there, try it on a copy of `build` with the fix. The builder writes the real fix.
 
 ## Rehearse the place on a copy
 
@@ -77,26 +74,24 @@ its source change.
    the place row or the refusal, then the status of the copy.
 10. **Withdraw on the copy.** A placed example can replace another: a coarse one, or one
     whose check failed on `build` when the owner picked `build`. Withdraw the old one on
-    the same copy, after the place. The new one takes a new key, such as `KEY-2`, because
-    guard Adds only blocks a place that changes an example the Goal holds. Take the
-    `withdraw` offer of the same status of COPY. hyp refuses a withdraw that empties a
-    line, so the place comes first.
+    the same copy, after the place, since guard Goal lines blocks a withdraw that empties a
+    line. The new one takes a new key, such as `KEY-2`, because of guard Adds only. Take
+    the `withdraw` offer of the same status of COPY.
 11. **Show the checks page.** `rehearse.py checks-page` writes it from the cut's report,
     the list file, and the words and lines of the reply of status. It shows each line's
     checks as the cut wrote them, and the builds that each one fails on, H0 first. A
     switched build of H0 is named as one, with its source change. A check that no build
     fails is marked "No build fails this check": add its switched build and cut again
-    before you show the page. It lists each part that is free for the builder or not checked, and the owner's answers.
-    The owner edits or removes checks there. A placed example cannot change: an edited
+    before you show the page. It lists each part that is free for the builder or not
+    checked, and the owner's answers. The owner edits or removes checks there. An edited
     check is a new example to place, and the old one is withdrawn.
-12. **Give the owner the commands.** Only the owner places and withdraws in `~/.hyp`.
-    The entry call with NAME offers `place` and `withdraw` to the owner. Write the `place`
-    offer into `place.sh` in the scratch folder as PLACE, with the examples in a folder
-    that stays. Then write each `withdraw` offer as WITHDRAW. Each takes
-    `"$D/judge/hyp"` for `hyp`. Name it by its absolute path,
-    as step 7 of `references/add.md` says for `add.sh`. A place writes run rows too, so
-    the script keeps the whole reply in `place-reply.txt` and shows it. It stops at the
-    first command that exits otherwise than 0:
+12. **Give the owner the commands.** The entry call with NAME offers `place` and
+    `withdraw` to the owner. Write the `place` offer into `place.sh` in the scratch folder
+    as PLACE, with the examples in a folder that stays. Then write each `withdraw` offer
+    as WITHDRAW. Each takes `"$D/judge/hyp"` for `hyp`. Name it by its absolute path, as
+    step 7 of `references/add.md` says for `add.sh`. A place writes run rows too, so the
+    script keeps the whole reply in `place-reply.txt` and shows it. It stops at the first
+    command that exits otherwise than 0:
     ```sh
     D=$(cd "$(dirname "$0")" && pwd)
     cd ROOT || exit 3
@@ -107,22 +102,17 @@ its source change.
     cat "$D/place-reply.txt"
     exit $s
     ```
-    Status then reads `open no candidate` until the owner starts the `/goal` request
-    again, and the builder runs the new examples.
 
 When a line must change, the owner closes the Goal and adds a new one with `--after` the
-old add. `rehearse.py scratch` has no `--after`: rehearse that add by hand on a copy.
+old add. The `scratch` offer has no `--after`: rehearse that add by hand on a copy.
 
 ## Done when
 
 - Each choice and each consequence has the owner's pick, in the owner's words, or waits on
   the picks page.
-- Each new choice names its switched build by its call, then its first moved row, then its
-  source change.
-- Each example failed or was met on H0 as its kind says, and each gap example failed on
-  the build of the last land, when a land follows the add.
+- Each new choice is named as "Names" says.
+- Each example passed the tries of step 7.
 - The place on the copy gave no refusal, and so did each withdraw of an example that it
   replaces.
-- Your message gives the checks page and `place.sh` by its absolute path. The script holds
-  the place command and each withdraw command, with the examples in a folder that stays.
-  It keeps the whole reply in `place-reply.txt`, shows it, and stops at the first command that exits otherwise than 0.
+- Your message gives the checks page, and `place.sh` by its absolute path, written as step
+  12 says.

@@ -2,7 +2,7 @@
 
 Read this for `add`, or when the owner says yes to a want. It makes one add that the owner
 runs at once. Keep the Goal coarse: examples come in later by place, but lines are fixed
-at the add. Get the judge first, as `SKILL.md` says. Its rules hold here.
+at the add. Get the judge first, as `SKILL.md` says.
 
 ## The trial build
 
@@ -13,7 +13,7 @@ You write it before the add, for three reasons:
 - It shows that each check can be met. Otherwise only the unwatched `/goal` run would find
   that the Goal is impossible.
 - Its switched builds find what the examples do not decide, while the owner can still
-  pick. The `/goal` request says "Ask the owner nothing".
+  pick.
 
 It is never a candidate, and never runs in the owner's store. The `/goal` builder never
 sees it. Only its output counts. Keep it in the scratch folder, with its source and the
@@ -23,30 +23,28 @@ patch that makes it from H0.
 
 1. **Draft the words and lines with the owner.** Take the words from what the owner said
    yes to. Write one line for each part the owner accepted, and cite the decision. A part
-   that H0 lacks is a gap line; a part that H0 already does is a guard line. Sort each fact
-   of a part, not only the part. A part with a fact that H0 lacks and a fact that H0 shows
-   becomes two lines, a gap line and a guard line, before the first probe. The owner
-   keeps or edits each line. Then write one probe for each line with `rehearse.py probe DIR
-   --key line-N/NAME`: its inputs, its `do` steps and one `look`, and no check. A `do` step
-   sets up a state, such as an add before a status. A probe needs no `do` when its `look`
-   alone shows the line. The `look` makes one call for each part of the line. It writes
-   `$ COMMAND` before each call, then the app's own rows, as `SKILL.md` says. It shows each
-   thing the line names: an exit code, a refusal, two hashes that must be equal. Give each
-   probe `--words`: what it shows, in the owner's words. For each "each" or "every" word of
-   a line, or a word like them, write one more probe: its relation example. Its look makes
-   one call for each input of the fixed list, such as `$ greet Ann` and `$ greet Bo`.
-   When a reply of the app names the members of the relation, take the list from that
-   reply. A member that you leave out, as a state that holds other states, makes the
-   words leave an output open. Make a keeping build that covers it, as step 2 says.
-   When the choice shows no consequence, name the member under "Not covered" in your
-   message. The owner then sees the narrower list before the add.
-   A relation word on a gap line can name members that H0 already meets. Each such member
-   is a fact that H0 shows, so it needs a guard line, as the first sentences of this step
-   say. Write that guard line before the first probe, such as "Each other row keeps the
+   that H0 lacks is a gap line; a part that H0 already does is a guard line. Sort each
+   fact of a part, not only the part. A part with a fact that H0 lacks and a fact that H0
+   shows becomes two lines, a gap line and a guard line, before the first probe. The owner
+   keeps or edits each line. Then write one probe for each line with the `probe` offer and
+   `--key line-N/NAME`, or with `rehearse.py probe --input` when it takes a file: its inputs, its `do` steps and one `look`, and no check. A `do`
+   step sets up a state, such as an add before a status. A probe needs no `do` when its
+   `look` alone shows the line. The `look` makes one call for each part of the line. It
+   shows each thing the line names: an exit code, a refusal, two hashes that must be
+   equal. Give each probe `--words`: what it shows, in the owner's words. For each "each"
+   or "every" word of a line, or a word like them, write one more probe: its relation
+   example. Its look makes one call for each input of the fixed list, such as `$ greet
+   Ann` and `$ greet Bo`. When a reply of the app names the members of the relation, take
+   the list from that reply. A member that you leave out, as a state that holds other
+   states, makes the words leave an output open. Make a keeping build that covers it, as
+   step 2 says. When the choice shows no consequence, name the member under "Not covered"
+   in your message. The owner then sees the narrower list before the add. A relation word
+   on a gap line can name members that H0 already meets. Each such member needs a guard
+   line. Write that guard line before the first probe, such as "Each other row keeps the
    kind that H0 gives it." It needs no probe of its own: step 4 cuts its checks from the
-   relation example. Before the add, read each of those members against the words of
-   each line. A member that breaks them is no guard check: it is an output that the gap
-   line changes, so make the trial build change it.
+   relation example. Before the add, read each of those members against the words of each
+   line. A member that breaks them is no guard check: it is an output that the gap line
+   changes, so make the trial build change it.
 
    A line can add members to a set that a reply of the app lists, such as a read that
    becomes an act. Find each row that lists members of that set, such as with a grep
@@ -54,16 +52,16 @@ patch that makes it from H0.
    an output that the words leave open. An example is an offer row that names only the
    acts that write. Make a keeping build that lists the new members there too.
 
-   With a want item, first run
-   `python3 ~/.claude/skills/hyp-rethinking/scripts/check_chain.py plans/visuals --want WANT-ID`.
+   With a want item, first run `python3
+   ~/.claude/skills/hyp-rethinking/scripts/check_chain.py plans/visuals --want WANT-ID`.
    It shows the want, its parts, and each item they rest on. Under `named by`, it shows
    each other item that names the want, from any page. The want's text gives the Goal's
    words. Write one line for each part, and cite the ids in its `rests_on`. The look of
-   its probe makes the call that the part names. Read each
-   `named by` item and each later want of section 11. No line may take an output that a
-   later want owns. A part that rests on an item not tagged Owner said
-   becomes a choice at step 5, with `build` under that reading. A case that no part names
-   goes under "Not covered" in your message, not into a new line.
+   its probe makes the call that the part names. Read each `named by` item and each later
+   want of section 11. No line may take an output that a later want owns. A part that
+   rests on an item not tagged Owner said becomes a choice at step 5, with `build` under
+   that reading. A case that no part names goes under "Not covered" in your message, not
+   into a new line.
 
    "Not covered" is a claim that a run decides. It holds only an output whose keeping
    build `rehearse.py choice` counts at 0, or that no one source change gives. Give that
@@ -83,7 +81,7 @@ patch that makes it from H0.
    makes a call whose reply holds a row that only that want made. Try it on H0. When the
    reply of H0 lacks that row, stop and show the try: that want has not landed.
 2. **Write a trial build** when no build replies as the Goal wants yet. Try each probe on
-   it and on H0 with `rehearse.py try`. Save the reply of each try in the scratch folder,
+   it and on H0 with the `try` offer. Save the reply of each try in the scratch folder,
    such as with `| tee try1.out`. Keep the trial build so that one saved file makes it
    again from a fresh copy of H0, such as `diff -ruN h0 trial > trial.patch` and
    `patch -p1`. A reset, and each fold of picks, then starts from H0. Stop at the first
@@ -92,9 +90,8 @@ patch that makes it from H0.
    patch. A hunk that does not apply is a failed change. The owner's earlier picks stand,
    because the patch holds them. Show the owner each reply that differs from that
    rehearsal's saved try. Ask the owner nothing else yet. When the words leave an output
-   open, such as which rows a line covers, the trial build takes one output. A keeping
-   build of step 3 gives each other output, and step 5 shows them as one choice. An output
-   that no one source change gives stays open to the owner as `N="words"` on that choice.
+   open, such as which rows a line covers, the trial build takes one output, and step 5
+   shows the others as one choice.
 
    Then find the open Goals that this Goal touches. The entry call with no NAME names
    each open Goal. Make the entry call with each NAME, and take its `get` offer of each
@@ -105,16 +102,16 @@ patch that makes it from H0.
    lines change.
 3. **Make switched builds.** A switched build is a copy with exactly one source change.
    Write each one into one list file, and make them all with `rehearse.py switch --list
-   FILE`. Its `old` must name exactly one place of the file. There are three kinds:
+   FILE`. There are three kinds:
    - A breaking build of a gap line is optional, because H0 is the breaking build there.
      Make one only for a part whose call H0 replies to alike, such as an exit code that
      H0 also writes. It goes under `break`, as a copy of the trial build, with its line and
      its part.
    - A guard line needs two kinds of switched build. Its breaking builds go under `break`,
-     as copies of the trial build, one for each part of the line. The cut finds its checks
-     from them. A relation word on a guard line gets one breaking build for each input of
-     its list. One switched build of H0 goes under `h0_break`, for the cut and the scratch.
-     A guard check must fail on it, or nothing shows that the check can fail.
+     as copies of the trial build, one for each part of the line. A relation word on a
+     guard line gets one breaking build for each input of its list. One switched build of
+     H0 goes under `h0_break`, for the cut and the scratch. A guard check must fail on it,
+     or nothing shows that the check can fail.
    - The guard line of a relation's members needs only the switched build of H0, at one
      member that the relation example calls. Its guard checks hold all the rows of each
      call, so a breaking build of each member adds nothing.
@@ -134,13 +131,11 @@ patch that makes it from H0.
 4. **Cut the checks.** Run `rehearse.py cut --list FILE`, with `--guard line-N` for each
    guard line. It tries each probe on every build, and splits each reply at its
    `$ COMMAND` rows.
-   - On a gap line, each call whose rows differ on H0 gets one check. The check is the
-     `$ COMMAND` row, then the call's rows up to its last row that H0's reply lacks. This
-     shorter form holds fewer rows, so it pins less text.
+   - On a gap line, each call whose rows differ on H0 gets one check, by rules cut/1 to
+     cut/4 of `hyp spec`.
    - A breaking build of a gap line that no such check fails on gets the fewest more checks
      that fail on it.
-   - On a guard line, the cut applies "A check holds both sides" of `SKILL.md` to the
-     breaking builds. It keeps the fewest checks that fail on every one of them.
+   - On a guard line, the cut keeps the fewest checks that fail on every breaking build.
    - Each check holds on the trial build and on each keeping build, on whole words, as a
      `see` holds.
    - Give `--relation line-N/KEY=line-M` for each relation example line-N/KEY whose
@@ -149,58 +144,50 @@ patch that makes it from H0.
      `$ COMMAND` row and all its rows. The cut writes them to the probe line-M/KEY. The
      list file does not give this flag, so give it beside `--list`.
 
-   The cut writes the probes, each check as a `see`, then tries them on every build again.
-   So a long list runs for minutes. Give it `--jobs N`, and run it in the background. It
+   A long list runs for minutes. Give it `--jobs N`, and run it in the background. It
    names each line and each breaking build that no check fails on, and why:
    - `no call of its probes replies otherwise on H0`: no call of the look reaches the gap.
-     Make the call that the line names. A part that H0 already does belongs on a guard line.
+     Make the call that the line names.
    - `a guard line takes its checks from its --break builds`: add the guard line's breaking
      builds, from step 3.
    - `its output is the same as the trial build's`: the probe does not look where the build
      changes. Change the probe's look, for example to show an exit code.
    - `no output row holds what it changes`: the change hides in a masked value or in an
      order. Make the look show it, for example number each hash by its first appearance.
-     It can also mean that H0 writes the changed row alike, so no gap check fails on H0.
-     That fact then belongs on a guard line, as step 1 says.
+     It can also mean that H0 writes the changed row alike: that fact belongs on a guard
+     line.
    - `KEY: no check for CALL: WHY`: a keeping build replies to CALL otherwise. No start of
      the check holds on it and fails on H0. A keeping build that changes a part the line
      names is a breaking build. Move it to `break`.
 
    Outside a relation example, a call that H0 replies to alike gets no check. When the
-   owner wants a part of that call pinned, add a breaking build for it, from step 3. `no check: KEY is left out` means that
-   KEY needs no check. Another probe fails on each breaking build, and on a gap line no call
-   of KEY differs on H0. Never drop a breaking build to make the cut pass. Repeat until the
-   cut gives `mismatches: none` and names no such line or build.
+   owner wants a part of that call pinned, add a breaking build for it, from step 3. `no
+   check: KEY is left out` means that KEY needs no check. Never drop a breaking build to
+   make the cut pass. Repeat until the cut gives `mismatches: none` and names no such line
+   or build.
 5. **Show the picks that the checks hold.** A check can hold rows that the owner picks,
    such as the words of a row or the name of a command. It can also hold the rows that a
-   line covers. After the add, an example cannot change, so show such rows on the picks
-   page before the scratch add. Make one keeping build for each other output that the
-   words leave open, or that a decision item or the owner names. Give each keeping build
-   of one question to the same `choice`. When none is named, give `choice` no
-   `--switched`. H0 then stands beside build, as the reply before the Goal. Give no
-   `--of`: it names only an earlier pick that a choice follows from. Capture each with
-   `rehearse.py choice`, and write the page with `rehearse.py page` and no `--pr`, as
-   `references/visualize.md` says. The owner picks as `N=build`, `N=s2` or `N="words"`. H0
-   is no pick: a gap check cut from its reply is met on H0. In a Goal on hyp, guard Kind
-   then refuses the add. Fold the pick into the patch of the trial build, and make it
-   again from H0. In the list file, take out the entry of a picked switched build. Its
-   `old` text is gone from the new trial build. Move each build of the choice with another
-   output than the pick to `break`. Give it the line of its draft and the part that the
-   pick decides. Under `keep`, the cut would drop the picked rows from each check. Run
-   `switch --list` again, since each switched build is a copy. Then cut again.
+   line covers. Show such rows on the picks page before the scratch add. Make one keeping
+   build for each other output that the words leave open, or that a decision item or the
+   owner names. Give each keeping build of one question to the same `choice`. When none is
+   named, give `choice` no `--switched`. Give no `--of`: it names only an earlier pick
+   that a choice follows from. Capture each with `rehearse.py choice`, and write the page
+   with `rehearse.py page` and no `--pr`, as `references/visualize.md` says. The owner
+   picks as `N=build`, `N=s2` or `N="words"`. Fold the pick into the patch of the trial
+   build, and make it again from H0. In the list file, take out the entry of a picked
+   switched build. Move each build of the choice with another output than the pick to
+   `break`. Give it the line of its draft and the part that the pick decides. Under
+   `keep`, the cut would drop the picked rows from each check. Run `switch --list` again,
+   since each switched build is a copy. Then cut again.
 6. **Rehearse the add in a scratch store.** Run it from the root of the app's repository,
    with the base as a commit hash. From a subfolder, hyp reads only that subfolder of a
-   commit, so H0 is another build. `rehearse.py scratch --list FILE` adds the Goal in a new
-   store as `owner`, runs the trial build and each switched build, reads status, and
-   deletes the store. When an example has a point, give `--store ~/.hyp`. The scratch
-   store then starts as a copy. Its reads reply with a row of the reply row `past-absent` or `past-bad` for each act that the
-   judge skips. Give `scratch` the same flags as the owner's add. Each `break` entry of
-   the list names its line. When its build fails a check of another line, the scratch names
-   that check under `failed outside its line:` and exits 1. Stop and show it, as `SKILL.md`
-   says.
+   commit, so H0 is another build. Run `rehearse.py scratch --list FILE`. When an example
+   has a point, give `--store ~/.hyp`. The scratch store then starts as a copy. Give
+   `scratch` the same flags as the owner's add. Each `break` entry of the list names its
+   line. When its build fails a check of another line, the scratch names that check under
+   `failed outside its line:` and exits 1. Stop and show it, as `SKILL.md` says.
 7. **Give the owner the add command.** The scratch gives the Goal's name from the reply of
-   its add. The name holds only for the exact add: the same words, lines, examples, base,
-   hyp and flags. The entry call with no NAME offers `add` to the owner. Write that offer
+   its add. The entry call with no NAME offers `add` to the owner. Write that offer
    into `add.sh` in the scratch folder as OFFER, with `"$D/judge/hyp"` for `hyp`. Give it
    the scratch's arguments, its examples in a folder that stays, and each check as the cut
    wrote it. The script starts at the repository root,
@@ -213,8 +200,7 @@ patch that makes it from H0.
    of H0 that the check fails on, with its source change, and it marks a check that no
    build fails. The owner reads each one, and may edit or remove it, before the add.
 
-   The add's reply holds one run row for each do + look pair, with no verdict and no check
-   text. The script keeps the whole reply in `add-reply.txt`, shows it, and exits with
+   The script keeps the whole reply in `add-reply.txt`, shows it, and exits with
    hyp's code:
    ```sh
    D=$(cd "$(dirname "$0")" && pwd)
@@ -224,20 +210,19 @@ patch that makes it from H0.
    cat "$D/add-reply.txt"
    exit $s
    ```
-   ROOT is the absolute path of the repository root. The owner makes the add in `~/.hyp`
-   at once. You never make it.
+   ROOT is the absolute path of the repository root. The owner makes the add at once.
 
 After the add, the Goal is open. Its choices go to `references/visualize.md`, and its
 picks, hits and finer examples to `references/place.md`.
 
 ## Done when
 
-- The last `rehearse.py cut` gave `mismatches: none`, and named no line or breaking build
+- The last cut of step 4 gave `mismatches: none`, and named no line or breaking build
   that no check fails on.
 - Each gap line has a check for each call that its parts name. Each part of a guard line
   has a breaking build. Otherwise your message lists the part as free for the builder or
   not checked.
-- The last `rehearse.py scratch` ran from the repository root, gave no refusal, and gave
+- The last scratch of step 6 ran from the repository root, gave no refusal, and gave
   one land row: the trial build's. It exited 0, or the owner saw each row of its
   `failed outside its line:` block before the add.
 - Each guard line has a switched build of H0 that a guard example fails, or the owner saw
@@ -258,8 +243,7 @@ picks, hits and finer examples to `references/place.md`.
   met on H0.
 - Each pick that the checks hold reached the owner on the picks page before the scratch
   add. No question whose options differ in a reply reached the owner in chat.
-- Your message names `add.sh` by its absolute path. The script keeps the whole reply in
-  `add-reply.txt`, shows it, and exits with hyp's code.
+- Your message names `add.sh` by its absolute path.
 - Your message names each reply that this Goal and an open Goal both change, with the try
   or the line that shows it. Otherwise it says that no try and no line shows one.
 - Your message gives the owner one add command, with the base as a commit hash and the

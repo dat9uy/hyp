@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. Members of a relation that H0 meets become guard checks. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.30.0
+  version: 0.31.0
 ---
 
 # Goal rehearsal
@@ -14,8 +14,7 @@ each hit becomes a placed example. The bar: each thing the owner reads is a row 
 reply, and no agent text decides an output.
 
 The source is `README.md`, "Before the add" and "Before the land". This skill ends where
-the `/goal` request in `AGENTS.md` begins. Do not repeat that request here. It is not for
-the `/goal` builder, which never loads it, or for a concept that feels wrong.
+the `/goal` request in `AGENTS.md` begins.
 
 ## Select a flow
 
@@ -52,18 +51,18 @@ Read another flow's file only for a step that the first file names.
   stands, never a summary of it.
 - **The entry call** is `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal hyp status`, or with NAME
   after `status`. It is the one call that this skill spells. Each other call is an offer
-  under `offer allowed:` in its reply, after the act's name. Take the offer, and put your own values where it holds a
-  word in capitals. You are the actor `rehearsal`, never `owner`. So take only the offers
-  of reads in `~/.hyp`, and never an act of the owner.
+  under `offer allowed:` in its reply, after the act's name. Take the offer, and put your
+  own values where it holds a word in capitals. You are the actor `rehearsal`, never
+  `owner`. So take only the offers of reads in `~/.hyp`, and never an act of the owner.
 - **Get the judge first.** Build a hyp from `main` with the first command under "Build and
   test" in `AGENTS.md`, and copy it to `./judge/hyp`. Every step runs `./judge/hyp`, and the
-  owner's acts use that same binary. Each read computes each verdict by its own hyp, and
-  any hyp may take any act.
+  owner's acts use that same binary.
 - **After a land, in a Goal on hyp.** The landed build can make a new hyp. Take the `log`
-  offer, and find the last land among its owner calls, apart from the reply rows `past-absent` and `past-bad`. A later
-  act, such as a close, does not hide it. Call `get` with its `build=B` into `./landed`. In that folder, run the first command under "Build and test" with
-  `-o ../judge/hyp`, so that the folder stays build B. This hyp is the judge.
-- **The rules below hold in every flow.**
+  offer, and find the last land among its owner calls, apart from the reply rows
+  `past-absent` and `past-bad`. A later act, such as a close, does not hide it. Call `get`
+  with its `build=B` into `./landed`. In that folder, run the first command under "Build
+  and test" with `-o ../judge/hyp`, so that the folder stays build B. This hyp is the
+  judge.
 
 ## Rules the owner set
 
@@ -72,19 +71,18 @@ Each rule below is the owner's. Do not drop or weaken one.
 - **At the owner's yes, a coarse add.** A want that the owner accepts enters the store at
   once, as an ordinary Goal with few lines. A want that waits in a page, a memory or a
   folder gets lost. A want item of a rethink page is the one exception: it waits until
-  each want it needs has landed. The chain check of `hyp-rethinking` lists it on each run.
-  Drafting then refines the Goal by place and withdraw. Lines are fixed at the add, so a
-  line that must change needs a new Goal.
+  each want it needs has landed. Drafting then refines the Goal by place and withdraw.
+  Lines are fixed at the add, so a line that must change needs a new Goal.
 - **The owner decides what an output shows.** Never pick between two outputs. A question
   whose options differ in a reply goes on the picks page, never into chat. Its choice
   shows the output of `build`, of a switched build for each other option, and of H0. So
   such a question waits until the trial build exists. In chat, ask only which want to
   rehearse, and show only a stop of "When to stop and show the owner".
 - **One rule cuts each check, and the owner may edit it.** You write only how to look (`do`,
-  `look`), never what to see. `rehearse.py cut` cuts each check from real replies. The
+  `look`), never what to see. The cut cuts each check from real replies. The
   owner reads the checks and may edit or remove any of them.
-- **H0 is the breaking build of each gap line.** The cut keeps one check for each call
-  whose reply rows differ on H0. Breaking builds of the trial build are optional there.
+- **H0 is the breaking build of each gap line**, as rule cut/3 of `hyp spec` cuts it.
+  Breaking builds of the trial build are optional there.
   A guard line keeps its breaking builds and one switched build of H0.
 - **No member of a relation is left out in silence.** A relation example on a gap line
   can hold calls that H0 replies to alike. Each such call is a member that H0 already
@@ -92,9 +90,8 @@ Each rule below is the owner's. Do not drop or weaken one.
   reads each one on the checks page before the add. A member whose rows break the words
   of a line is a hit, not a guard check.
 - **Switched builds never run in the owner's store.** They run only at a `hyp try`, or in
-  a scratch store that no one keeps. Your calls on `~/.hyp` are reads by the actor
-  `rehearsal`.
-  `--store ~/.hyp` only copies it, and the acts go to the copy.
+  a scratch store that no one keeps. `--store ~/.hyp` only copies it, and the acts go to
+  the copy.
 - **A row counts as pinned when a check fails on H0 or on a switched build.** In a Goal
   on hyp, the calls of a do + look pair name the state, command or move row that it pins.
   On a gap line, H0 pins each rule row that it lacks. A switched build of H0 pins each
@@ -107,9 +104,8 @@ Each rule below is the owner's. Do not drop or weaken one.
   that writes the row. Give another shape only to a row that the code reads to write reply
   rows. A row with none of these gets no variant. No variant changes a rule of the model,
   because such a rule is no row of the app.
-- **A variant that no example's call moves is no choice.** Each example's try on it and on
-  `build` gives the same rows, apart from hashes and Goal names. List its row as one that
-  no example reaches. It never reaches the owner as a choice.
+- **A variant that no example's call moves is no choice.** List its row as one that no
+  example reaches.
 - **The app's own tests never count for a Goal line.** They are the builder's check.
 - **Each "each" or "every" word of a line gets a relation example**, and so does a word
   like them, such as "any". Write it at the rehearsal, before any build, so the builder
@@ -123,34 +119,27 @@ Each rule below is the owner's. Do not drop or weaken one.
   where a relation breaks on a build. Rehearse the place when the owner picks, so the owner
   places it then. No reviewer reads the code in a normal Goal run: a defect that no
   example catches comes back as a new Goal.
-- **A page names a variant by its row, then by its call.** The row comes first, as `build`
-  and the variant reply it. Beside it, the page names each example whose check names that
-  row. Then the page gives the call, its first row that moves, and the source change.
-  Another switched build, such as a wording that the owner names, starts at its call. A run
-  decides each part of the name. `references/visualize.md` gives the rule.
+- **A page names a variant by its row, then by its call**, as `references/visualize.md`,
+  "Names", says. A run decides each part of the name.
 - **Words.** Never call a build "wrong" or "right". `build` is the build that replies as
   the Goal wants now. With `#N` it is the build of the pull request, which is no candidate
   after a failed run. Otherwise it is the trial build. A switched build is a copy with one
   source change, named such as `s2`. A variant is the switched build of the rule "A
   variant changes one row of the app's spec". A choice is one numbered input on the picks
   page. It holds the outputs of `build`, of each switched build that answers its question
-  otherwise, and of H0. The last land is the newest land after the Goal's add, or H0
-  with no such land. The `state last-land:` row of `status NAME` names its build. When a land
-  follows the add, it is the land that "After a land" finds, so `./landed` holds its build. Step
-  2 of "Run a Goal with /goal" in AGENTS.md runs that build, so status holds the Goal's
-  verdicts on it. "Pair" means only the do + look pair, as `pair=H` shows it. Do not use
-  "demo".
-- **The words of a reply.** A call is an act or a read. Its reply holds rows, and each
-  row starts with its kind. A row ends at a newline. The form of a
-  row is its shape. "Line" means only a Goal's line. Do not write `print` for a reply.
+  otherwise, and of H0. The last land is rule last-land/1 of `hyp spec`, and the `state
+  last-land:` row of `status NAME` names its build. "After a land" puts it in `./landed`,
+  and status holds the Goal's verdicts on it. "Pair" means only the do + look pair, as
+  `pair=H` shows it. Do not use "demo".
+- **The words of a reply.** A call is an act or a read. A row ends at a newline. The form
+  of a row is its shape. "Line" means only a Goal's line. Do not write `print` for a
+  reply.
 
 ## What a check is, and what reaches the owner
 
-Four rules decide what a look shows, what a check holds and what the owner sees.
-
 - **A look shows the app's own rows.** The owner can judge a row that the app wrote. The
   owner cannot judge your reading of it. In a Goal on hyp, the app is hyp. A try shows all
-  that a look writes, its errors too, and `exit N` for its last command. Before each call,
+  that a look writes, its errors too. Before each call,
   the look writes `$ COMMAND`, such as `echo '$ hyp status'; hyp status`. After each call
   but the last, it writes the exit code, such as `echo "exit $?"`. The cut splits each
   reply at those `$` rows. The look writes nothing else of yours: no sentence, and no yes,
@@ -172,26 +161,24 @@ Four rules decide what a look shows, what a check holds and what the owner sees.
 - **Ask only with a consequence.** A choice reaches the owner only with what a reader or
   a later act does differently, shown by a run. Without it, the owner sees the difference
   but not why it matters. Two outputs that differ only in hashes or Goal names show no
-  consequence, because the owner cannot pick between two names. Each fact in a choice's
+  consequence. Each fact in a choice's
   note is a row that one build replies with and the other does not. A row that both
   builds reply with is no fact of the choice. For a fact with no such row, add a call to
   the look that shows one, or leave the fact out. A choice with no consequence found goes
-  to the builder, who lists it in the pull request, as the `/goal` request says.
+  to the builder.
 
 ## When to stop and show the owner
 
 - The scratch add is refused. Show hyp's refusal row as it stands.
 - The read of the want marks a part with `names no call`. Show the part, and ask the
-  owner which call shows it, before any probe. A look that you choose for it is agent
-  text that decides an output.
+  owner which call shows it, before any probe.
 - A part of the want rests on what another part of the same want makes. Show both
   parts, and ask the owner whether to split the want before the add, as
   `hyp-rethinking`, "When a want splits", says. Size alone is no stop: a want with many
   lines gets its coarse add.
 - H0 fails a command under "Build and test" in `AGENTS.md`. The `/goal` builder must show
   that they pass, so the Goal cannot end. Show the failure before the add.
-- A land row names a switched build. Show its choice on the page. For a variant that no
-  example's call moves, list its row as one that no example reaches.
+- A land row names a switched build. Show its choice on the page.
 - A switched build of H0 fails no guard example. Try that example's probe on H0 and on the
   switched build, and show both outputs.
 - A choice has a consequence, or a pick reaches an output that no choice showed. Show it.
@@ -212,8 +199,7 @@ Four rules decide what a look shows, what a check holds and what the owner sees.
 
 - The flow's own "Done when" list holds.
 - No command wrote to `~/.hyp`.
-- Each look writes only the app's own rows, `$ COMMAND` before each call, and each exit
-  code. So each output row on a page is a row that the app wrote.
+- Each look keeps "A look shows the app's own rows".
 - Before a picks page reaches the owner, `rehearse.py page` gave a count above 0 for each
   choice on it. You named the row that differs for each choice. You checked this from the
   choice files and the count, not from a screenshot of the page.
@@ -228,11 +214,6 @@ clause, 25 words or fewer. Keep hyp's words exactly as the reply of `hyp spec` h
 
 ## Resources
 
-- `references/add.md`: the trial build, the switched builds, the per-call cut and the
-  scratch add.
-- `references/visualize.md`: the choices, their names and the picks page, from a pull
-  request or from the trial build.
-- `references/place.md`: the picks, the examples, the place on a copy and the checks page.
 - `scripts/rehearse.py`: one command per mechanical step; Python 3 standard library, macOS
   and Linux. Its header gives each usage, the list file's form (its `dir` must be a new
   folder) and each exit code. No HYP_ variable of your environment reaches the judge.

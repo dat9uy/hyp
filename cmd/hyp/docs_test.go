@@ -41,6 +41,52 @@ func specNames() (map[string]map[string]bool, map[string]string) {
 	return names, kinds
 }
 
+// An instruction names no step of the rehearsal's program that hyp offers as
+// a call. A step is offered when hyp spec holds call X, that call takes each
+// flag that the step names, and it needs no Goal NAME. --judge names the hyp
+// that runs, so the call needs no such flag.
+func TestDocsNameNoProgramStepThatHypOffers(t *testing.T) {
+	usage := map[string]string{}
+	row := regexp.MustCompile(`^call ([a-z-]+): (.*)$`)
+	for l := range strings.SplitSeq(kernel.Spec(), "\n") {
+		if m := row.FindStringSubmatch(l); m != nil {
+			usage[m[1]] = m[2] + " "
+		}
+	}
+	step := regexp.MustCompile("`rehearse\\.py ([a-z-]+)([^`]*)`")
+	flag := regexp.MustCompile(`--[a-z-]+`)
+	space := regexp.MustCompile(`\s+`)
+	var docs []string
+	for _, pat := range []string{"skills/*/SKILL.md", "skills/*/references/*.md", "README.md", "AGENTS.md"} {
+		m, err := filepath.Glob("../../" + pat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		docs = append(docs, m...)
+	}
+	for _, doc := range docs {
+		b, err := os.ReadFile(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range step.FindAllStringSubmatch(space.ReplaceAllString(string(b), " "), -1) {
+			u, ok := usage[m[1]]
+			if !ok || strings.Contains(u, " NAME ") {
+				continue
+			}
+			offered := true
+			for _, f := range flag.FindAllString(m[2], -1) {
+				if f != "--judge" && !strings.Contains(u, f+" ") && !strings.Contains(u, f+"]") {
+					offered = false
+				}
+			}
+			if offered {
+				t.Errorf("%s: `rehearse.py %s%s` is a step that hyp offers as call %s", strings.TrimPrefix(doc, "../../"), m[1], m[2], m[1])
+			}
+		}
+	}
+}
+
 // codeOf gives each piece of code of a Markdown text: each inline code span
 // outside a fence, and each line of a sh, bash or text fence.
 func codeOf(text string) []string {
