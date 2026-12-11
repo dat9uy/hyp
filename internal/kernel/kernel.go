@@ -1224,7 +1224,7 @@ func cmdVersion(k *K, args []string) error {
 
 func cmdTry(k *K, args []string) error {
 	var b blocks
-	a, ok := parseUsage(&b, "try", args, nil, 2, 2)
+	a, ok := parseUsage(&b, "try", args, nil, 2, 1<<30)
 	k.actorBlocks(&b)
 	if !ok {
 		return b.err()
@@ -1233,32 +1233,24 @@ func cmdTry(k *K, args []string) error {
 	if _, err := b.keep(err); err != nil {
 		return err
 	}
-	var st *Store
-	getStore := func() (*Store, error) {
-		if st != nil {
-			return st, nil
-		}
-		s, err := k.readStore()
-		st = s
-		return s, err
-	}
-	// A BUILD of the kept form names a kept build of HYP_STORE.
-	var kept *Store
-	if strings.HasPrefix(a.pos[1], keptForm) && k.StoreSet {
-		if !k.storeBlocks(&b, false) {
-			return b.err()
-		}
-		if kept, err = getStore(); err != nil {
-			return err
-		}
-	}
-	set, bh, err := k.resolveBuild(a.pos[1], kept, false)
-	if _, err := b.keep(err); err != nil {
+	getStore := k.storeGetter()
+	sides, err := k.buildSides(&b, a.pos[1:], getStore)
+	if err != nil {
 		return err
 	}
 	if err := b.err(); err != nil {
 		return err
 	}
+	for _, s := range sides {
+		if err := k.tryOn(exs, s.set, s.hash, getStore); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// tryOn runs each draft on one build, and prints its rows.
+func (k *K) tryOn(exs []exFile, set files.Set, bh string, getStore func() (*Store, error)) error {
 	outs := map[string][]byte{} // by pair
 	for _, x := range exs {
 		pair := x.Ex.Pair()
