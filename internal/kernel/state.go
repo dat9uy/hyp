@@ -295,24 +295,28 @@ func escapeCheck(s string) string { return strings.ReplaceAll(s, "\n", `\n`) }
 // lineOf is the one line of an event, the same in every read and act.
 func lineOf(e *Event) string {
 	id := short(e.ID)
+	actor := e.Actor
+	if actor == "" {
+		actor = "none"
+	}
 	n, key := keyRow(e.Key)
 	switch e.Kind {
 	case "add":
-		return row("add", id, e.Name, short(e.H0), short(e.Hyp))
+		return row("add", id, e.Name, short(e.H0), short(e.Hyp), actor)
 	case "place":
-		return row("place", id, strconv.Itoa(len(e.Examples)), e.Name, short(e.Hyp))
+		return row("place", id, strconv.Itoa(len(e.Examples)), e.Name, short(e.Hyp), actor)
 	case "withdraw":
-		return row("withdraw", id, n, key, e.Name, short(e.Hyp))
+		return row("withdraw", id, n, key, e.Name, short(e.Hyp), actor)
 	case "result":
 		if e.old {
-			return row("result-old", id, e.Verdict, e.Name, n, key, short(e.Example), short(e.Build), short(e.Judge))
+			return row("result-old", id, e.Verdict, e.Name, n, key, short(e.Example), short(e.Build), short(e.Judge), actor)
 		}
 		return row("result", id, e.Verdict, e.Name, n, key,
-			short(e.Pair), short(e.CheckID), short(e.Build), short(e.Judge), escapeCheck(e.Check))
+			short(e.Pair), short(e.CheckID), short(e.Build), short(e.Judge), actor, escapeCheck(e.Check))
 	case "land":
-		return row("land", id, e.Name, short(e.Build), short(e.Hyp))
+		return row("land", id, e.Name, short(e.Build), short(e.Hyp), actor)
 	case "close":
-		return row("close", id, e.Name, short(e.Hyp))
+		return row("close", id, e.Name, short(e.Hyp), actor)
 	}
 	return ""
 }
