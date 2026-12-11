@@ -120,7 +120,8 @@ patch that makes it from H0.
      or the owner names. Make the variants after the add, as `references/visualize.md`
      says. Make the other outputs before the add, as step 5 says. Before its choice, read
      each row that it changes against the words of each line and the items they rest on.
-     A row that the words exclude makes it a breaking build: move it to `break`. For
+     A row that an Owner said item or a reply excludes makes it a breaking build: move it
+     to `break`. A row that only your reading of a word excludes stays a choice. For
      example, a line says that each move goes from a state to a state. A move row that
      names no state then breaks that line.
 
@@ -139,6 +140,10 @@ patch that makes it from H0.
      for `failed outside its line:`.
    - `stop no-check`: grow the probe of that line until it gets a check.
    - `stop refused` and `stop lands`: show the row, as `SKILL.md` says.
+   - `stop keep` and `stop lands` on one build: it is a choice at step 5.
+
+   The `state part` rows name the line that each build breaks. The `line` of a `break`
+   entry is not read here, so check each `state part` row against it.
 
    Its `state cut` rows are the checks. Show them to the owner in place of the checks
    page, and its last row as the add command of step 7. Cut again into a new folder
@@ -215,7 +220,8 @@ patch that makes it from H0.
    as step 6 says. Name it by its absolute path in your message, because the owner's
    shell may stand in another folder.
 
-   Before the owner runs it, write the checks page with `rehearse.py checks-page`, from
+   After the `rehearse` offer, show its `state cut` rows instead of a checks page. After
+   the program's cut, write the checks page with `rehearse.py checks-page`, from
    the cut's report, with the name that the scratch gave. It shows each guard check of a
    relation example under its guard line. Under each check it names each switched build
    of H0 that the check fails on, with its source change, and it marks a check that no
@@ -240,8 +246,9 @@ picks, hits and finer examples to `references/place.md`.
 
 - Each look pipes a call only into a mask of a value. No look drops a row with `grep`,
   `head`, `tail` or `sed -n`. Check every look at once, before you show the owner any.
-- The last cut of step 4 gave `mismatches: none`, and named no line or breaking build
-  that no check fails on.
+- With the `rehearse` offer, its last reply holds no `state stop` row, or the owner saw
+  each one. With the program's cut, it gave `mismatches: none`, and named no line or
+  breaking build that no check fails on.
 - Each gap line has a check for each call that its parts name. Each part of a guard line
   has a breaking build. Otherwise your message lists the part as free for the builder.
   No part that a line names stays without a check, as `SKILL.md`, "The trial grows
@@ -258,7 +265,7 @@ picks, hits and finer examples to `references/place.md`.
   `--relation`. Its guard line has a switched build of H0 that one of its guard checks
   fails, and the checks page names that build under the check. The owner saw those checks
   on the checks page before the add.
-- No check on the checks page is marked "No build fails this check", or your message
+- After the program's cut, no check on the checks page is marked "No build fails this check", or your message
   names each such check and says why no one source change breaks it.
 - Each row of "Not covered" gives the count of its keeping build, or says that no one
   source change gives its output.
