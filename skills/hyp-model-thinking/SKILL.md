@@ -2,18 +2,15 @@
 name: hyp-model-thinking
 description: "The model as a design philosophy, for two jobs. Read a design: map each thing of it onto a kind of the model that exists, find the signs that it left the model, and read its loop as prior, evidence, update, miss and stop. Consult the owner: restate the problem in the model's kinds with no mechanism, weigh each tension at full strength, ground the answer in the owner's decisions and fetched sources, turn it into checks, and list the decisions it confirms, sharpens or reverses. Use before a new concept, act, term or list of cases enters a design; when a choice lists things outside the app; when an instruction grows to carry work; when the owner asks for the model lens or the Bayes lens, asks a design question or raises a tension; or inside hyp-rethinking to find breaks and requirements. Not for statistics, and not for three approaches to one concept, which hyp-rethinking owns."
 metadata:
-  version: 3.0.0
+  version: 3.1.0
 ---
 
 # Model thinking
 
-The model is the prior. It is a short list of kinds, the same in every app: an
-actor takes acts; a call is one act, taken one time by one actor; an offer is an
-act that the app offers to one actor; a guard blocks a call; a rule is a
-statement that the app keeps true; an event is what the app cannot compute, what
-an actor gave or what the app observed; the log keeps the events in order; a
-state is what the machine calculates from events; a move takes a call from one
-state to another. The owner's decisions sharpen this prior.
+The model is the prior. It is one short list of kinds, the same in every app:
+actor, act, call, offer, guard, rule, event, log, state, move and kind. Each app
+states what each kind is, through its own calls. Read each kind's definition where
+the app states the model, and copy none. The owner's decisions sharpen this prior.
 
 So a design question starts from the kinds, not from the current design, its
 representation or a new idea. Map each thing of the problem onto a kind. A new
