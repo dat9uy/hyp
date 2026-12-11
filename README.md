@@ -183,7 +183,7 @@ Switched builds run only at a try or in a scratch store, never in your store. Th
 
 ### The store
 
-The store of hyp-cli implements the log of the model: its `events` folder is that log. The `log` rows of `hyp spec` say what else it keeps, and rules `store`, `kept`, `hyps`, `actors`, `clones` and `skip` say how hyp reads and writes it.
+The store of hyp-cli implements the log of the model: its `events` folder is that log. The `log` rows of `hyp spec` say what else it keeps, and rules `store`, `kept`, `actors`, `clones` and `skip` say how hyp reads and writes it.
 
 ## hyp and TanStack Oracles
 
@@ -210,7 +210,7 @@ The two tools use some words with other meanings. This section says "X in Oracle
 - **Who writes the model.** In Oracles an agent writes an independent model and the check code, and a review checks that the model is independent. hyp has no separate model file. The agent writes only how to look. One rule cuts each check from real replies, and the owner's add makes it the Goal's.
 - **A survivor is the owner's choice, not a defect.** In Oracles each surviving mutant is a gap that the agent closes. In hyp a variant that meets every example, and moves a call of an example, is a choice for the owner. hyp never calls a build wrong, and the owner picks the output.
 - **Variants come from `hyp spec` rows, not from code operators.** Oracles mutates owned code with operators. A hyp variant changes the one place that writes one row of `hyp spec`.
-- **The first result is kept.** In Oracles a test whose result varies judges nothing. In hyp a do + look pair gets one set of steps on one build by one hyp, and guard `Stable` refuses a second, different one.
+- **The first result is kept.** In Oracles a test whose result varies judges nothing. In hyp a do + look pair gets one set of steps on one build, by any hyp, and guard `Stable` refuses a second, different one.
 - **H0 is a gate, not only evidence.** Oracles asks for RED as evidence. hyp refuses each add and place whose gap example is met on H0, or on the last land.
 - **No random campaign in a run.** Oracles runs fixed seeds and a random campaign. A random campaign could give two sets of steps for one pair, build and hyp. A seed inside the example bytes is part of the pair hash, so it keeps one verdict.
 

@@ -501,17 +501,6 @@ func (s *Store) twoAdds() error {
 	return &exitError{code: 3, msg: row("fault", "two adds of "+names[0]+": "+ps[0]+" and "+ps[1])}
 }
 
-// ownerActs is the number of owner act events in the store.
-func (s *Store) ownerActs() int {
-	n := 0
-	for _, e := range s.Events {
-		if e.owner() {
-			n++
-		}
-	}
-	return n
-}
-
 // whole finds the first act whose list names a file that is absent or does
 // not decode. It gives -1 when every list is whole.
 func (s *Store) whole() (int, brokenFile) {

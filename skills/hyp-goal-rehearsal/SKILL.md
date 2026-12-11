@@ -56,19 +56,13 @@ Read another flow's file only for a step that the first file names.
   word in capitals. You are the actor `rehearsal`, never `owner`. So take only the offers
   of reads in `~/.hyp`, and never an act of the owner.
 - **Get the judge first.** Build a hyp from `main` with the first command under "Build and
-  test" in `AGENTS.md`, and make the entry call with it. Call `get` with the hash of its
-  `state judge:` row into `./judge`: that is the hyp of the last owner call. When the reply
-  holds the reply row `when-none`, this hyp reads no call of the store, and the `state judge:`
-  row names the hyp you built. Copy it to `./judge/hyp`. Every step runs `./judge/hyp`,
-  and the owner's acts use that same binary.
+  test" in `AGENTS.md`, and copy it to `./judge/hyp`. Every step runs `./judge/hyp`, and the
+  owner's acts use that same binary. Each read computes each verdict by its own hyp, and
+  any hyp may take any act.
 - **After a land, in a Goal on hyp.** The landed build can make a new hyp. Take the `log`
   offer, and find the last land among its owner calls, apart from the reply rows `past-absent` and `past-bad`. A later
   act, such as a close, does not hide it. Call `get` with its `build=B` into `./landed`. In that folder, run the first command under "Build and test" with
-  `-o ../judge/hyp`, so that the folder stays build B. This hyp is the judge. When no
-  owner call of the log has its hash as `hyp=H`, no owner call names it yet. The `state when:`
-  row names only the hyp that reads the log, not a call. Then the first owner call by it
-  in each store takes `--new-hyp`. This holds for the scratch add, the place on a copy,
-  and each owner call.
+  `-o ../judge/hyp`, so that the folder stays build B. This hyp is the judge.
 - **The rules below hold in every flow.**
 
 ## Rules the owner set

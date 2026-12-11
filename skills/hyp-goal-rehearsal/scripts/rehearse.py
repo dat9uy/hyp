@@ -56,12 +56,11 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       among the builds that the check fails on.
   scratch --judge HYP --base H0 --words TEXT --line KIND:TEXT...
           --examples DIR --trial BUILD [--switch BUILD]...
-          [--h0-switch line-N=BUILD]... [--store DIR] [--keep DIR] [--new-hyp]
+          [--h0-switch line-N=BUILD]... [--store DIR] [--keep DIR]
       Add the Goal in a new scratch store, run each build, read status and
       name the build of each land row. With --store, the scratch store
       starts as a copy of DIR, for an example with a point; DIR is only
-      read. The store is deleted unless --keep names a new folder. --new-hyp
-      goes to the add, for a judge that no earlier owner call names. It also
+      read. The store is deleted unless --keep names a new folder. It also
       gives the Goal's name from the reply of the add. That name holds only
       for the same add: the same words, lines, examples, base, hyp and flags.
       --list FILE gives --trial, --base, --switch and --h0-switch. Each
@@ -879,7 +878,7 @@ def scratch(a, judge, store, kinds, h0_switches):
     args = ["add", "--base", a.base, "--words", a.words]
     for ln in a.line:
         args += ["--line", ln]
-    args += ["--examples", a.examples] + (["--new-hyp"] if a.new_hyp else [])
+    args += ["--examples", a.examples]
     out, code = hyp(judge, args, store, "owner")
     print(block(args, out, code))
     if code != 0:
@@ -1795,7 +1794,6 @@ def main(argv=None):
     p.add_argument("--switch", action="append", default=[])
     p.add_argument("--h0-switch", action="append", default=[])
     p.add_argument("--store"); p.add_argument("--keep")
-    p.add_argument("--new-hyp", action="store_true")
     p.set_defaults(func=cmd_scratch)
 
     p = sub.add_parser("checks-page")
