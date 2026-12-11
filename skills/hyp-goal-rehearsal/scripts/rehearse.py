@@ -26,8 +26,8 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       Run `hyp try DIR BUILD` on each build, then write a table of verdicts.
       An example's cell is failed when one of its checks fails.
   cut --judge HYP --examples DIR --trial BUILD --h0 BUILD [--keep BUILD]...
-      [--break line-N=BUILD]... [--guard line-N]... [--store DIR] --out DIR
-      [--report FILE] [--jobs N]
+      [--break line-N=BUILD]... [--guard line-N]... [--relation line-N/KEY=line-M]...
+      [--store DIR] --out DIR [--report FILE] [--jobs N]
       Cut each line's checks from real replies. A look writes `$ COMMAND`
       before each call, and the cut splits each reply at those rows.
       On a gap line, H0 is the breaking build. Each call whose rows differ
@@ -37,6 +37,12 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       fewest checks that do.
       On a --guard line, a check is output that H0 holds and some --break
       build of its line lacks; the line keeps the fewest such checks.
+      With --relation line-N/KEY=line-M, each call of the relation example
+      line-N/KEY whose rows H0 also gives becomes a guard check of line-M:
+      its `$ COMMAND` row and all its rows. They go to the probe line-M/KEY
+      of --out, and the report lists them under line-M as guard checks of
+      line-N/KEY, apart from the checks that fail on H0. A --break build of
+      line-M is a breaking build of those checks.
       Each check holds on the trial build and on each --keep build, on
       whole words as a see holds. A check keeps its `$ COMMAND` row: for a
       --keep build that lacks it, the check becomes its longest start that
@@ -504,6 +510,29 @@ def call_cut(probes):
     return checks, dropped
 
 
+def relation_checks(probe, breaks):
+    """The guard checks of a relation example: one for each call whose rows H0 also gives.
+
+    probe: (key, trial, keeps, h0, _), each masked; breaks: {break: rows} of the relation's
+    line. A check is the call's `$ ` row and all its rows. A keeping build cuts it down as in
+    call_cut, so it keeps its `$ ` row. A check that H0's reply does not hold is left out.
+    Give [(check, the breaking builds it fails on)]."""
+    key, t, ks, h0, _ = probe
+    theirs, checks = by_call(segments(h0)), []
+    for call, i, rows in segments(t):
+        k = (plain(call) if call else None, i)
+        if not call or k not in theirs or any(r not in theirs[k] for r in rows):
+            continue
+        c = "\n".join([call] + rows)
+        for kl in ks:
+            if not seen(c, kl):
+                c = common_start(c, kl)
+        if not c.startswith(call) or not seen(c, h0) or any(c == x for x, _ in checks):
+            continue
+        checks.append((c, sorted(b for b, bl in breaks.items() if not seen(c, bl))))
+    return checks
+
+
 def toks(s):
     return [x for x in re.split(r"(\s+|=|:|,)", s) if x]
 
@@ -666,6 +695,17 @@ def cmd_cut(a):
     guards = {int(g[5:]) for g in a.guard if re.fullmatch(r"line-\d+", g)}
     if len(guards) != len(a.guard):
         raise Fail(2, "--guard takes line-N")
+    relations = {}
+    for spec in a.relation:
+        m = re.fullmatch(r"(line-(\d+)/([a-z0-9-]+))=line-(\d+)", spec)
+        if not m or m.group(2) == m.group(4):
+            raise Fail(2, f"--relation {spec}: write line-N/KEY=line-M, with M not N")
+        src, dst = m.group(1), f"line-{m.group(4)}/{m.group(3)}"
+        if not os.path.isfile(os.path.join(a.examples, src + ".txtar")):
+            raise Fail(2, f"--relation {spec}: {a.examples} has no example {src}")
+        if os.path.exists(os.path.join(a.examples, dst + ".txtar")) or dst in relations.values():
+            raise Fail(2, f"--relation {spec}: {dst} is already an example")
+        relations[src] = dst
     new_folder(a.out, "a cut")
     builds = [a.trial, a.h0] + a.keep + list(breaks)
     every = list(dict.fromkeys(builds))
@@ -678,7 +718,7 @@ def cmd_cut(a):
     print("mask: " + (" ".join(f"{k}=H" for k in sorted(keys)) or "none"))
     m = lambda b, key: masked(keys, outs[b][0].get(key, []))
     report, uncaught = {}, []
-    for n in sorted({int(k.split("/")[0][5:]) for k in trial}):
+    for n in sorted({int(k.split("/")[0][5:]) for k in list(trial) + list(relations.values())}):
         probes = [(key, m(a.trial, key), [m(k, key) for k in a.keep], m(a.h0, key),
                    {b: m(b, key) for b, ns in breaks.items() if n in ns})
                   for key in sorted(trial) if key.startswith(f"line-{n}/")]
@@ -695,8 +735,15 @@ def cmd_cut(a):
             bs_of = {k: bs for k, *_, bs in probes}
             checks += [(k, c, ["H0"] + sorted(b for b, bl in bs_of[k].items() if not seen(c, bl)))
                        for k, c, _ in more]
-        report[f"line-{n}"] = {"kind": "guard" if n in guards else "gap",
-                               "checks": [{"probe": k, "text": c, "fails_on": f} for k, c, f in checks],
+        checks = [(k, c, f, None) for k, c, f in checks]
+        for src, dst in sorted(relations.items()):
+            if dst.startswith(f"line-{n}/"):
+                rel = (src, m(a.trial, src), [m(k, src) for k in a.keep], m(a.h0, src), None)
+                bs = {b: m(b, src) for b, ns in breaks.items() if n in ns}
+                checks += [(dst, c, f, src) for c, f in relation_checks(rel, bs)]
+        report[f"line-{n}"] = {"kind": "guard" if n in guards or not probes else "gap",
+                               "checks": [dict({"probe": k, "text": c, "fails_on": f}, **({"of": o} if o else {}))
+                                          for k, c, f, o in checks],
                                "uncaught": left}
         print(f"\nline-{n}: {len(checks)} checks")
         if not checks and not dropped:
@@ -704,8 +751,9 @@ def cmd_cut(a):
                                     if n in guards else "no call of its probes replies otherwise on H0"))
         for key, call, why in dropped:
             print(f"  {key}: no check for {call}: {why}")
-        for key, c, f in checks:
-            print(f"  {key}: " + c.replace("\n", "\n    | ") + f"\n    fails on: {', '.join(f)}")
+        for key, c, f, of in checks:
+            head = f"{key}, a guard check of {of}, which H0 meets" if of else key
+            print(f"  {head}: " + c.replace("\n", "\n    | ") + f"\n    fails on: {', '.join(f) or 'no breaking build'}")
         for b in left:
             same = all(outs[b][0].get(k) == trial.get(k) for k, *_ in probes)
             why = "its output is the same as the trial build's" if same else "no output row holds what it changes"
@@ -715,7 +763,8 @@ def cmd_cut(a):
         for f in files:
             src = os.path.join(root, f)
             key = os.path.relpath(src, a.examples)[:-len(".txtar")] if f.endswith(".txtar") else None
-            mine = [c["text"] for c in report.get(key.split("/")[0], {}).get("checks", []) if c["probe"] == key] if key else []
+            mine = [c["text"] for c in report.get(key.split("/")[0], {}).get("checks", [])
+                    if c["probe"] == key and "of" not in c] if key else []
             if not mine:
                 if key:
                     print(f"no check: {key} is left out of {a.out}")
@@ -724,6 +773,15 @@ def cmd_cut(a):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             with open(dst, "w", encoding="utf-8") as fh:
                 fh.write(cut_probe(read_text(src), mine, keys))
+    for src, dst in sorted(relations.items()):
+        mine = [c["text"] for c in report[dst.split("/")[0]]["checks"] if c["probe"] == dst]
+        if not mine:
+            print(f"no check: {dst} is left out of {a.out}")
+            continue
+        out = os.path.join(a.out, dst + ".txtar")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, "w", encoding="utf-8") as fh:
+            fh.write(cut_probe(read_text(os.path.join(a.examples, src + ".txtar")), mine, keys))
     os.makedirs(a.out, exist_ok=True)  # a cut that keeps no check still gets its verdicts and mismatches
     print("\nverdicts of the cut:")
     rows, bad = [["build"] + sorted(report)], []
@@ -737,7 +795,7 @@ def cmd_cut(a):
             cell = "failed" if "failed" in got else "met" if got else "-"
             n = int(ln[5:])
             must = ("met" if b in [a.trial] + a.keep else
-                    ("met" if n in guards else "failed") if b == a.h0 else
+                    ("met" if report[ln]["kind"] == "guard" else "failed") if b == a.h0 else
                     "failed" if n in breaks.get(b, set()) else None)
             if must and cell != must:
                 bad.append(f"{b} {ln}: {cell}, must be {must}")
@@ -1649,7 +1707,8 @@ def cmd_checks_page(a):
         if not r["checks"]:
             w.append('<p class="note">No check yet.</p>')
         for c in r["checks"]:
-            w.append(f'<p class="of">{esc(c["probe"])}</p><pre>{esc(c["text"])}</pre>'
+            of = f': a guard check of {c["of"]}, which H0 meets' if c.get("of") else ""
+            w.append(f'<p class="of">{esc(c["probe"] + of)}</p><pre>{esc(c["text"])}</pre>'
                      f'<ul class="fails">{"".join(fails(b) for b in c["fails_on"])}</ul>')
         for b in r.get("uncaught", []):
             w.append(f'<p class="note">No check fails on {esc(os.path.basename(b))}.</p>')
@@ -1703,6 +1762,7 @@ def main(argv=None):
     p.add_argument("--keep", action="append", default=[])
     p.add_argument("--break", dest="breaks", action="append", default=[])
     p.add_argument("--guard", action="append", default=[])
+    p.add_argument("--relation", action="append", default=[])
     p.add_argument("--store"); p.add_argument("--report")
     p.add_argument("--jobs", type=int, default=1)
     p.set_defaults(func=cmd_cut)
