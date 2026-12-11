@@ -145,8 +145,10 @@ from concurrent.futures import ThreadPoolExecutor
 PROBE_WORDS = "A probe. It has no check, so a try shows its whole reply."
 # A try writes one verdict row for each check, and an unchecked row for a draft with no check.
 VERDICT = re.compile(r"^state (met|failed|unchecked) draft (line-\d+/[a-z0-9-]+) pair=\w+ (?:check=\w+ )?build=(\w+) judge=(\w+)", re.M)
-# A run writes one result row for each check.
-RESULT = re.compile(r"^event result \w+: (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=(\w+) build=(\w+) judge=\w+", re.M)
+# A run writes one run row for each do + look pair, with no verdict.
+RUN = re.compile(r"^event run \w+: ran \S+ pair=\w+ build=(\w+)", re.M)
+# Status computes one verdict row for each check, build and verdict, by the hyp that reads.
+STATUS_VERDICT = re.compile(r"^ +state (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=(\w+) build=(\w+) judge=\w+", re.M)
 CHECK_SECTIONS = ("see", "never see", "see only")
 LAND = re.compile(r"hyp land \S+ \S+ # build=(\w+)")
 STATE = re.compile(r"^state state: (.+)$", re.M)
@@ -894,15 +896,18 @@ def scratch(a, judge, store, kinds, h0_switches):
         args = ["run", named, path]
         out, code = hyp(judge, args, store, "rehearsal")
         print(block(args, out, code))
-        results = RESULT.findall(out)
+        runs = RUN.findall(out)
         ran.append({"role": role, "path": path, "line": line, "code": code,
                     "of": breaks.get(path) if role == "switched build" else None,
-                    "hash": results[0][3] if results else None,
-                    "failed": list(dict.fromkeys(r[1] for r in results if r[0] == "failed")),
-                    "checks": [(r[1], r[2]) for r in results if r[0] == "failed"]})
+                    "hash": runs[0] if runs else None})
     args = ["status", named]
     out, code = hyp(judge, args, store, "rehearsal")
     print(block(args, out, code))
+    verdicts = STATUS_VERDICT.findall(out)
+    for r in ran:
+        mine = [v for v in verdicts if r["hash"] and v[3] == r["hash"] and v[0] == "failed"]
+        r["failed"] = list(dict.fromkeys(v[1] for v in mine))
+        r["checks"] = [(v[1], v[2]) for v in mine]
     state = STATE.search(out)
     lands = LAND.findall(out)
     print("== the rehearsal")
@@ -925,7 +930,7 @@ def scratch(a, judge, store, kinds, h0_switches):
         if r["code"] != 0:
             print(f"  {r['role']} {r['path']}: the run exited {r['code']}")
         elif not r["hash"]:
-            print(f"  {r['role']} {r['path']}: no new verdict; its bytes match a build that ran before")
+            print(f"  {r['role']} {r['path']}: no new run; its bytes match a build that ran before")
         else:
             print(f"  {name(r)}: failed {', '.join(r['failed']) or 'nothing'}")
     keeps = [ln for ln, k in kinds.items() if k == "keep"]

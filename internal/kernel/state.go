@@ -21,7 +21,27 @@ type Goal struct {
 	Withdrawn map[string]bool             // example hashes
 	Acts      []*Event
 	Ended     string // "", "landed" or "closed"
-	Results   []*Event
+	Runs      []*Event
+
+	verdicts []verdict // computed once, from the runs and the examples held
+	done     bool
+}
+
+// verdict is one verdict that the hyp that reads computes: of one check of
+// the example of a key, on one build, from the steps of a run of its pair.
+type verdict struct {
+	Key   string
+	Pair  string
+	Check example.Check
+	Build string
+	Met   bool
+}
+
+func (v verdict) word() string {
+	if v.Met {
+		return "met"
+	}
+	return "failed"
 }
 
 // addOrder names each Goal of gs at the place of its add in the view's
@@ -93,34 +113,30 @@ func goals(v *View) map[string]*Goal {
 		}
 	}
 	for _, e := range v.Events {
-		if e.Kind == "result" && gs[e.Name] != nil {
-			gs[e.Name].Results = append(gs[e.Name].Results, e)
+		if e.Kind == "run" && gs[e.Name] != nil {
+			gs[e.Name].Runs = append(gs[e.Name].Runs, e)
 		}
 	}
 	for _, g := range gs {
-		sortResults(g.Results, gs)
+		sortRuns(g.Runs, gs)
 	}
 	return gs
 }
 
-// holds tells whether a result is on a check of an example the Goal holds:
-// its key, its do + look pair and its check.
-func (g *Goal) holds(r *Event) bool {
-	return r.Kind == "result" && checkIndex(g.Ex[g.Held[r.Key]], r) >= 0
-}
-
-// checkIndex gives the place of a result's check among the checks of ex,
-// or -1 when ex has no such pair and check.
-func checkIndex(ex *example.Example, r *Event) int {
-	if ex == nil || r.old || ex.Pair() != r.Pair {
-		return -1
-	}
-	for i, c := range ex.Checks {
-		if c.Hash() == r.CheckID {
-			return i
+// heldPairs gives the do + look pair of each example the Goal holds.
+func (g *Goal) heldPairs() map[string]bool {
+	m := map[string]bool{}
+	for _, h := range g.Held {
+		if ex := g.Ex[h]; ex != nil {
+			m[ex.Pair()] = true
 		}
 	}
-	return -1
+	return m
+}
+
+// holds tells whether a run is of the pair of an example the Goal holds.
+func (g *Goal) holds(r *Event) bool {
+	return r.Kind == "run" && g.heldPairs()[r.Pair]
 }
 
 // heldKeys gives the keys the Goal holds, by line number, then key.
@@ -157,13 +173,89 @@ func sortKeys(ks []string) {
 	})
 }
 
-// verdicts gives, for one key held, one of its checks and one build,
-// whether any judge gave met and whether any gave failed.
-func (g *Goal) verdicts(key string, c example.Check, build string) (met, failed bool) {
-	ex := g.Ex[g.Held[key]]
-	for _, r := range g.Results {
-		if r.Key == key && r.Build == build && r.CheckID == c.Hash() && checkIndex(ex, r) >= 0 {
-			if r.Verdict == "met" {
+// verdictsOf computes the verdicts of the example of one key from the runs
+// of its pair, once for each check, build and verdict: H0 first, then by
+// build hash, then in the order of the checks.
+func verdictsOf(key string, ex *example.Example, runs []*Event, h0 string) []verdict {
+	if ex == nil {
+		return nil
+	}
+	pair := ex.Pair()
+	seen := map[verdict]bool{}
+	var out []verdict
+	for _, r := range runs {
+		if r.Kind != "run" || r.Pair != pair {
+			continue
+		}
+		for _, m := range example.Marks(outputOf(r.Steps), ex) {
+			v := verdict{Key: key, Pair: pair, Check: m.Check, Build: r.Build, Met: m.Holds}
+			if !seen[v] {
+				seen[v] = true
+				out = append(out, v)
+			}
+		}
+	}
+	place := func(c example.Check) int {
+		for i, x := range ex.Checks {
+			if x == c {
+				return i
+			}
+		}
+		return -1
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if (a.Build == h0) != (b.Build == h0) {
+			return a.Build == h0
+		}
+		if a.Build != b.Build {
+			return a.Build < b.Build
+		}
+		if x, y := place(a.Check), place(b.Check); x != y {
+			return x < y
+		}
+		return !a.Met && b.Met
+	})
+	return out
+}
+
+// Verdicts gives the verdicts that the hyp that reads computes from the
+// Goal's runs, of each check of each example it holds: H0 first, then by
+// build hash, line number, key and the order of the checks.
+func (g *Goal) Verdicts() []verdict {
+	if g.done {
+		return g.verdicts
+	}
+	g.done = true
+	var all []verdict
+	for _, key := range g.heldKeys() {
+		all = append(all, verdictsOf(key, g.Ex[g.Held[key]], g.Runs, g.H0)...)
+	}
+	rank := map[string]int{}
+	for i, k := range g.heldKeys() {
+		rank[k] = i
+	}
+	sort.SliceStable(all, func(i, j int) bool {
+		a, b := all[i], all[j]
+		if (a.Build == g.H0) != (b.Build == g.H0) {
+			return a.Build == g.H0
+		}
+		if a.Build != b.Build {
+			return a.Build < b.Build
+		}
+		return rank[a.Key] < rank[b.Key]
+	})
+	g.verdicts = all
+	return all
+}
+
+// verdictsOn gives, for one key held, one of its checks and one build,
+// whether the hyp that reads computes met from a run and whether it
+// computes failed from one.
+func (g *Goal) verdictsOn(key string, c example.Check, build string) (met, failed bool) {
+	for _, v := range g.Verdicts() {
+		if v.Key == key && v.Check == c && v.Build == build {
+			if v.Met {
 				met = true
 			} else {
 				failed = true
@@ -182,7 +274,7 @@ func (g *Goal) gap(build string) (key string, c example.Check, failed, ok bool) 
 			return k, example.Check{}, false, false
 		}
 		for _, c := range ex.Checks {
-			met, f := g.verdicts(k, c, build)
+			met, f := g.verdictsOn(k, c, build)
 			if f || !met {
 				return k, c, f, false
 			}
@@ -194,11 +286,11 @@ func (g *Goal) gap(build string) (key string, c example.Check, failed, ok bool) 
 // lastLandCounts gives the met and failed verdicts on the build of the
 // last land, of the checks of the examples the Goal holds.
 func (g *Goal) lastLandCounts() (met, failed int) {
-	for _, r := range g.Results {
-		if r.Build != g.LastLand || !g.holds(r) {
+	for _, v := range g.Verdicts() {
+		if v.Build != g.LastLand {
 			continue
 		}
-		if r.Verdict == "met" {
+		if v.Met {
 			met++
 		} else {
 			failed++
@@ -213,7 +305,7 @@ func (g *Goal) lastLandCounts() (met, failed int) {
 func (g *Goal) Candidates() []string {
 	seen := map[string]bool{}
 	var out []string
-	for _, r := range g.Results {
+	for _, r := range g.Runs {
 		if r.Build == g.H0 || seen[r.Build] || !g.holds(r) {
 			continue
 		}
@@ -240,9 +332,9 @@ func (g *Goal) State() string {
 	return stOpenNo
 }
 
-// sortResults puts results in the order of result lines: H0 first, then by
-// build hash, line number, key and judge hash.
-func sortResults(rs []*Event, gs map[string]*Goal) {
+// sortRuns puts runs in the order of run rows: H0 first, then by build
+// hash, the first key that holds its pair, hyp hash and id.
+func sortRuns(rs []*Event, gs map[string]*Goal) {
 	h0 := func(r *Event) int {
 		if g := gs[r.Name]; g != nil && g.H0 == r.Build {
 			return 0
@@ -251,9 +343,13 @@ func sortResults(rs []*Event, gs map[string]*Goal) {
 	}
 	place := func(r *Event) int {
 		if g := gs[r.Name]; g != nil {
-			return checkIndex(g.Ex[g.Held[r.Key]], r)
+			for i, k := range g.heldKeys() {
+				if ex := g.Ex[g.Held[k]]; ex != nil && ex.Pair() == r.Pair {
+					return i
+				}
+			}
 		}
-		return -1
+		return 1 << 30
 	}
 	sort.SliceStable(rs, func(i, j int) bool {
 		a, b := rs[i], rs[j]
@@ -263,20 +359,17 @@ func sortResults(rs []*Event, gs map[string]*Goal) {
 		if a.Build != b.Build {
 			return a.Build < b.Build
 		}
-		if x, y := lineNum(a.Key), lineNum(b.Key); x != y {
-			return x < y
-		}
-		if a.Key != b.Key {
-			return a.Key < b.Key
+		if a.Name != b.Name {
+			return a.Name < b.Name
 		}
 		if x, y := place(a), place(b); x != y {
 			return x < y
 		}
-		if a.Judge != b.Judge {
-			return a.Judge < b.Judge
+		if a.Pair != b.Pair {
+			return a.Pair < b.Pair
 		}
-		if a.Name != b.Name {
-			return a.Name < b.Name
+		if a.Hyp != b.Hyp {
+			return a.Hyp < b.Hyp
 		}
 		return a.ID < b.ID
 	})
@@ -307,6 +400,8 @@ func lineOf(e *Event) string {
 		return row("place", id, strconv.Itoa(len(e.Examples)), e.Name, short(e.Hyp), actor)
 	case "withdraw":
 		return row("withdraw", id, n, key, e.Name, short(e.Hyp), actor)
+	case "run":
+		return row("run", id, e.Name, short(e.Pair), short(e.Build), short(e.Hyp), actor)
 	case "result":
 		if e.old {
 			return row("result-old", id, e.Verdict, e.Name, n, key, short(e.Example), short(e.Build), short(e.Judge), actor)

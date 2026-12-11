@@ -10,7 +10,7 @@ When an AI coding agent makes a change, the agent decides alone when the work is
 
 What the work teaches is lost too. You see a wrong result, and then you know what you want. That lesson stays in a chat, and the next session starts without it.
 
-hyp takes the word "done" from the agent and gives it to your examples. It keeps each verdict, and each act of yours, in the store.
+hyp takes the word "done" from the agent and gives it to your examples. It keeps each run of your examples, and each act of yours, in the store, and each read computes the verdicts from those runs.
 
 ## The hyp model
 
@@ -210,9 +210,9 @@ The two tools use some words with other meanings. This section says "X in Oracle
 - **Who writes the model.** In Oracles an agent writes an independent model and the check code, and a review checks that the model is independent. hyp has no separate model file. The agent writes only how to look. One rule cuts each check from real replies, and the owner's add makes it the Goal's.
 - **A survivor is the owner's choice, not a defect.** In Oracles each surviving mutant is a gap that the agent closes. In hyp a variant that meets every example, and moves a call of an example, is a choice for the owner. hyp never calls a build wrong, and the owner picks the output.
 - **Variants come from `hyp spec` rows, not from code operators.** Oracles mutates owned code with operators. A hyp variant changes the one place that writes one row of `hyp spec`.
-- **The first result is kept.** In Oracles a test whose result varies judges nothing. In hyp a check gets one verdict on one build by one judge, and guard `Stable` refuses a second, different one.
+- **The first result is kept.** In Oracles a test whose result varies judges nothing. In hyp a do + look pair gets one set of steps on one build by one hyp, and guard `Stable` refuses a second, different one.
 - **H0 is a gate, not only evidence.** Oracles asks for RED as evidence. hyp refuses each add and place whose gap example is met on H0, or on the last land.
-- **No random campaign in a run.** Oracles runs fixed seeds and a random campaign. A random campaign could give two verdicts for one check, build and judge. A seed inside the example bytes is part of the pair hash, so it keeps one verdict.
+- **No random campaign in a run.** Oracles runs fixed seeds and a random campaign. A random campaign could give two sets of steps for one pair, build and hyp. A seed inside the example bytes is part of the pair hash, so it keeps one verdict.
 
 ### One word, two meanings
 

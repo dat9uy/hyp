@@ -94,9 +94,9 @@ its source change.
     offer into `place.sh` in the scratch folder as PLACE, with the examples in a folder
     that stays. Then write each `withdraw` offer as WITHDRAW. Each takes
     `"$D/judge/hyp"` for `hyp`. Name it by its absolute path,
-    as step 7 of `references/add.md` says for `add.sh`. A place writes result rows too, so
-    the script keeps the whole reply in `place-reply.txt` and shows each row up to its
-    `judge=` hash. It stops at the first command that exits otherwise than 0:
+    as step 7 of `references/add.md` says for `add.sh`. A place writes run rows too, so
+    the script keeps the whole reply in `place-reply.txt` and shows it. It stops at the
+    first command that exits otherwise than 0:
     ```sh
     D=$(cd "$(dirname "$0")" && pwd)
     cd ROOT || exit 3
@@ -104,7 +104,7 @@ its source change.
       WITHDRAW
     } >"$D/place-reply.txt" 2>&1
     s=$?
-    sed 's/\(judge=[0-9a-f]*\) .*/\1/' "$D/place-reply.txt"
+    cat "$D/place-reply.txt"
     exit $s
     ```
     Status then reads `open no candidate` until the owner starts the `/goal` request
@@ -125,5 +125,4 @@ old add. `rehearse.py scratch` has no `--after`: rehearse that add by hand on a 
   replaces.
 - Your message gives the checks page and `place.sh` by its absolute path. The script holds
   the place command and each withdraw command, with the examples in a folder that stays.
-  It shows each row up to its `judge=` hash, keeps the whole reply in `place-reply.txt`,
-  and stops at the first command that exits otherwise than 0.
+  It keeps the whole reply in `place-reply.txt`, shows it, and stops at the first command that exits otherwise than 0.

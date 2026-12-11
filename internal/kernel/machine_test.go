@@ -65,7 +65,7 @@ func fixture(t *testing.T) string {
 // fakeRun runs the world's examples in memory. The example "unstable"
 // prints one, except on b1 once a mark file of the world exists.
 func fakeRun(world string) Runner {
-	return func(set files.Set, ex *example.Example, setup func(string) error) ([]byte, error) {
+	return func(set files.Set, ex *example.Example, setup func(string) error) ([]Step, error) {
 		g := ""
 		for _, f := range set {
 			if f.Path == "greeting" {
@@ -84,7 +84,7 @@ func fakeRun(world string) Runner {
 				}
 			}
 		}
-		return []byte(out + "exit 0\n"), nil
+		return []Step{{Exit: 0, Output: out}}, nil
 	}
 }
 
@@ -202,8 +202,9 @@ type snap struct {
 	exists, clone bool
 	ended         string
 	held          map[string]string
-	pair          map[string]string // key -> do + look pair of the example held
-	results       []*Event
+	pair          map[string]string           // key -> do + look pair of the example held
+	ex            map[string]*example.Example // key -> example held
+	runs          []*Event
 	hyps          map[string]bool
 	ownerActs     int
 	files         map[string]bool
@@ -229,7 +230,7 @@ func read(t *testing.T, world string) *snap {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &snap{held: map[string]string{}, pair: map[string]string{}, hyps: map[string]bool{}, files: map[string]bool{}, cands: map[string]bool{}, clone: st.Clone}
+	s := &snap{held: map[string]string{}, pair: map[string]string{}, ex: map[string]*example.Example{}, hyps: map[string]bool{}, files: map[string]bool{}, cands: map[string]bool{}, clone: st.Clone}
 	for p := range st.Files {
 		s.files[p] = true
 	}
@@ -253,6 +254,7 @@ func read(t *testing.T, world string) *snap {
 					t.Fatal(err)
 				}
 				s.pair[x.Key] = ex.Pair()
+				s.ex[x.Key] = ex
 			}
 		case "withdraw":
 			withdrawn[e.Key] = true
@@ -260,15 +262,15 @@ func read(t *testing.T, world string) *snap {
 			s.ended = stLanded
 		case "close":
 			s.ended = stClosed
-		case "result":
-			s.results = append(s.results, e)
+		case "run":
+			s.runs = append(s.runs, e)
 		}
 	}
 	for k := range withdrawn {
 		delete(s.held, k)
 	}
 	builds := map[string]bool{}
-	for _, r := range s.results {
+	for _, r := range s.runs {
 		builds[r.Build] = true
 	}
 	h0 := buildHash(gH0)
@@ -278,14 +280,19 @@ func read(t *testing.T, world string) *snap {
 		}
 		ok := len(s.held) > 0
 		for k := range s.held {
-			met, failed := false, false
-			for _, r := range s.results {
-				if r.Key == k && r.Pair == s.pair[k] && r.Build == b {
-					met = met || r.Verdict == "met"
-					failed = failed || r.Verdict == "failed"
+			// Each check needs a met verdict from a run of its pair on b,
+			// and no failed one: the output of a run is its one step here.
+			for _, c := range s.ex[k].Checks {
+				met, failed := false, false
+				for _, r := range s.runs {
+					if r.Pair == s.pair[k] && r.Build == b {
+						holds := c.Holds([]byte(r.Steps[0].Output + "exit 0\n"))
+						met = met || holds
+						failed = failed || !holds
+					}
 				}
+				ok = ok && met && !failed
 			}
-			ok = ok && met && !failed
 		}
 		if ok {
 			s.cands[b] = true
@@ -294,19 +301,32 @@ func read(t *testing.T, world string) *snap {
 	return s
 }
 
-// expected verdict of a held key on a build, as the world's examples give it.
-func expectMet(key, greeting string, mark bool) bool {
-	switch key {
-	case "line-1/a":
-		return strings.Contains(greeting, "hi")
-	case "line-1/t":
-		return strings.Contains(greeting, "there")
-	case "line-1/b":
-		return strings.Contains(greeting, "oh")
-	case "line-2/u":
-		return !(greeting == gB1 && mark)
+// expectOut is the output that a run of the pair of a held key writes on a
+// build, as the world's examples give it.
+func expectOut(key, greeting string, mark bool) string {
+	if key == "line-2/u" {
+		if greeting == gB1 && mark {
+			return "two\n"
+		}
+		return "one\n"
 	}
-	return false
+	return greeting
+}
+
+// runFate reads, for one run that an act gives, the runs a store holds of
+// its pair, build and hyp: had tells whether one has the same output, and
+// other whether one has another output.
+func runFate(runs []*Event, pair, build, hyp, out string) (had, other bool) {
+	for _, r := range runs {
+		if r.Pair == pair && r.Build == build && r.Hyp == hyp {
+			if r.Steps[0].Output == out {
+				had = true
+			} else {
+				other = true
+			}
+		}
+	}
+	return
 }
 
 // refuses predicts, apart from the guard functions, whether the act is
@@ -338,58 +358,31 @@ func refusesInStore(o op, pre *snap, clonePre *snap) bool {
 			return true
 		}
 		b := buildHash(o.build)
-		news := false
+		news, stable := false, false
 		for k := range pre.held {
-			had := false
-			for _, r := range pre.results {
-				had = had || (r.Key == k && r.Pair == pre.pair[k] && r.Build == b && r.Judge == o.h.Hash)
-			}
+			had, other := runFate(pre.runs, pre.pair[k], b, o.h.Hash, expectOut(k, o.build, pre.mark))
 			news = news || !had
+			stable = stable || other
 		}
-		if !news {
-			return true // Nothing new
-		}
-		for k := range pre.held {
-			got := "failed"
-			if expectMet(k, o.build, pre.mark) {
-				got = "met"
-			}
-			for _, r := range pre.results {
-				if r.Key == k && r.Pair == pre.pair[k] && r.Build == b && r.Judge == o.h.Hash && r.Verdict != got {
-					return true
-				}
-			}
-		}
-		return false
+		return !news || stable // Nothing new, or Stable
 	case "take":
 		if !known {
 			return true
 		}
-		copies := false
-		for _, c := range clonePre.results {
-			if !open || pre.held[c.Key] == "" || pre.pair[c.Key] != c.Pair {
+		heldPair := map[string]bool{}
+		for k := range pre.held {
+			heldPair[pre.pair[k]] = true
+		}
+		copies, stable := false, false
+		for _, c := range clonePre.runs {
+			if !open || !heldPair[c.Pair] {
 				continue
 			}
-			had := false
-			for _, r := range pre.results {
-				had = had || r.ID == c.ID || (r.Key == c.Key && r.Pair == c.Pair && r.CheckID == c.CheckID && r.Build == c.Build && r.Judge == c.Judge && r.Verdict == c.Verdict)
-			}
+			had, other := runFate(pre.runs, c.Pair, c.Build, c.Hyp, c.Steps[0].Output)
 			copies = copies || !had
+			stable = stable || other
 		}
-		if !copies {
-			return true // Nothing new
-		}
-		for _, c := range clonePre.results {
-			if !open || pre.pair[c.Key] != c.Pair {
-				continue
-			}
-			for _, r := range pre.results {
-				if r.Key == c.Key && r.Pair == c.Pair && r.CheckID == c.CheckID && r.Build == c.Build && r.Judge == c.Judge && r.Verdict != c.Verdict {
-					return true
-				}
-			}
-		}
-		return false
+		return !copies || stable // Nothing new, or Stable
 	case "land-b1":
 		return !open || !pre.cands[buildHash(gB1)]
 	}
@@ -461,8 +454,8 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 			}
 			clonePre = &snap{}
 			for _, e := range cs.Events {
-				if e.Kind == "result" {
-					clonePre.results = append(clonePre.results, e)
+				if e.Kind == "run" {
+					clonePre.runs = append(clonePre.runs, e)
 				}
 			}
 		} else {
@@ -499,7 +492,7 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 		fail("want exit 0, got %d: %s%s", r.code, r.out, r.err)
 	}
 	st, _ := loadStore(filepath.Join(world, "store"))
-	var newResults, newEvents []*Event
+	var newEvents []*Event
 	var newLists []string
 	for _, p := range added {
 		d, id, _ := strings.Cut(p, "/")
@@ -512,8 +505,7 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 		e := st.Events[id]
 		newEvents = append(newEvents, e)
 		switch {
-		case e.Kind == "result":
-			newResults = append(newResults, e)
+		case e.Kind == "run":
 		case e.owner():
 			// Invariant 9: only the owner's acts, and none in a clone.
 			if o.actor != "owner" || pre.clone {
@@ -582,14 +574,14 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 			fail("a land on bytes that are no candidate, or not kept")
 		}
 	}
-	// Invariant 8: one example, one build, one judge give one verdict.
+	// Invariant 8: one pair, one build, one hyp give one set of steps.
 	seen := map[string]string{}
-	for _, r := range post.results {
-		k := r.Key + r.Pair + r.CheckID + r.Build + r.Judge
-		if v, ok := seen[k]; ok && v != r.Verdict {
-			fail("two verdicts for %s on one build and judge", r.Key)
+	for _, r := range post.runs {
+		k := r.Name + r.Pair + r.Build + r.Hyp
+		if v, ok := seen[k]; ok && v != r.Steps[0].Output {
+			fail("two sets of steps for pair %s on one build and hyp", short(r.Pair))
 		}
-		seen[k] = r.Verdict
+		seen[k] = r.Steps[0].Output
 	}
 	// Invariant 10: Known hyp holds.
 	if len(newEvents) > 0 && !(pre.ownerActs == 0 || pre.hyps[o.h.Hash] || (o.actor == "owner" && o.newHyp)) {
@@ -673,7 +665,7 @@ func TestGuardRefusals(t *testing.T) {
 		{"unknown hyp", [][]string{add}, "owner", hyp2, []string{"place", "greet", "--examples", "ex2"}, "guard Known hyp: hyp=", 1},
 		{"land with no verdict", [][]string{add}, "owner", hyp1, []string{"land", "greet", "b1"}, "guard Met: greet line-1/a check=", 1},
 		{"act after close", [][]string{add, {"close", "greet", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ex2"}, "guard Not ended: greet is closed\nrule ends/2: ", 1},
-		{"second verdict", [][]string{add, {"run", "greet", "b1"}}, "bot", hyp1, []string{"run", "greet", "b1"}, "guard Stable: greet line-2/u check=", 1},
+		{"second verdict", [][]string{add, {"run", "greet", "b1"}}, "bot", hyp1, []string{"run", "greet", "b1"}, "guard Stable: greet pair=", 1},
 		{"runner closes no Goal", nil, "bot", hyp1, []string{"close", "nobody", "--why", "x"}, "guard Owner acts: only the owner can close\nrule actors/3: only the owner adds, places, withdraws, lands and closes\nguard Name: no Goal named nobody\nrule names/5: ", 2},
 	}
 	for _, c := range cases {
@@ -941,8 +933,8 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 	}
 }
 
-// TestActPrintsChecksInOrder adds an example of several checks: the add
-// prints its results in the order of the checks.
+// TestActPrintsChecksInOrder adds an example of several checks: status
+// prints the verdicts that its hyp computes in the order of the checks.
 func TestActPrintsChecksInOrder(t *testing.T) {
 	fx := fixture(t)
 	world := t.TempDir()
@@ -954,13 +946,13 @@ func TestActPrintsChecksInOrder(t *testing.T) {
 		t.Fatal(r.err)
 	}
 	var got []string
-	for _, l := range strings.Split(strings.TrimSuffix(r.out, "\n"), "\n") {
-		if _, c, ok := strings.Cut(l, "judge="+short(hyp1.Hash)+" actor=owner: "); ok {
+	for _, l := range strings.Split(status(fx, world), "\n") {
+		if _, c, ok := strings.Cut(l, "judge="+short(hyp1.Hash)+": "); ok && strings.HasPrefix(l, "  state failed ") {
 			got = append(got, c)
 		}
 	}
 	if strings.Join(got, "|") != "see hi|see there|see hi there|see oh|see yes" {
-		t.Fatalf("the add printed its checks in the order %q", got)
+		t.Fatalf("status printed the verdicts in the order %q", got)
 	}
 }
 
