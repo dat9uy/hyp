@@ -243,7 +243,10 @@ picks, hits and finer examples to `references/place.md`.
   that the list leaves out, is a choice on the picks page or a row of "Not covered".
 - Each relation example whose members H0 already meets in part went to the cut with
   `--relation`. Its guard line has a switched build of H0 that one of its guard checks
-  fails. The owner saw those checks on the checks page before the add.
+  fails, and the checks page names that build under the check. The owner saw those checks
+  on the checks page before the add.
+- No check on the checks page is marked "No build fails this check", or your message
+  names each such check and says why no one source change breaks it.
 - Each row of "Not covered" gives the count of its keeping build, or says that no one
   source change gives its output.
 - With a want item: each line cites its part's ids, and each probe of a needed want was

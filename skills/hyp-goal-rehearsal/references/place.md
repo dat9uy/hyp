@@ -83,8 +83,10 @@ its source change.
     line, so the place comes first.
 11. **Show the checks page.** `rehearse.py checks-page` writes it from the cut's report,
     the list file, and the words and lines of the reply of status. It shows each line's
-    checks as the cut wrote them, and the builds that each one fails on, H0 first. It
-    lists each part that is free for the builder or not checked, and the owner's answers.
+    checks as the cut wrote them, and the builds that each one fails on, H0 first. A
+    switched build of H0 is named as one, with its source change. A check that no build
+    fails is marked "No build fails this check": add its switched build and cut again
+    before you show the page. It lists each part that is free for the builder or not checked, and the owner's answers.
     The owner edits or removes checks there. A placed example cannot change: an edited
     check is a new example to place, and the old one is withdrawn.
 12. **Give the owner the commands.** Only the owner places and withdraws in `~/.hyp`.
