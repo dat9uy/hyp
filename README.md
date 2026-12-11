@@ -79,8 +79,8 @@ The model has one list of kinds, the same in every app. Each app states them in 
 | guard | a condition that blocks a call |
 | rule | a statement that the app keeps true |
 | event | what the app's program cannot compute: what an actor gave in a call, or what the app observed from the world |
-| log | the events of an app, in order |
-| state | what the machine calculates from the log |
+| log | the events that the app keeps, in order |
+| state | what the machine calculates from events, the log's or the call's own |
 | move | a path from one state to a state, the same state or another; acts share it; an accepted call takes one move of its act, and a refused call takes none |
 | kind | the name of one of these kinds |
 
