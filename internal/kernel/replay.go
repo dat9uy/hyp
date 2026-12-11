@@ -11,9 +11,23 @@ import (
 )
 
 // replayReads gives the fixed list of reads that a replay runs on each
-// side, each as the arguments of its hyp call, for Goal name.
+// side, each as the arguments of its hyp call, for Goal name. Spec words
+// its act row from this list.
 func replayReads(name string) [][]string {
 	return [][]string{{"log"}, {"status", name}, {"status"}}
+}
+
+// replayRuns words the reads of replay for its act row: runs hyp A, hyp B
+// and hyp C.
+func replayRuns() string {
+	var calls []string
+	for _, r := range replayReads("NAME") {
+		calls = append(calls, "hyp "+strings.Join(r, " "))
+	}
+	if len(calls) == 1 {
+		return "runs " + calls[0]
+	}
+	return "runs " + strings.Join(calls[:len(calls)-1], ", ") + " and " + calls[len(calls)-1]
 }
 
 // cmdReplay runs a fixed list of reads with the hyp of BUILD and with the
