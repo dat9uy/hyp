@@ -785,7 +785,7 @@ func TestPair(t *testing.T) {
 	}
 	for _, args := range [][]string{{"status"}, {"status", "greet"}, {"log"}, {"show", "0"}, {"get", "0", filepath.Join(world, "g")}, {"clone", filepath.Join(world, "c")}, {"run", "greet", "b1"}} {
 		r := do(fx, world, "store", "bot", hyp1, args...)
-		if r.code != 3 || r.out != "" || !strings.HasPrefix(r.err, "call fault: two adds of "+name+": events/") {
+		if r.code != 3 || r.out != "" || !strings.HasPrefix(r.err, "event fault: two adds of "+name+": events/") {
 			t.Errorf("%v: %d %q %q", args, r.code, r.out, r.err)
 		}
 	}
@@ -852,7 +852,7 @@ func TestSkipUnreadableActs(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := do(fx, world, "store", "bot", hyp1, "status")
-	want := "log past " + short(ev.ID) + ": hyp=" + short(hyp2.Hash) + ": events/" + ev.ID + " does not decode\n"
+	want := "state past " + short(ev.ID) + ": hyp=" + short(hyp2.Hash) + ": events/" + ev.ID + " does not decode\n"
 	if r.code != 0 || !strings.Contains(r.out, nameOf(world, "greet")+": open no candidate\n") || strings.Contains(r.out, kernel+":") || !strings.HasSuffix(r.out, want) {
 		t.Fatalf("status: %d %q %q, want it to end %q", r.code, r.out, r.err, want)
 	}
@@ -892,12 +892,12 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := do(fx, world, "store", "bot", hyp1, "status", kernel)
-	if r.code != 1 || strings.Count("\n"+r.out, "\nlog past ") != 2 || !strings.Contains(r.err, "guard Name: no Goal named "+kernel) {
+	if r.code != 1 || strings.Count("\n"+r.out, "\nstate past ") != 2 || !strings.Contains(r.err, "guard Name: no Goal named "+kernel) {
 		t.Fatalf("refused status: %d %q %q, want two past lines", r.code, r.out, r.err)
 	}
 	for _, args := range [][]string{{"status", "--when", "abc"}, {"show", "abc"}} {
 		r = do(fx, world, "store", "bot", hyp1, args...)
-		if r.code != 1 || strings.Count("\n"+r.out, "\nlog past ") != 2 {
+		if r.code != 1 || strings.Count("\n"+r.out, "\nstate past ") != 2 {
 			t.Fatalf("%v: %d %q %q, want two past lines", args, r.code, r.out, r.err)
 		}
 	}
@@ -916,7 +916,7 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 		t.Fatalf("add greet: %d %q", a.code, a.err)
 	}
 	r = do(fx, world, "store", "bot", hyp1, "show", files.Sum(nonl)[:12])
-	if r.code != 0 || !strings.Contains(r.out, "\nevent text: -- see --\nevent text: hi\nlog past ") || strings.Count(r.out, "\nlog past ") != 2 {
+	if r.code != 0 || !strings.Contains(r.out, "\nevent text: -- see --\nevent text: hi\nstate past ") || strings.Count(r.out, "\nstate past ") != 2 {
 		t.Fatalf("show of an example with no final newline: %d %q %q", r.code, r.out, r.err)
 	}
 }
