@@ -61,10 +61,10 @@ flowchart LR
 - **An instruction holds no fact of its app.** Each fact that an actor needs is a row of a reply.
 - **Each call that an actor may make is an offer of the app.** Each call that it may not make is a guard. An instruction names an offer by its act, and the app spells the call.
 - **An instruction keeps the actor's name.** The app cannot prove a name, so the instruction gives it, as "never `owner`" in [AGENTS.md](AGENTS.md).
-- **A step that must give two actors the same result is a call of the app.** It is no step of an instruction.
+- **Work that must give two actors the same result is a call of the app.** No instruction spells it.
 - **Text that a later call or another actor reads is a view or an event of the app.** An actor carries it as given.
 
-So an instruction holds five things: the actor's name, one entry call, the names of acts and rows as the app states them, the order of the steps, and how to make the content of a call. When a build changes the app, the instruction stays true, or it names an act or a row that the app no longer states. The gate of this repository checks both.
+So an instruction holds five things: the actor's name, one entry call, the names of acts and rows as the app states them, the order of the calls, and how to make the content of a call. When a build changes the app, the instruction stays true, or it names an act or a row that the app no longer states. The gate of this repository checks both.
 
 ### The kinds
 
@@ -137,7 +137,7 @@ When you see a gap in a candidate, you have two ways on:
 - **The gap falls under a line of the Goal.** Take the `place` offer with a new example that tests it. No build is a candidate again until a run meets it.
 - **The gap needs a new line.** Lines are fixed at the add. Land the candidate, then add a new Goal on the landed build.
 
-[AGENTS.md](AGENTS.md) gives the steps of a runner that builds a Goal of this repository with `/goal`.
+[AGENTS.md](AGENTS.md) is the instruction of a runner that builds a Goal of this repository with `/goal`.
 
 ### An example
 
@@ -179,7 +179,7 @@ The drafting goes on in your store, by place and withdraw. A rehearsal shows wha
 - **You pick the reply you want.** A check cut from it becomes an example. You place it, and withdraw each coarse example that it replaces.
 - **A line that must change needs a new Goal.** Close the Goal, and add the new one after the old add.
 
-Switched builds run only at a try or in a scratch store, never in your store. The app's own tests never count for a Goal line: they are the runner's check before any run. The skill [skills/hyp-goal-rehearsal](skills/hyp-goal-rehearsal) runs these steps, and writes a page of the choices that you pick from.
+Switched builds run only at a try or in a scratch store, never in your store. The app's own tests never count for a Goal line: they are the runner's check before any run. The skill [skills/hyp-goal-rehearsal](skills/hyp-goal-rehearsal) makes these calls, and writes a page of the choices that you pick from.
 
 ### The store
 
