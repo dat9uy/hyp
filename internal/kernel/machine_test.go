@@ -91,6 +91,7 @@ func fakeRun(world string) Runner {
 type res struct {
 	code     int
 	out, err string
+	req      string // the request row the reply starts with
 }
 
 // proquintRe matches a name that an add gives its Goal.
@@ -154,7 +155,18 @@ func do(fx, world, store, actor string, h Hyp, args ...string) res {
 	args, alias := mapArgs(fx, world, args)
 	code := k.Main(args)
 	keepName(world, alias, o.String())
-	return res{code, o.String(), e.String()}
+	r := res{code: code, out: o.String(), err: e.String()}
+	// The reply starts with the request row: on stderr for a refused call.
+	head := &r.out
+	if code == 1 || code == 2 {
+		head = &r.err
+	}
+	row, rest, _ := strings.Cut(*head, "\n")
+	if want := requestRow(actor, args); row != want {
+		panic(fmt.Sprintf("%v: the reply starts with %q, want %q", args, row, want))
+	}
+	r.req, *head = row, rest
+	return r
 }
 
 type op struct {
@@ -541,6 +553,14 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 	if a, b := status(fx, world), status(fx, world); a != b {
 		fail("two status reads differ")
 	}
+	// The move rows: right after the request row, one for each Goal the act
+	// moved, with the path of the move of its act from the state before to
+	// the state after.
+	wantMove := row("move", movePath(o.act, pre.state(), post.state()), nameOf(world, "greet"))
+	if movePath(o.act, pre.state(), post.state()) == "" || !strings.HasPrefix(r.out, wantMove+"\n") {
+		fail("the reply %q does not start with the move row %q", r.out, wantMove)
+	}
+	r.out = strings.TrimPrefix(r.out, wantMove+"\n")
 	// Invariant 5: the act prints exactly the lines of the events it wrote.
 	var want5 []string
 	for _, e := range newEvents {

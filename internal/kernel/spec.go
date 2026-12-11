@@ -48,11 +48,11 @@ func init() {
 			"hyp log [--when ID]", cmdLog},
 		{"show", "a read", nil, "replies with when, then one event or one example by its id, and an owner call's tail; keeps no event: a later show of the same store, ID and --when ID replies again",
 			"hyp show ID [--when ID]", cmdShow},
-		{"get", "a read", nil, "writes a kept build, a kept hyp or an example, named by its hash, into a new folder; replies with nothing; keeps no event: a later get of the same store and HASH writes the same folder again",
+		{"get", "a read", nil, "writes a kept build, a kept hyp or an example, named by its hash, into a new folder; replies with only its request and move rows; keeps no event: a later get of the same store and HASH writes the same folder again",
 			"hyp get HASH ./DIR", cmdGet},
-		{"clone", "a read", nil, "copies the store into a new folder, as a clone that takes runs only; replies with nothing; keeps no event: a later clone of the same store writes the same folder again",
+		{"clone", "a read", nil, "copies the store into a new folder, as a clone that takes runs only; replies with only its request and move rows; keeps no event: a later clone of the same store writes the same folder again",
 			"hyp clone ./DIR", cmdClone},
-		{"init", "a read", nil, "makes a new store in a new folder, and writes no event in it; replies with nothing; reads no store; keeps no event: a later init writes the same store again",
+		{"init", "a read", nil, "makes a new store in a new folder, and writes no event in it; replies with only its request and move rows; reads no store; keeps no event: a later init writes the same store again",
 			"hyp init ./DIR", cmdInit},
 		{"spec", "a read", nil, "replies with this machine; with --exact, replies with the exact shape of each row; reads no store; keeps no event: a later spec of the same hyp and --exact replies again",
 			"hyp spec [--exact]", cmdSpec},
@@ -215,6 +215,18 @@ func holdsState(from, s string) bool {
 	return from == s || (from == stOpen && (s == stOpenNo || s == stOpenHas))
 }
 
+// movePath gives the path of the move of an act from a state to a state:
+// the first edge of that act whose From state is from, or holds it, and
+// whose To state is to. It gives "" when no edge fits.
+func movePath(act, from, to string) string {
+	for _, m := range Moves {
+		if m.Act == act && holdsState(m.From, from) && m.To == to {
+			return m.path()
+		}
+	}
+	return ""
+}
+
 // toList gives the To list of an act and its From state: the To state of
 // each move row of that act from that state, or from the state that holds
 // it, in the order of the state rows.
@@ -272,10 +284,10 @@ var rules = [][2]string{
 	{"writes", "a call of an act that writes keeps one event or more; a call of an act that writes and would keep none is refused"},
 	{"hyps", "each call is by a hyp that an earlier owner call names; the first call in a store, and an owner call with --new-hyp, may name a new hyp"},
 	{"folders", "get, clone and init each write a new folder, and never into a folder that exists"},
-	{"refused", "a call that a guard blocks is refused; its reply holds a row for each block, and after each the row of the rule it breaks; a block row names its guard, and the guard row gives its exit; a refused call writes no event"},
+	{"refused", "a call that a guard blocks is refused; its reply holds its request row, then a row for each block, and after each the row of the rule it breaks; a block row names its guard, and the guard row gives its exit; a refused call writes no event"},
 	{"tails", "an owner call may name earlier events as its tail, with --after ID once for each; show and log reply with the tail"},
 	{"ids", "an id is the hash of an event file, or an example hash; hyp replies with 12 digits and takes any start that names one thing"},
-	{"rows", "one event shows as one row in every read; the reply of a call holds the row of each event it wrote, and nothing else; each row of a reply starts with the name of a kind row, in the form KIND NAME"},
+	{"rows", "one event shows as one row in every read; the reply of a call starts with its request row; the reply of an accepted call then holds the row of each move it took; the reply of an act that writes then holds the row of each event it wrote, and nothing else; each row of a reply starts with the name of a kind row, in the form KIND NAME"},
 	{"points", "an example may name an owner call as its point; its run then finds the store right after that call at the point's path"},
 	{"when", "a read filters the events, computes the state, then filters the rows; --when ID keeps only the events of that call's list"},
 	{"kept", "get gives back each build and hyp that the store keeps"},
@@ -288,6 +300,8 @@ var rules = [][2]string{
 // row is the shape: row fills its slots, and exact gives its pattern. The
 // other clauses tell where the row prints.
 var prints = [][2]string{
+	{"request", "call ACT: HYP_ACTOR=ACTOR hyp ARGS; first in the reply of each call, a refused call too, with its act and each value as hyp-cli took them; ACTOR is none when HYP_ACTOR is not set; a value with a space or another sign of sh is in single quotes"},
+	{"move", "move MOVE: NAME; in the reply of an accepted call, after its request row, once for each Goal it moved, with the move it took, in the order of the move rows of spec; status NAME takes the move of its Goal's state to that state; NAME is none for a call that names no Goal, with the move absent-to-absent"},
 	{"add", "event add ID: added NAME with H0 build=H hyp=H"},
 	{"place", "event place ID: placed N in NAME hyp=H"},
 	{"withdraw", "event withdraw ID: withdrew line-N/KEY from NAME hyp=H"},
@@ -335,7 +349,7 @@ var prints = [][2]string{
 var slots = map[string]string{
 	"ID": "[0-9a-f]+", "H": "[0-9a-f]+", "N": "[0-9]+",
 	"NAME": ".*?", "KEY": ".*?", "VERDICT": ".*?", "CHECK": ".*?", "ROW": ".*?",
-	"S": ".*?", "ACT": ".*?", "ACTOR": ".*?", "ARGS": ".*?", "STATES": ".*?", "STATE": ".*?",
+	"MOVE": "[a-z-]+", "S": ".*?", "ACT": ".*?", "ACTOR": ".*?", "ARGS": ".*?", "STATES": ".*?", "STATE": ".*?",
 	"TEXT": ".*?", "KIND": ".*?", "GUARD": ".*?", "SHAPE": ".*?", "FILE": ".*?",
 }
 

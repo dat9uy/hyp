@@ -42,6 +42,7 @@ type actx struct {
 	from     *Store
 	cache    map[string][]byte // output by do + look pair, on a.build
 	gave     []*Event          // the results the act gives
+	moves    []moveRow         // the move the act takes, by Goal
 }
 
 func (a *actx) owner() bool { return a.cmd.Who == "owner" }
@@ -247,6 +248,7 @@ func (a *actx) moveBlocks(b *blocks, evs []*Event) {
 	}
 	after := goals(&v)
 	seen := map[string]bool{}
+	a.moves = nil
 	for _, e := range evs {
 		if seen[e.Name] {
 			continue
@@ -256,6 +258,9 @@ func (a *actx) moveBlocks(b *blocks, evs []*Event) {
 		ok := false
 		for _, s := range toList(a.cmd.Name, from) {
 			ok = ok || s == to
+		}
+		if p := movePath(a.cmd.Name, from, to); p != "" {
+			a.moves = append(a.moves, moveRow{path: p, goal: e.Name})
 		}
 		if !ok {
 			b.add(blocked("Move", "moves/2", "%s of %s leads from %s to %s, and the To list of %s from %s holds only %s",
@@ -558,6 +563,7 @@ func (k *K) runAct(a *actx, b *blocks, argsOK bool) error {
 		}
 	}
 	k.syncDirs(k.Store)
+	k.moves = a.moves
 	for _, e := range evs {
 		k.println(lineOf(e))
 	}

@@ -43,7 +43,15 @@ type K struct {
 
 	out    bytes.Buffer
 	writes int
-	past   []string // the past lines of the store a read views
+	past   []string  // the past lines of the store a read views
+	moves  []moveRow // the moves an accepted call took, by Goal
+}
+
+// moveRow is one move an accepted call took: the path of the move, and the
+// Goal it moved, or none.
+type moveRow struct {
+	path string
+	goal string
 }
 
 // FromOS makes a K from the process: its environment and its executable.
@@ -82,6 +90,7 @@ func (k *K) Main(args []string) int {
 	k.out.Reset()
 	k.writes = 0
 	k.past = nil
+	k.moves = nil
 	var err error
 	switch {
 	case len(args) == 0:
@@ -113,6 +122,20 @@ func (k *K) Main(args []string) int {
 			ee = &exitError{code: 3, msg: row("fault", err.Error())}
 		}
 	}
+	// The reply starts with the request row, on the stream of the reply: a
+	// refused call replies on stderr. An accepted call, and a read that
+	// replies with its past rows, then holds the row of each move it took.
+	accepted := code == 0 || (ee != nil && ee.stdout)
+	if code == 1 || code == 2 {
+		fmt.Fprintln(k.Err, requestRow(k.Actor, args))
+	} else {
+		fmt.Fprintln(k.Out, requestRow(k.Actor, args))
+	}
+	if accepted {
+		for _, m := range k.moveRows() {
+			fmt.Fprintln(k.Out, m)
+		}
+	}
 	// Each line after the output starts a line of its own, even when the
 	// output does not end in a newline.
 	open := false
@@ -142,6 +165,59 @@ func (k *K) Main(args []string) int {
 }
 
 func (k *K) println(s string) { k.out.WriteString(s + "\n") }
+
+// requestRow is the first row of each reply: the act and each value of the
+// call as hyp-cli took them, and its actor, or none when HYP_ACTOR is not
+// set. A call with no command names the act none.
+func requestRow(actor string, args []string) string {
+	if actor == "" {
+		actor = "none"
+	}
+	act := "none"
+	if len(args) > 0 {
+		act = args[0]
+		if act == "--help" {
+			act = "help"
+		}
+	}
+	vals := make([]string, len(args))
+	for i, a := range args {
+		vals[i] = quoteValue(a)
+	}
+	return strings.TrimRight(row("request", act, actor, strings.Join(vals, " ")), " ")
+}
+
+var plainRe = regexp.MustCompile(`^[A-Za-z0-9_./:=,@%+-]+$`)
+
+// quoteValue gives a value as sh reads it back: a plain value as it is,
+// and any other in single quotes.
+func quoteValue(s string) string {
+	if plainRe.MatchString(s) {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// moveRows gives the move rows of an accepted call: one for each Goal it
+// moved, in the order of the move rows of spec, then of the Goals; a call
+// that moved no Goal took the move absent-to-absent, by no Goal.
+func (k *K) moveRows() []string {
+	ms := k.moves
+	if len(ms) == 0 {
+		ms = []moveRow{{path: Move{From: stAbsent, To: stAbsent}.path(), goal: "none"}}
+	}
+	at := map[string]int{}
+	for i, m := range paths() {
+		at[m.path()] = i
+	}
+	sorted := append([]moveRow{}, ms...)
+	sort.SliceStable(sorted, func(i, j int) bool { return at[sorted[i].path] < at[sorted[j].path] })
+	var out []string
+	for _, m := range sorted {
+		out = append(out, row("move", m.path, m.goal))
+	}
+	return out
+}
 
 var nameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 
@@ -628,6 +704,7 @@ func cmdStatus(k *K, args []string) error {
 	}
 	if len(a.pos) == 1 {
 		g := gs[a.pos[0]]
+		k.moves = []moveRow{{path: Move{From: g.State(), To: g.State()}.path(), goal: g.Name}}
 		k.println(k.whenLine(v))
 		k.println(k.judgeLine(v))
 		k.printGoal(st, v, g)

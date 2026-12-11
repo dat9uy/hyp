@@ -10,7 +10,7 @@ import (
 // slot, and the row matches the exact pattern of its own prints row, with
 // each value in the group of its slot.
 func TestExactMatchesRow(t *testing.T) {
-	sample := map[string]string{"[0-9a-f]+": "0a1b2c", "[0-9]+": "42", ".*?": "some-text"}
+	sample := map[string]string{"[0-9a-f]+": "0a1b2c", "[0-9]+": "42", ".*?": "some-text", "[a-z-]+": "open-to-closed"}
 	for _, p := range prints {
 		_, names := pieces(shape(p[0]))
 		var vals []string
