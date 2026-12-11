@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -64,9 +65,33 @@ type Event struct {
 	Tail     []string     `json:"tail,omitempty"`
 	Hyp      string       `json:"hyp,omitempty"`
 	Actor    string       `json:"actor,omitempty"`
+	Steps    []Step       `json:"steps,omitempty"`
 
 	ID  string `json:"-"`
 	old bool   // a result in the form before one verdict per check
+}
+
+// Step is what one step of an example observed: its exit code and its
+// output, ended by a newline when it has any.
+type Step struct {
+	Exit   int    `json:"exit"`
+	Output string `json:"output,omitempty"`
+}
+
+// outputOf gives the output that the checks of an example read from the
+// steps of its run: a do step that exits 0 adds nothing; a do step that
+// exits other than 0 adds its rows and exit N; the look, the last step,
+// adds its rows and exit N last.
+func outputOf(steps []Step) []byte {
+	var out []byte
+	for i, s := range steps {
+		if i < len(steps)-1 && s.Exit == 0 {
+			continue
+		}
+		out = append(out, s.Output...)
+		out = append(out, fmt.Sprintf("exit %d\n", s.Exit)...)
+	}
+	return out
 }
 
 func (e *Event) encode() []byte {
@@ -122,6 +147,10 @@ func decodeEvent(b []byte) (*Event, bool) {
 			if !isHex64(t) {
 				return nil, false
 			}
+		}
+	case "run":
+		if !isHex64(e.Build) || !isHex64(e.Pair) || !isHex64(e.Hyp) || len(e.Steps) == 0 {
+			return nil, false
 		}
 	case "result":
 		if !isHex64(e.Build) || !isHex64(e.Judge) || (e.Verdict != "met" && e.Verdict != "failed") {
@@ -550,12 +579,12 @@ type View struct {
 	Acts   []*List // the owner acts in view, in order
 	Events []*Event
 	Head   *List
-	Extra  int  // results the head's list does not name
+	Extra  int  // runs the head's list does not name
 	Fixed  bool // --when, or the last whole act of a store not whole
 }
 
 // view gives the events named by the list of act head (and, unless fixed,
-// every result that list does not name). A nil head is the newest act.
+// every run and result that list does not name). A nil head is the newest act.
 func (s *Store) view(upto int, fixed bool) *View {
 	v := &View{St: s, Fixed: fixed}
 	if upto >= 0 && upto < len(s.Lists) {
@@ -569,7 +598,7 @@ func (s *Store) view(upto int, fixed bool) *View {
 			v.Events = append(v.Events, e)
 		case v.Head != nil && e.owner() && s.ListOf[id] != nil && s.indexOf(id) <= upto:
 			v.Events = append(v.Events, e)
-		case !fixed && e.Kind == "result":
+		case !fixed && !e.owner():
 			named := false
 			for _, l := range s.Lists {
 				if l.set[p] {
@@ -579,7 +608,9 @@ func (s *Store) view(upto int, fixed bool) *View {
 			}
 			if v.Head == nil || !named {
 				v.Events = append(v.Events, e)
-				v.Extra++
+				if e.Kind == "run" {
+					v.Extra++
+				}
 			}
 		}
 	}

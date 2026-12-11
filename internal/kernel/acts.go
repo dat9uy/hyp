@@ -40,8 +40,8 @@ type actx struct {
 	build    string
 	buildSet bool
 	from     *Store
-	cache    map[string][]byte // output by do + look pair, on a.build
-	gave     []*Event          // the results the act gives
+	cache    map[string][]Step // steps by do + look pair, on a.build
+	gave     []*Event          // the runs the act gives
 	moves    []moveRow         // the move the act takes, by Goal
 }
 
@@ -229,9 +229,9 @@ func (a *actx) nothingNew() error {
 	case "place":
 		return blocked("Nothing new", "writes/2", "place %s places only examples the Goal holds", a.name)
 	case "run":
-		return blocked("Nothing new", "writes/2", "run %s on build=%s gives only verdicts the store holds", a.name, short(a.build))
+		return blocked("Nothing new", "writes/2", "run %s on build=%s gives only runs the store holds", a.name, short(a.build))
 	case "take":
-		return blocked("Nothing new", "writes/2", "take %s copies no result that this store lacks", a.fromDir)
+		return blocked("Nothing new", "writes/2", "take %s copies no run that this store lacks", a.fromDir)
 	}
 	return blocked("Nothing new", "writes/2", "%s %s writes no event", a.cmd.Name, a.name)
 }
@@ -269,32 +269,33 @@ func (a *actx) moveBlocks(b *blocks, evs []*Event) {
 	}
 }
 
-// verdicts runs one example on a.set once for its do + look pair, and
-// gives one result for each of its checks, for a key.
-func (a *actx) verdicts(goal string, x exFile) ([]*Event, error) {
+// runPair runs one example on a.set once for its do + look pair, and gives
+// the run event of the pair: the steps it observed, and no verdict.
+func (a *actx) runPair(goal string, x exFile) (*Event, error) {
 	if a.cache == nil {
-		a.cache = map[string][]byte{}
+		a.cache = map[string][]Step{}
 	}
 	pair := x.Ex.Pair()
-	out, ok := a.cache[pair]
+	steps, ok := a.cache[pair]
 	if !ok {
 		var err error
-		out, err = a.k.runOne(a.set, x.Ex, func() (*Store, error) { return a.st, nil })
+		steps, err = a.k.runOne(a.set, x.Ex, func() (*Store, error) { return a.st, nil })
 		if err != nil {
 			return nil, err
 		}
-		a.cache[pair] = out
+		a.cache[pair] = steps
 	}
-	var rs []*Event
-	for _, m := range example.Marks(out, x.Ex) {
-		v := "met"
-		if !m.Holds {
-			v = "failed"
+	return newEvent(&Event{Kind: "run", Name: goal, Pair: pair, Build: a.build, Hyp: a.k.Self.Hash, Actor: a.k.Actor, Steps: steps}), nil
+}
+
+// give adds a run to the runs the act gives, once for each pair.
+func (a *actx) give(r *Event) {
+	for _, g := range a.gave {
+		if g.ID == r.ID {
+			return
 		}
-		rs = append(rs, newEvent(&Event{Kind: "result", Name: goal, Key: x.Key, Pair: pair, CheckID: m.Check.Hash(),
-			Build: a.build, Judge: a.k.Self.Hash, Verdict: v, Check: m.Check.String(), Actor: a.k.Actor}))
 	}
-	return rs, nil
+	a.gave = append(a.gave, r)
 }
 
 // useBuild reads the act's build once.
@@ -346,11 +347,11 @@ func (a *actx) produce() error {
 			return err
 		}
 		for _, x := range a.fresh {
-			rs, err := a.verdicts(a.name, x)
+			r, err := a.runPair(a.name, x)
 			if err != nil {
 				return err
 			}
-			a.gave = append(a.gave, rs...)
+			a.give(r)
 		}
 	case "run":
 		if err := a.useBuild(); err != nil {
@@ -363,16 +364,16 @@ func (a *actx) produce() error {
 			if err != nil {
 				return envFail("an example of %s does not decode", a.name)
 			}
-			rs, err := a.verdicts(a.name, exFile{Key: key, Hash: h, Data: b, Ex: ex})
+			r, err := a.runPair(a.name, exFile{Key: key, Hash: h, Data: b, Ex: ex})
 			if err != nil {
 				return err
 			}
-			a.gave = append(a.gave, rs...)
+			a.give(r)
 		}
 	case "take":
 		var ids []string
 		for id, e := range a.from.Events {
-			if e.Kind == "result" {
+			if e.Kind == "run" {
 				ids = append(ids, id)
 			}
 		}
@@ -388,31 +389,44 @@ func (a *actx) produce() error {
 			c.Actor = a.k.Actor
 			a.gave = append(a.gave, newEvent(&c))
 		}
-		// A take copies results in no order; the other acts give them in
-		// key order, then in the order of the checks.
-		sortResults(a.gave, a.gs)
+		// A take copies runs in no order; the other acts give them in the
+		// order of the keys.
+		sortRuns(a.gave, a.gs)
 	}
 	return nil
 }
 
-// stored tells whether the store holds this verdict already.
+// stored tells whether the store holds this run already: with the same
+// steps, by any actor.
 func (a *actx) stored(r *Event) bool {
 	if a.st.Events[r.ID] != nil {
 		return true
 	}
 	for _, s := range a.st.Events {
-		if sameVerdict(s, r) && s.Verdict == r.Verdict {
+		if sameRun(s, r) && sameSteps(s, r) {
 			return true
 		}
 	}
 	return false
 }
 
-// sameVerdict tells whether two results give a verdict on one check of one
-// key, on one build, by one judge.
-func sameVerdict(s, r *Event) bool {
-	return s.Kind == "result" && !s.old && s.Name == r.Name && s.Key == r.Key && s.Pair == r.Pair &&
-		s.CheckID == r.CheckID && s.Build == r.Build && s.Judge == r.Judge
+// sameRun tells whether two runs are of one pair of one Goal, on one build,
+// by one hyp.
+func sameRun(s, r *Event) bool {
+	return s.Kind == "run" && r.Kind == "run" && s.Name == r.Name && s.Pair == r.Pair && s.Build == r.Build && s.Hyp == r.Hyp
+}
+
+// sameSteps tells whether two runs observed the same steps.
+func sameSteps(s, r *Event) bool {
+	if len(s.Steps) != len(r.Steps) {
+		return false
+	}
+	for i := range s.Steps {
+		if s.Steps[i] != r.Steps[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // events gives the events the act writes, its own event first.
@@ -677,7 +691,8 @@ func (a *actx) placeBlocks(b *blocks) {
 
 // kindBlocks gives a block for each verdict that breaks the kind of its
 // line: Kind in an add, on H0; Goal kind in a place, on the Goal's last
-// land, which is H0 with no land after the add.
+// land, which is H0 with no land after the add. The hyp of the act
+// computes each verdict from the steps of its run.
 func (a *actx) kindBlocks(b *blocks) {
 	if a.cmd.Name != "add" && a.cmd.Name != "place" {
 		return
@@ -690,45 +705,49 @@ func (a *actx) kindBlocks(b *blocks) {
 			gapRule, keepRule, on = "kinds/3", "kinds/3", "the last land build="+short(a.g.LastLand)
 		}
 	}
-	for _, r := range a.gave {
-		n := lineNum(r.Key)
-		if n < 1 || n > len(lines) {
+	for _, x := range a.fresh {
+		n := lineNum(x.Key)
+		steps, ok := a.cache[x.Ex.Pair()]
+		if n < 1 || n > len(lines) || !ok {
 			continue
 		}
-		switch {
-		case lines[n-1].Kind == "gap" && r.Verdict == "met":
-			b.add(blocked(guard, gapRule, "%s %s check=%s is met on %s: %s", a.name, r.Key, short(r.CheckID), on, escapeCheck(r.Check)))
-		case lines[n-1].Kind == "keep" && r.Verdict == "failed":
-			b.add(blocked(guard, keepRule, "%s %s check=%s fails on %s: %s", a.name, r.Key, short(r.CheckID), on, escapeCheck(r.Check)))
+		for _, m := range example.Marks(outputOf(steps), x.Ex) {
+			switch {
+			case lines[n-1].Kind == "gap" && m.Holds:
+				b.add(blocked(guard, gapRule, "%s %s check=%s is met on %s: %s", a.name, x.Key, short(m.Check.Hash()), on, escapeCheck(m.Check.String())))
+			case lines[n-1].Kind == "keep" && !m.Holds:
+				b.add(blocked(guard, keepRule, "%s %s check=%s fails on %s: %s", a.name, x.Key, short(m.Check.Hash()), on, escapeCheck(m.Check.String())))
+			}
 		}
 	}
 }
 
-// stableBlocks gives a Stable block for each verdict of a run or a take
-// that differs from one the store holds.
+// stableBlocks gives a Stable block for each run of a run or a take whose
+// pair, build and hyp have a run in the store with other steps.
 func (a *actx) stableBlocks(b *blocks) {
 	if a.cmd.Name != "run" && a.cmd.Name != "take" {
 		return
 	}
 	for _, r := range a.gave {
 		for _, s := range a.st.Events {
-			if sameVerdict(s, r) && s.Verdict != r.Verdict {
-				b.add(blocked("Stable", "stable", "%s %s check=%s was %s and is now %s on build=%s", r.Name, r.Key, short(r.CheckID), s.Verdict, r.Verdict, short(r.Build)))
+			if sameRun(s, r) && !sameSteps(s, r) {
+				b.add(blocked("Stable", "stable", "%s pair=%s build=%s hyp=%s has a run with other steps", r.Name, short(r.Pair), short(r.Build), short(r.Hyp)))
 				break
 			}
 		}
 	}
 }
 
-// metBlock gives the Met block of a land on a build that is no candidate.
+// metBlock gives the Met block of a land on a build that is no candidate
+// by the verdicts that the hyp of the land computes.
 func (a *actx) metBlock(b *blocks) {
 	key, c, failed, ok := a.g.gap(a.build)
 	switch {
 	case ok:
 	case failed:
-		b.add(blocked("Met", "candidates/2", "%s %s check=%s is failed on build=%s", a.name, key, short(c.Hash()), short(a.build)))
+		b.add(blocked("Met", "candidates/2", "%s %s check=%s is failed on build=%s by hyp=%s", a.name, key, short(c.Hash()), short(a.build), short(a.k.Self.Hash)))
 	default:
-		b.add(blocked("Met", "candidates/2", "%s %s check=%s has no verdict on build=%s", a.name, key, short(c.Hash()), short(a.build)))
+		b.add(blocked("Met", "candidates/2", "%s %s check=%s has no verdict on build=%s by hyp=%s", a.name, key, short(c.Hash()), short(a.build), short(a.k.Self.Hash)))
 	}
 }
 

@@ -207,16 +207,15 @@ patch that makes it from H0.
    of H0 that the check fails on, with its source change, and it marks a check that no
    build fails. The owner reads each one, and may edit or remove it, before the add.
 
-   Each result row of the add's reply ends with the whole text of its check. On a gap
-   line, each such row is a failure that guard Kind needs, and its text repeats the checks
-   page. So the script keeps the whole reply in `add-reply.txt`, shows each row up to its
-   `judge=` hash, and exits with hyp's code:
+   The add's reply holds one run row for each do + look pair, with no verdict and no check
+   text. The script keeps the whole reply in `add-reply.txt`, shows it, and exits with
+   hyp's code:
    ```sh
    D=$(cd "$(dirname "$0")" && pwd)
    cd ROOT || exit 3
    OFFER >"$D/add-reply.txt" 2>&1
    s=$?
-   sed 's/\(judge=[0-9a-f]*\) .*/\1/' "$D/add-reply.txt"
+   cat "$D/add-reply.txt"
    exit $s
    ```
    ROOT is the absolute path of the repository root. The owner makes the add in `~/.hyp`
@@ -253,8 +252,8 @@ picks, hits and finer examples to `references/place.md`.
   met on H0.
 - Each pick that the checks hold reached the owner on the picks page before the scratch
   add. No question whose options differ in a reply reached the owner in chat.
-- Your message names `add.sh` by its absolute path. The script shows each row up to its
-  `judge=` hash, keeps the whole reply in `add-reply.txt`, and exits with hyp's code.
+- Your message names `add.sh` by its absolute path. The script keeps the whole reply in
+  `add-reply.txt`, shows it, and exits with hyp's code.
 - Your message names each reply that this Goal and an open Goal both change, with the try
   or the line that shows it. Otherwise it says that no try and no line shows one.
 - Your message gives the owner one add command, with the base as a commit hash and the
