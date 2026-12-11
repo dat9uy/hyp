@@ -183,6 +183,75 @@ This lesson is behind the rule of the same name in
 - **Taught:** outputs that resist a fixed rule vary on every run, so labels
   rarely match and every run returns to the owner. Sharpen the words instead.
 
+## Model lessons
+
+These lessons are behind "Map first" and "Signs that a design left the model" in
+SKILL.md. They came from the rehearsals that moved an actor's program into the app.
+
+### A list of outside tools means the concept is outside the model
+
+- **Event:** a want said that a reading of a reply must not drop its rows. Its
+  rehearsal gave the owner a choice: which tools of the platform may stand between
+  the app and the reader.
+- **Owner said:** the app should not control which tool passes through it, because
+  examples must work across apps; the foundation must not list every tool.
+- **Taught:** a reading is a list of calls of the app, with nothing between. The app
+  already put each changing value in place. The hand-made filter was a weaker copy.
+
+### A rule of the app settles the reach of a word
+
+- **Event:** the same rehearsal asked which names in a sentence count as calls. The
+  agent read it one way, and a variant read it another way.
+- **Taught:** the app already defines a call as a command that it offers. An agent's
+  reading decides no reach. A rule of the app, or the owner, does.
+
+### Each part of an example maps onto a kind
+
+- **Owner asked:** if the reading is calls, is the set-up not calls too, and must
+  each part of an example map onto the model?
+- **Taught:** the words are text given in a call; the inputs are the world; a set-up
+  and a reading are calls; a check is a rule on a reply; a verdict is a state. A
+  set-up that fits none is a call that the app lacks.
+
+### A landed change leaves the prose that the app does not state
+
+- **Event:** a change put a whole rehearsal into one read of the app. It removed no
+  sentence of the instruction.
+- **Taught:** the builder was right: a sentence is needless only when the app states
+  it. The read lacked some cases, so their prose stayed. Name each missing call as
+  a want before you expect the prose to go.
+
+### More prose is the cost of a missing call
+
+- **Event:** each fault of a rehearsal added a rule to the instruction, and it grew.
+- **Taught:** work that must give two actors the same result is a call of the app.
+  A rule added after each fault shows a guard or a call that the app lacks.
+
+### Check every case of a rule at once
+
+- **Event:** the owner found three readings that dropped rows, one per round.
+- **Taught:** the machine judges all at once. So does the agent: apply a rule to
+  every case before the owner sees one.
+
+### Grow the evidence toward the words
+
+- **Event:** twice, a want named more than the trial did. The agent had to pick:
+  narrow the words, or grow the trial.
+- **Taught:** each thing that the words name gets a check that fails where it is
+  missing. Never narrow the words alone. A word that no check can reach is a split.
+
+### Keep the app's sense of a word
+
+- **Event:** a page used a word of the app for another thing.
+- **Taught:** a word that the app states keeps its sense; the page took another word.
+
+### The lens holds the model, not its representation
+
+- **Owner said:** the skill may drop the name of Bayes, but the foundation is the
+  same; it reflects the model in philosophy, not by one representation of it.
+- **Taught:** the lens names kinds and principles only. A command, a rule id or a
+  word of one implementation ties it to that implementation.
+
 ## Consulting lessons
 
 These lessons are behind "Consult the owner" in SKILL.md and the rejections in

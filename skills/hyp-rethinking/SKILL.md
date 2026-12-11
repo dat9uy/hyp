@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.20.0
+  version: 2.21.0
 ---
 
 # Rethinking
@@ -63,9 +63,10 @@ below only when a slot has no home, or when the owner asks for it.
    or landed record still holds decisions that nothing has built yet.
 3. **Show where it breaks.** List each break with its evidence from the event. Derive
    the breaks from the owner's principles and from what each part of the system is
-   for. Never derive them from the design that already assumes the concept. When the
-   concept decides how the system checks, reruns, counts or improves its own work, load
-   `hyp-bayes-thinking`. Take breaks and requirements from its five slots.
+   for. Never derive them from the design that already assumes the concept. Load
+   `hyp-model-thinking` first, and map the concept onto the kinds of the model. Take
+   breaks from its map and signs, and requirements from its slots. An approach adds a
+   new concept only where that map finds no kind.
 4. **Clear the tangle.** List every current rule built on the concept, struck through,
    with its source. Say which rules stay as given (for example "the owner decides
    trade-offs"). The approaches start without the struck rules.
@@ -117,7 +118,7 @@ below only when a slot has no home, or when the owner asks for it.
    a decision". Name when it stops being right, in both directions. One: it misses what
    it should catch. Two: it costs the owner more than it gives, such as a question the
    owner cannot answer. A lean that breaks a rule of a lens you loaded, such as
-   hyp-bayes-thinking, says so.
+   hyp-model-thinking, says so.
 9. **End with the open questions** the owner must answer to choose. One to three.
 
 ## Rules for every rethink
