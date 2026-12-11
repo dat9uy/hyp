@@ -217,19 +217,21 @@ picks, hits and finer examples to `references/place.md`.
 
 ## Done when
 
+- Each look pipes a call only into a mask of a value. No look drops a row with `grep`,
+  `head`, `tail` or `sed -n`. Check every look at once, before you show the owner any.
 - The last cut of step 4 gave `mismatches: none`, and named no line or breaking build
   that no check fails on.
 - Each gap line has a check for each call that its parts name. Each part of a guard line
-  has a breaking build. Otherwise your message lists the part as free for the builder or
-  not checked.
+  has a breaking build. Otherwise your message lists the part as free for the builder.
+  No part that a line names stays without a check, as `SKILL.md`, "The trial grows
+  toward the words", says.
 - The last scratch of step 6 ran from the repository root, gave no refusal, and gave
   one land row: the trial build's. It exited 0, or the owner saw each row of its
   `failed outside its line:` block before the add.
 - Each guard line has a switched build of H0 that a guard example fails, or the owner saw
   both outputs.
 - Each relation word of a line, such as "each" or "every", has a relation example with one
-  call for each input. On a guard line, each input has a breaking build too. Otherwise
-  your message lists it as not checked. Each member that a reply of the app names, and
+  call for each input. On a guard line, each input has a breaking build too. Each member that a reply of the app names, and
   that the list leaves out, is a choice on the picks page or a row of "Not covered".
 - Each relation example whose members H0 already meets in part went to the cut with
   `--relation`. Its guard line has a switched build of H0 that one of its guard checks
