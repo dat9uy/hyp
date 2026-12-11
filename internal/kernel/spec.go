@@ -62,6 +62,8 @@ func init() {
 			"hyp variants NAME BUILD", cmdVariants},
 		{"choice", "a read", []string{"Name", "Form", "Builds", "Ids", "Point"}, "tries each draft of DIR on BUILD, on each SWITCHED and on the Goal's last land, as try does; replies with when, the builds, then each draft with each row of a call that differs from the rows of BUILD, apart from hashes and Goal names, and each call that hyp did not run on a build; with --page, replies with the picks page of those rows; needs no HYP_ACTOR; keeps no event: a later choice of the same store, NAME, DIR and builds replies again, apart from an output that differs between runs",
 			"hyp choice NAME DIR BUILD [SWITCHED]... [--page]", cmdChoice},
+		{"replay", "a read", []string{"Name", "Builds", "Ids", "Point", "Spec"}, "runs hyp log, hyp status NAME and hyp status with the hyp of BUILD and with the hyp of the Goal's last land, each on a copy of the store right after its newest owner call; replies with when, then the build, the last land and that owner call, then each row of a read that moves between the two sides, apart from the hashes and Goal names of that row; keeps no event: a later replay of the same store, NAME and BUILD replies again",
+			"hyp replay NAME BUILD", cmdReplay},
 		{"version", "a read", nil, "replies with the judge hash; keeps no event: a later version of the same hyp replies again",
 			"hyp version", cmdVersion},
 	}
@@ -98,7 +100,7 @@ var guards = []guard{
 	{"Kind", 2, "blocks an add where a check of a gap example is met on its base, or a check of a keep example fails on it"},
 	{"Clone", 1, "blocks an add, place, withdraw, land or close in a clone, in every state"},
 	{"Ids", 1, "blocks a call whose ID, HASH, BUILD, --after ID, --when ID or point names nothing the store holds, or names more than one"},
-	{"Name", 1, "blocks an add whose Goal name a Goal has, open or ended, and every other act, status NAME, variants NAME and choice NAME, on a name no Goal has"},
+	{"Name", 1, "blocks an add whose Goal name a Goal has, open or ended, and every other act, status NAME, variants NAME, choice NAME and replay NAME, on a name no Goal has"},
 	{"Key", 1, "blocks a withdraw of a key that the Goal does not hold"},
 	{"Not ended", 1, "blocks a place, withdraw, run, land or close in landed or closed"},
 	{"Goal lines", 1, "blocks a place of an example of a line the Goal lacks, and a withdraw that empties a line"},
@@ -107,7 +109,7 @@ var guards = []guard{
 	{"Stable", 1, "blocks a run or a take that gives a run of one pair, on one build, with steps other than a run the store holds, by any hyp"},
 	{"Met", 1, "blocks a land on a build that has no verdict, or a failed verdict, on a check of an example the Goal holds, by the verdicts that the hyp of the land computes"},
 	{"Point", 1, "blocks a call whose example names a point that lacks a file in the store"},
-	{"Spec", 1, "blocks a variants whose BUILD or last land builds no hyp with go build ./cmd/hyp, or one whose hyp spec exits other than 0"},
+	{"Spec", 1, "blocks a variants or a replay whose BUILD or last land builds no hyp with go build ./cmd/hyp, or a variants whose hyp spec exits other than 0"},
 	{"Nothing new", 1, "blocks a place, run or take that would write no event"},
 	{"Move", 1, "blocks a call whose state after, from the fold, is not in the To list of its act and its From state"},
 }
@@ -172,7 +174,7 @@ var Moves = append([]Move{
 // shows to that same state.
 func readMoves() []Move {
 	var out []Move
-	for _, c := range []string{"try", "status", "log", "show", "get", "clone", "init", "spec", "help", "variants", "choice", "version"} {
+	for _, c := range []string{"try", "status", "log", "show", "get", "clone", "init", "spec", "help", "variants", "choice", "replay", "version"} {
 		for _, s := range states {
 			if s[0] != stOpen {
 				out = append(out, Move{c, s[0], s[0]})
@@ -268,13 +270,13 @@ var rules = [][2]string{
 	{"reply", "hyp replies with only hashes, counts, its own words and the texts it was given, as given; never a clock value, a random value or a path it made"},
 	{"calls", "a call names a command that help shows; it gives the arguments and flags of that command's usage row"},
 	{"store", "a command that reads the store needs HYP_STORE, and hyp has no default store; HYP_STORE, and the DIR of a take, name a store that hyp made, and hyp init ./DIR makes one; no file changes; take carries runs between stores, and clone carries runs and results"},
-	{"builds", "a build is a folder, a kept build or a commit, named by the hash of its files and their modes; a folder build holds one file or more, and each is a regular file; a BUILD names one set of files: a folder and a commit of one name must hold the same files; only a BUILD that reads build=HASH names a kept build, in try, run, variants, choice and add --base, and no folder or commit is taken as one"},
+	{"builds", "a build is a folder, a kept build or a commit, named by the hash of its files and their modes; a folder build holds one file or more, and each is a regular file; a BUILD names one set of files: a folder and a commit of one name must hold the same files; only a BUILD that reads build=HASH names a kept build, in try, run, variants, choice, replay and add --base, and no folder or commit is taken as one"},
 	{"examples", "each check gets its own verdict on the output; a see holds when its text is in the output as whole words, a never see when it is not, and a see only when the output is its text and one newline"},
 	{"words", "a word is a run of letters, digits, _ and -"},
 	{"output", "a do step that exits 0 adds nothing to the output; a do step that exits other than 0 adds its rows and exit N; the look adds its rows and exit N last"},
 	{"form", "an examples folder holds only files line-N/KEY.txtar; an example has one words section, inputs, at most one point, at most one do, one look of one row, and its checks: see, never see and see only; some output could meet it; an add or a place refuses an example with no check"},
 	{"hashes", "a pair hash names the inputs, the point, the do and the look; a check hash names the check's section and text; the words stay out of both"},
-	{"names", "an add takes no name; it names its Goal by the proquint of the first 4 bytes of the sha256 of its add event, with the name empty; that name must be one no Goal has, open or ended; the add row shows it; every other act, status NAME, variants NAME and choice NAME need a Goal of that name"},
+	{"names", "an add takes no name; it names its Goal by the proquint of the first 4 bytes of the sha256 of its add event, with the name empty; that name must be one no Goal has, open or ended; the add row shows it; every other act, status NAME, variants NAME, choice NAME and replay NAME need a Goal of that name"},
 	{"goals", "a Goal has one gap line or more, and at most 10 lines; each line holds an example, and each example names a line of its Goal"},
 	{"kinds", "each check of a gap example fails on H0; each check of a keep example is met on H0; a place reads the Goal's last land in place of H0"},
 	{"last-land", "the last land of a Goal is the newest land after its add, in the store's order, or H0 with no such land; no act writes an event for it"},
@@ -300,6 +302,7 @@ var rules = [][2]string{
 	{"skip", "hyp skips each owner call that it cannot read, with every call of that call's Goal; a read replies with one past row for each call it skips, even when it is refused, and a skip alone exits 0; a skipped call is gone for every read and act"},
 	{"variants", "variants builds the hyp of each side with go build ./cmd/hyp, and reads its spec; a row of spec is its KIND NAME and its TEXT; a row differs when the other side lacks its KIND NAME, or words it otherwise"},
 	{"choice", "choice puts each hash of 64 digits, each id of 12 digits and each Goal name of an output in place by its order in that output, as FILE1, ID1 and NAME1; a call is a row that starts with $ and the rows up to the next such row; the rows before the first such row are a call with no $ row; hyp ran a call on a build when its rows there hold a row that starts with call; a row differs when the build's rows of that call and another build's rows of it do not share it in their longest common run"},
+	{"replay", "replay builds the hyp of each side with go build ./cmd/hyp; each read of a side runs on its own copy of the store, and its rows end with exit N; replay puts each hash of 64 digits, each id of 12 digits and each Goal name of a row in place by its order in that row, as FILE1, ID1 and NAME1; a row moves when the rows of that read on the two sides do not share it in their longest common run, so a hash that differs between the two sides moves no row of the same event"},
 }
 
 // prints holds one row for each shape of reply row. Each shape starts
@@ -308,7 +311,7 @@ var rules = [][2]string{
 // other clauses tell where the row prints.
 var prints = [][2]string{
 	{"request", "call ACT: HYP_ACTOR=ACTOR hyp ARGS; first in the reply of each call, a refused call too, with its act and each value as hyp-cli took them; ACTOR is none when HYP_ACTOR is not set; a value with a space or another sign of sh is in single quotes"},
-	{"move", "move MOVE: NAME; in the reply of an accepted call, after its request row, once for each Goal it moved, with the move it took, in the order of the move rows of spec; status NAME, variants NAME and choice NAME take the move of its Goal's state to that state; NAME is none for a call that names no Goal, with the move absent-to-absent"},
+	{"move", "move MOVE: NAME; in the reply of an accepted call, after its request row, once for each Goal it moved, with the move it took, in the order of the move rows of spec; status NAME, variants NAME, choice NAME and replay NAME take the move of its Goal's state to that state; NAME is none for a call that names no Goal, with the move absent-to-absent"},
 	{"add", "event add ID: added NAME with H0 build=H hyp=H actor=ACTOR"},
 	{"place", "event place ID: placed N in NAME hyp=H actor=ACTOR"},
 	{"withdraw", "event withdraw ID: withdrew line-N/KEY from NAME hyp=H actor=ACTOR"},
@@ -359,10 +362,12 @@ var prints = [][2]string{
 	{"choice", "state choice: build=H, last-land=build=H; in choice, after when"},
 	{"choice-switched", "state switched NAME: build=H; in choice, after the choice row, once for each SWITCHED in order, named by the last part of its path"},
 	{"choice-draft", "state draft line-N/KEY; in choice, once for each draft, in the order of its key"},
-	{"choice-call", "state call: ROW; in choice, under a draft, once for each call whose rows differ on a build that ran it, with its $ row"},
-	{"choice-row", "state side NAME: ROW; in choice, after a call row, once for each row of the build that differs, then of each switched build and of the last land, in that order; after a not-run row, once for each row of that call on that build; NAME is build, a switched name or last-land"},
+	{"choice-call", "state call: ROW; in choice, under a draft, once for each call whose rows differ on a build that ran it, with its $ row; in replay, once for each read whose rows move, with its $ row"},
+	{"choice-row", "state side NAME: ROW; in choice, after a call row, once for each row of the build that differs, then of each switched build and of the last land, in that order; after a not-run row, once for each row of that call on that build; NAME is build, a switched name or last-land; in replay, after a call row, once for each row of the build that moves, then of the last land"},
 	{"choice-not-run", "state not-run NAME: ROW; in choice, under a draft, once for each build whose rows of a call hold no call row, with its $ row, in place of its call row"},
 	{"choice-none", "state choice: none; in choice, under a draft with no call row and no not-run row"},
+	{"replay", "state replay: build=H, last-land=build=H, point=ID; in replay, after when, with the newest owner call as its point"},
+	{"replay-none", "state replay: none; in replay, when no row moves"},
 	{"page", "state page: ROW; in choice with --page, after the move row, once for each row of the picks page: for each draft and each call of its choice rows, the rows of each build as a see to pick"},
 }
 

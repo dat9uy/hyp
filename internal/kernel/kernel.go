@@ -561,30 +561,41 @@ func (k *K) runOne(set files.Set, x *example.Example, st func() (*Store, error))
 			return nil, blocked("Ids", "points/1", "point %s names more than one owner call", x.Point.Text)
 		}
 		l := s.ListOf[id]
-		var lacks blocks
-		for _, p := range append(append([]string{}, l.Paths...), l.path()) {
-			if _, err := os.Stat(filepath.Join(s.Dir, filepath.FromSlash(p))); err != nil {
-				lacks.add(blocked("Point", "points/2", "point %s lacks %s", short(id), p))
-			}
-		}
-		if err := lacks.err(); err != nil {
+		setup, err = pointSetup(s, l)
+		if err != nil {
 			return nil, err
-		}
-		setup = func(dst string) error {
-			for _, p := range append(append([]string{}, l.Paths...), l.path()) {
-				b, err := os.ReadFile(filepath.Join(s.Dir, filepath.FromSlash(p)))
-				if err != nil {
-					return envFail("%s cannot be read", p)
-				}
-				q := filepath.Join(dst, filepath.FromSlash(p))
-				if os.MkdirAll(filepath.Dir(q), 0o755) != nil || os.WriteFile(q, b, 0o644) != nil {
-					return envFail("a point cannot be copied")
-				}
-			}
-			return nil
 		}
 	}
 	return k.Run(set, x, setup)
+}
+
+// pointSetup gives the copy of the store right after the owner call of
+// list l, as a function that writes it into a folder. A file of the list
+// that the store lacks gives a block of guard Point.
+func pointSetup(s *Store, l *List) (func(string) error, error) {
+	files := append(append([]string{}, l.Paths...), l.path())
+	var lacks blocks
+	for _, p := range files {
+		if _, err := os.Stat(filepath.Join(s.Dir, filepath.FromSlash(p))); err != nil {
+			lacks.add(blocked("Point", "points/2", "point %s lacks %s", short(l.Act), p))
+		}
+	}
+	if err := lacks.err(); err != nil {
+		return nil, err
+	}
+	return func(dst string) error {
+		for _, p := range files {
+			b, err := os.ReadFile(filepath.Join(s.Dir, filepath.FromSlash(p)))
+			if err != nil {
+				return envFail("%s cannot be read", p)
+			}
+			q := filepath.Join(dst, filepath.FromSlash(p))
+			if os.MkdirAll(filepath.Dir(q), 0o755) != nil || os.WriteFile(q, b, 0o644) != nil {
+				return envFail("a point cannot be copied")
+			}
+		}
+		return nil
+	}, nil
 }
 
 // readStore loads the store for a read, under its shared lock. The caller
