@@ -106,8 +106,8 @@ patch that makes it from H0.
    - A guard line needs two kinds of switched build. Its breaking builds go under `break`,
      as copies of the trial build, one for each part of the line. The cut finds its checks
      from them. A relation word on a guard line gets one breaking build for each input of
-     its list. One switched build of H0 goes under `h0_break`, for the scratch. A guard
-     check must fail on it, or nothing shows that the check can fail.
+     its list. One switched build of H0 goes under `h0_break`, for the cut and the scratch.
+     A guard check must fail on it, or nothing shows that the check can fail.
    - The guard line of a relation's members needs only the switched build of H0, at one
      member that the relation example calls. Its guard checks hold all the rows of each
      call, so a breaking build of each member adds nothing.
@@ -203,8 +203,9 @@ patch that makes it from H0.
 
    Before the owner runs it, write the checks page with `rehearse.py checks-page`, from
    the cut's report, with the name that the scratch gave. It shows each guard check of a
-   relation example under its guard line. The owner reads each one, and may edit or
-   remove it, before the add.
+   relation example under its guard line. Under each check it names each switched build
+   of H0 that the check fails on, with its source change, and it marks a check that no
+   build fails. The owner reads each one, and may edit or remove it, before the add.
 
    Each result row of the add's reply ends with the whole text of its check. On a gap
    line, each such row is a failure that guard Kind needs, and its text repeats the checks

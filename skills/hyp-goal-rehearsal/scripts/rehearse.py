@@ -51,7 +51,9 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       checks, each a see, to --out, then try --out on every build and give
       the verdicts. With --store, each try reads a temp copy of DIR's store.
       --jobs tries that many builds at once (default 1). --list FILE gives
-      --trial, --h0, --keep and --break.
+      --trial, --h0, --keep and --break. Each h0_break build of the list is
+      a --break build of its line, and each check of any line names it
+      among the builds that the check fails on.
   scratch --judge HYP --base H0 --words TEXT --line KIND:TEXT...
           --examples DIR --trial BUILD [--switch BUILD]...
           [--h0-switch line-N=BUILD]... [--store DIR] [--keep DIR] [--new-hyp]
@@ -114,7 +116,8 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
               --line KIND:TEXT... [--answers FILE] --out PAGE.html
       Write the owner's checks page from a cut report: each line, its
       checks, the breaking builds that each check fails on with their
-      change, and each part that no breaking build changes. --answers is a
+      change, and each part that no breaking build changes. It names a
+      switched build of H0 as one, and marks a check that no build fails. --answers is a
       JSON list of {"id", "what", "said", "became"}: the owner's answers.
 
 The list file is JSON. Its paths are relative to its own folder:
@@ -683,9 +686,11 @@ def cmd_cut(a):
         lst = load_list(a.list)
         a.trial, a.h0 = a.trial or lst["trial"], a.h0 or lst["h0"]
         a.keep += [b["path"] for b in lst["builds"] if b["kind"] == "keep"]
-        a.breaks += [f"{b['line']}={b['path']}" for b in lst["builds"] if b["kind"] == "break"]
+        a.breaks += [f"{b['line']}={b['path']}" for b in lst["builds"] if b["kind"] in ("break", "h0_break")]
     if not a.trial or not a.h0:
         raise Fail(2, "cut needs --trial and --h0, or --list")
+    # A switched build of H0 breaks its own line, and each check of any line names it when it fails there.
+    h0_breaks = [b["path"] for b in lst["builds"] if b["kind"] == "h0_break"] if a.list else []
     breaks = {}
     for spec in a.breaks:
         n, sep, b = spec.partition("=")
@@ -741,6 +746,9 @@ def cmd_cut(a):
                 rel = (src, m(a.trial, src), [m(k, src) for k in a.keep], m(a.h0, src), None)
                 bs = {b: m(b, src) for b, ns in breaks.items() if n in ns}
                 checks += [(dst, c, f, src) for c, f in relation_checks(rel, bs)]
+        checks = [(k, c, [x for x in f if x == "H0"] + sorted(
+                      {x for x in f if x != "H0"} | {b for b in h0_breaks if not seen(c, m(b, o or k))}), o)
+                  for k, c, f, o in checks]
         report[f"line-{n}"] = {"kind": "guard" if n in guards or not probes else "gap",
                                "checks": [dict({"probe": k, "text": c, "fails_on": f}, **({"of": o} if o else {}))
                                           for k, c, f, o in checks],
@@ -1683,8 +1691,9 @@ def cmd_checks_page(a):
         b = by_name.get(n)
         if not b:
             return f"<li><b>{esc(n)}</b></li>"
-        part = f" breaks “{esc(b['part'])}”." if b.get("part") else ""
-        return (f"<li><b>{esc(n)}</b>{part} {esc(b['file'])}: <code>{esc(b['old'])}</code> "
+        of = ", a switched build of H0," if b["kind"] == "h0_break" else ""
+        part = f" breaks “{esc(b['part'])}”." if b.get("part") else ("" if not of else ",")
+        return (f"<li><b>{esc(n)}</b>{of}{part} {esc(b['file'])}: <code>{esc(b['old'])}</code> "
                 f"becomes <code>{esc(b['new'])}</code></li>")
 
     mis = rep.get("mismatches", [])
@@ -1713,8 +1722,9 @@ def cmd_checks_page(a):
             w.append('<p class="note">No check yet.</p>')
         for c in r["checks"]:
             of = f': a guard check of {c["of"]}, which H0 meets' if c.get("of") else ""
-            w.append(f'<p class="of">{esc(c["probe"] + of)}</p><pre>{esc(c["text"])}</pre>'
-                     f'<ul class="fails">{"".join(fails(b) for b in c["fails_on"])}</ul>')
+            under = (f'<ul class="fails">{"".join(fails(b) for b in c["fails_on"])}</ul>' if c["fails_on"]
+                     else '<p class="note">No build fails this check.</p>')
+            w.append(f'<p class="of">{esc(c["probe"] + of)}</p><pre>{esc(c["text"])}</pre>{under}')
         for b in r.get("uncaught", []):
             w.append(f'<p class="note">No check fails on {esc(os.path.basename(b))}.</p>')
         for e in lst["unchecked"]:
