@@ -1,0 +1,176 @@
+package kernel
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/dat9uy/hyp/internal/files"
+)
+
+// cmdVariants replies with each row of hyp spec that differs between a
+// build and the last land of a Goal, as the hyp of each side replies it.
+func cmdVariants(k *K, args []string) error {
+	var b blocks
+	a, ok := parseUsage(&b, "variants", args, nil, 2, 2)
+	if !k.storeBlocks(&b, true) || !ok {
+		return b.err()
+	}
+	st, err := k.readStore()
+	if err != nil {
+		return err
+	}
+	v, trail, err := k.readView(st, "")
+	if _, err := b.keep(err); err != nil {
+		return err
+	}
+	if v == nil {
+		return b.err()
+	}
+	g := goals(v)[a.pos[0]]
+	if g == nil {
+		b.add(blocked("Name", "names/5", "no Goal named %s", a.pos[0]))
+	}
+	set, bh, err := k.resolveBuild(a.pos[1], st, false)
+	if _, err := b.keep(err); err != nil {
+		return err
+	}
+	if err := b.err(); err != nil {
+		return err
+	}
+	land, err := st.keptBuild(g.LastLand)
+	if err != nil {
+		return err
+	}
+	buildSpec, err := k.specOf(set, bh)
+	b.add(err)
+	landSpec, err := k.specOf(land, g.LastLand)
+	b.add(err)
+	if err := b.err(); err != nil {
+		return err
+	}
+	k.moves = []moveRow{{path: Move{From: g.State(), To: g.State()}.path(), goal: g.Name}}
+	k.println(k.whenLine(v))
+	k.println(row("variants", short(bh), short(g.LastLand)))
+	diff := specDiff(buildSpec, landSpec)
+	if len(diff) == 0 {
+		k.println(row("variants-none"))
+	}
+	for _, r := range diff {
+		k.println(r)
+	}
+	return trail
+}
+
+// specOf builds the hyp of a build with go build ./cmd/hyp, in a new
+// folder that holds the build's files, and gives the reply of its hyp spec.
+// A build that builds no hyp, or whose hyp spec exits other than 0, gives
+// a block of guard Spec.
+func (k *K) specOf(set files.Set, h string) ([]byte, error) {
+	tmp, err := os.MkdirTemp("", "hyp-variants-")
+	if err != nil {
+		return nil, envFail("a folder for a build cannot be made")
+	}
+	defer os.RemoveAll(tmp)
+	src := filepath.Join(tmp, "src")
+	if err := set.WriteTo(src); err != nil {
+		return nil, envFail("build=%s cannot be written", short(h))
+	}
+	bin := filepath.Join(tmp, "hyp")
+	gb := exec.Command("go", "build", "-o", bin, "./cmd/hyp")
+	gb.Dir = src
+	gb.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if gb.Run() != nil {
+		return nil, blocked("Spec", "variants/1", "build=%s builds no hyp", short(h))
+	}
+	sp := exec.Command(bin, "spec")
+	sp.Dir = tmp
+	for _, e := range os.Environ() {
+		if !strings.HasPrefix(e, "HYP_") {
+			sp.Env = append(sp.Env, e)
+		}
+	}
+	sp.Env = append(sp.Env, "HYP_ACTOR="+k.Actor)
+	var out bytes.Buffer
+	sp.Stdout = &out
+	if err := sp.Run(); err != nil {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			return nil, blocked("Spec", "variants/1", "build=%s: its hyp spec exits %s", short(h), strconv.Itoa(ee.ExitCode()))
+		}
+		return nil, blocked("Spec", "variants/1", "build=%s builds no hyp", short(h))
+	}
+	return out.Bytes(), nil
+}
+
+// specRow is one row of spec: its KIND NAME and its TEXT.
+type specRow struct{ key, text string }
+
+// specRows gives the rows of a reply of hyp spec, past its request row and
+// the move rows that follow it.
+func specRows(b []byte) []specRow {
+	var out []specRow
+	head := true
+	for i, l := range strings.Split(strings.TrimSuffix(string(b), "\n"), "\n") {
+		if head && ((i == 0 && strings.HasPrefix(l, "call ")) || (i > 0 && strings.HasPrefix(l, "move "))) {
+			continue
+		}
+		head = false
+		if l == "" {
+			continue
+		}
+		key, text, _ := strings.Cut(l, ": ")
+		out = append(out, specRow{key, text})
+	}
+	return out
+}
+
+// specDiff gives the variants rows of two specs. It walks the build's
+// rows in order: a row that the last land lacks or words otherwise gives
+// its build row, and then the last land's row of the same KIND NAME. A row
+// that only the last land has comes before the next row that both sides
+// have and that follows it in the last land's order, or last.
+func specDiff(build, land []byte) []string {
+	bs, ls := specRows(build), specRows(land)
+	inB := map[string]bool{}
+	for _, r := range bs {
+		inB[r.key] = true
+	}
+	at := map[string]int{}
+	for i, r := range ls {
+		at[r.key] = i
+	}
+	side := func(name string, r specRow) string {
+		kind, n, _ := strings.Cut(r.key, " ")
+		return row(name, kind, n, r.text)
+	}
+	var out []string
+	j := 0
+	flush := func(to int) {
+		for ; j < to; j++ {
+			if !inB[ls[j].key] {
+				out = append(out, side("spec-last-land", ls[j]))
+			}
+		}
+	}
+	for _, r := range bs {
+		i, ok := at[r.key]
+		if !ok {
+			out = append(out, side("spec-build", r))
+			continue
+		}
+		flush(i)
+		if ls[i].text != r.text {
+			out = append(out, side("spec-build", r), side("spec-last-land", ls[i]))
+		}
+		if j < i+1 {
+			j = i + 1
+		}
+	}
+	flush(len(ls))
+	return out
+}
