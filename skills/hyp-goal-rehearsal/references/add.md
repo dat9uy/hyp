@@ -216,7 +216,7 @@ patch that makes it from H0.
    cd ROOT || exit 3
    OFFER >"$D/add-reply.txt" 2>&1
    s=$?
-   sed 's/\(judge=[0-9a-f]*\): .*/\1/' "$D/add-reply.txt"
+   sed 's/\(judge=[0-9a-f]*\) .*/\1/' "$D/add-reply.txt"
    exit $s
    ```
    ROOT is the absolute path of the repository root. The owner makes the add in `~/.hyp`

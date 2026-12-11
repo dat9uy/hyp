@@ -63,6 +63,7 @@ type Event struct {
 	Why      string       `json:"why,omitempty"`
 	Tail     []string     `json:"tail,omitempty"`
 	Hyp      string       `json:"hyp,omitempty"`
+	Actor    string       `json:"actor,omitempty"`
 
 	ID  string `json:"-"`
 	old bool   // a result in the form before one verdict per check

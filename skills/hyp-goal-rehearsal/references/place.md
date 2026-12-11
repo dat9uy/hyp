@@ -104,7 +104,7 @@ its source change.
       WITHDRAW
     } >"$D/place-reply.txt" 2>&1
     s=$?
-    sed 's/\(judge=[0-9a-f]*\): .*/\1/' "$D/place-reply.txt"
+    sed 's/\(judge=[0-9a-f]*\) .*/\1/' "$D/place-reply.txt"
     exit $s
     ```
     Status then reads `open no candidate` until the owner starts the `/goal` request

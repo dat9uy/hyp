@@ -843,7 +843,7 @@ func addName(t *testing.T, fx string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := &actx{k: &K{Self: hyp1}, words: "w", lines: []LineDef{{Kind: "gap", Text: "hi"}}, build: buildHash(gH0), exs: exs}
+	a := &actx{k: &K{Self: hyp1, Actor: "owner"}, words: "w", lines: []LineDef{{Kind: "gap", Text: "hi"}}, build: buildHash(gH0), exs: exs}
 	return goalName(a.addEvent(""))
 }
 
@@ -955,7 +955,7 @@ func TestActPrintsChecksInOrder(t *testing.T) {
 	}
 	var got []string
 	for _, l := range strings.Split(strings.TrimSuffix(r.out, "\n"), "\n") {
-		if _, c, ok := strings.Cut(l, "judge="+short(hyp1.Hash)+": "); ok {
+		if _, c, ok := strings.Cut(l, "judge="+short(hyp1.Hash)+" actor=owner: "); ok {
 			got = append(got, c)
 		}
 	}
@@ -991,5 +991,20 @@ func TestMoveRefusesStateOutsideToList(t *testing.T) {
 	}
 	if post := read(t, world); len(post.files) != len(pre.files) {
 		t.Errorf("a refused act wrote %d files", len(post.files)-len(pre.files))
+	}
+}
+
+// TestEventRowNamesActor: an event row ends its hashes with the actor of its
+// call, and an event that names no actor shows none.
+func TestEventRowNamesActor(t *testing.T) {
+	h := strings.Repeat("a", 64)
+	for _, c := range []struct{ actor, want string }{{"owner", " actor=owner"}, {"", " actor=none"}} {
+		e := newEvent(&Event{Kind: "close", Name: "babab-babab", Why: "w", Hyp: h, Actor: c.actor})
+		if got := lineOf(e); !strings.HasSuffix(got, "hyp="+short(h)+c.want) {
+			t.Fatalf("close row %q, want it to end %q", got, c.want)
+		}
+		if d, ok := decodeEvent(e.encode()); !ok || d.Actor != c.actor {
+			t.Fatalf("event with actor %q does not decode back", c.actor)
+		}
 	}
 }

@@ -292,7 +292,7 @@ func (a *actx) verdicts(goal string, x exFile) ([]*Event, error) {
 			v = "failed"
 		}
 		rs = append(rs, newEvent(&Event{Kind: "result", Name: goal, Key: x.Key, Pair: pair, CheckID: m.Check.Hash(),
-			Build: a.build, Judge: a.k.Self.Hash, Verdict: v, Check: m.Check.String()}))
+			Build: a.build, Judge: a.k.Self.Hash, Verdict: v, Check: m.Check.String(), Actor: a.k.Actor}))
 	}
 	return rs, nil
 }
@@ -383,7 +383,10 @@ func (a *actx) produce() error {
 			if g == nil || g.Ended != "" || !g.holds(r) {
 				continue
 			}
-			a.gave = append(a.gave, r)
+			// The copy names the actor of the take, who wrote it here.
+			c := *r
+			c.Actor = a.k.Actor
+			a.gave = append(a.gave, newEvent(&c))
 		}
 		// A take copies results in no order; the other acts give them in
 		// key order, then in the order of the checks.
@@ -415,7 +418,7 @@ func sameVerdict(s, r *Event) bool {
 // events gives the events the act writes, its own event first.
 func (a *actx) events() []*Event {
 	var out []*Event
-	ev := &Event{Kind: a.cmd.Name, Name: a.name, Tail: a.tail, Hyp: a.k.Self.Hash}
+	ev := &Event{Kind: a.cmd.Name, Name: a.name, Tail: a.tail, Hyp: a.k.Self.Hash, Actor: a.k.Actor}
 	switch a.cmd.Name {
 	case "add":
 		out = append(out, newEvent(a.addEvent(a.name)))
@@ -586,7 +589,7 @@ func (a *actx) knownHyp() bool {
 
 // addEvent is the add event of the act, with the name given.
 func (a *actx) addEvent(name string) *Event {
-	ev := &Event{Kind: "add", Name: name, Words: a.words, Lines: a.lines, H0: a.build, Tail: a.tail, Hyp: a.k.Self.Hash}
+	ev := &Event{Kind: "add", Name: name, Words: a.words, Lines: a.lines, H0: a.build, Tail: a.tail, Hyp: a.k.Self.Hash, Actor: a.k.Actor}
 	for _, x := range a.exs {
 		ev.Examples = append(ev.Examples, ExampleRef{Key: x.Key, Hash: x.Hash, Data: x.Data})
 	}

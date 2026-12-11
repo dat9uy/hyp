@@ -119,12 +119,12 @@ const (
 )
 
 var events = [][2]string{
-	{"add", "the Goal's name, words, lines, H0 and examples, its tail and its hyp hash"},
-	{"place", "the examples a place adds, its tail and its hyp hash"},
-	{"withdraw", "the example a withdraw takes out, why, its tail and its hyp hash"},
-	{"result", "one verdict of one check on one build by one judge; it names its do + look pair and its check by hash"},
-	{"land", "the build a Goal landed on, its tail and its hyp hash"},
-	{"close", "why the owner closed a Goal, its tail and its hyp hash"},
+	{"add", "the Goal's name, words, lines, H0 and examples, its tail, its hyp hash and its actor"},
+	{"place", "the examples a place adds, its tail, its hyp hash and its actor"},
+	{"withdraw", "the example a withdraw takes out, why, its tail, its hyp hash and its actor"},
+	{"result", "one verdict of one check on one build by one judge, and its actor; it names its do + look pair and its check by hash"},
+	{"land", "the build a Goal landed on, its tail, its hyp hash and its actor"},
+	{"close", "why the owner closed a Goal, its tail, its hyp hash and its actor"},
 }
 
 var states = [][2]string{
@@ -278,7 +278,7 @@ var rules = [][2]string{
 	{"candidates", "a candidate is a build other than H0 with a met verdict on every check of every example the Goal holds, and no failed verdict on any; a land takes a candidate"},
 	{"stable", "a check gets one verdict on one build by one judge"},
 	{"ends", "a landed or closed Goal is ended; an ended Goal takes no place, withdraw, run, land or close"},
-	{"actors", "HYP_ACTOR names the actor; the name owner is the owner, and any other name is a runner; only the owner adds, places, withdraws, lands and closes"},
+	{"actors", "HYP_ACTOR names the actor; the name owner is the owner, and any other name is a runner; only the owner adds, places, withdraws, lands and closes; each event names the actor of the call that wrote it, and a result that a take copies names the actor of the take; ACTOR is none in an event that names no actor"},
 	{"clones", "a clone takes runs only"},
 	{"moves", "the move rows of an act from a state, or from the state that holds it, name each state the act can lead to; the state after is in the To list of its act and its From state"},
 	{"writes", "a call of an act that writes keeps one event or more; a call of an act that writes and would keep none is refused"},
@@ -302,13 +302,13 @@ var rules = [][2]string{
 var prints = [][2]string{
 	{"request", "call ACT: HYP_ACTOR=ACTOR hyp ARGS; first in the reply of each call, a refused call too, with its act and each value as hyp-cli took them; ACTOR is none when HYP_ACTOR is not set; a value with a space or another sign of sh is in single quotes"},
 	{"move", "move MOVE: NAME; in the reply of an accepted call, after its request row, once for each Goal it moved, with the move it took, in the order of the move rows of spec; status NAME takes the move of its Goal's state to that state; NAME is none for a call that names no Goal, with the move absent-to-absent"},
-	{"add", "event add ID: added NAME with H0 build=H hyp=H"},
-	{"place", "event place ID: placed N in NAME hyp=H"},
-	{"withdraw", "event withdraw ID: withdrew line-N/KEY from NAME hyp=H"},
-	{"result", "event result ID: VERDICT NAME line-N/KEY pair=H check=H build=H judge=H: CHECK; VERDICT is met or failed"},
-	{"result-old", "event result ID: VERDICT NAME line-N/KEY example=H build=H judge=H; for a result event that names its example, not its pair and check"},
-	{"land", "event land ID: landed NAME on build=H hyp=H"},
-	{"close", "event close ID: closed NAME hyp=H"},
+	{"add", "event add ID: added NAME with H0 build=H hyp=H actor=ACTOR"},
+	{"place", "event place ID: placed N in NAME hyp=H actor=ACTOR"},
+	{"withdraw", "event withdraw ID: withdrew line-N/KEY from NAME hyp=H actor=ACTOR"},
+	{"result", "event result ID: VERDICT NAME line-N/KEY pair=H check=H build=H judge=H actor=ACTOR: CHECK; VERDICT is met or failed"},
+	{"result-old", "event result ID: VERDICT NAME line-N/KEY example=H build=H judge=H actor=ACTOR; for a result event that names its example, not its pair and check"},
+	{"land", "event land ID: landed NAME on build=H hyp=H actor=ACTOR"},
+	{"close", "event close ID: closed NAME hyp=H actor=ACTOR"},
 	{"tail", "event tail: ROW; indented under an owner call in show and log, once for each event its tail names"},
 	{"example", "event example ID: NAME line-N/KEY; indented under examples in status, once for each key the Goal holds; in show, once for each key that holds the example, then the example's text"},
 	{"text", "event text: ROW; in show of an example, once for each row of its bytes"},
