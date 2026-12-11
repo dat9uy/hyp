@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.19.0
+  version: 2.20.0
 ---
 
 # Rethinking
@@ -231,15 +231,10 @@ section, also read `references/section-grill.md`.
   file, the state diagrams included. Exit 1 when the data has a defect, 2 when a file
   cannot be read or written.
 - `scripts/check_chain.py <folder> [--want ID]`: reads every page file of the folder and
-  prints each chain, top page first. It names each page waiting, settled or carried. It
-  lists each child item that no parent item carries, by tag. For a top page with want
-  items, it prints three lists. They are the wants, the Owner said items under no want,
-  and the parts that rest on an item that is not Owner said. Exit 1 when a carried Owner
-  said item differs from its child item. Exit 1 also when a part rests on an id that no
-  page of the chain holds. Exit 2 when the folder cannot be read. With `--want ID`, it
-  prints only the read of that want, as `references/wants.md` says. This read exits 1
-  when an id of `rests_on` names no item of the chain. It exits 2 when ID names no want
-  item. Read-only. Python 3 standard library only.
+  prints each chain, top page first, with the three lists of the wants. With `--want ID`,
+  it prints only the read of that want, and marks each part that names no call.
+  `references/wants.md` gives both reads, and the script's header gives each exit code.
+  Read-only. Python 3 standard library only.
 - `scripts/check_page.py <page>`: reports four kinds of finding, and exits 1 when it
   finds one:
   - headings out of order, and references to a missing section;

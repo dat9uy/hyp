@@ -58,7 +58,8 @@ patch that makes it from H0.
    `python3 ~/.claude/skills/hyp-rethinking/scripts/check_chain.py plans/visuals --want WANT-ID`.
    It shows the want, its parts, and each item they rest on. Under `named by`, it shows
    each other item that names the want, from any page. The want's text gives the Goal's
-   words. Write one line for each part, and cite the ids in its `rests_on`. Read each
+   words. Write one line for each part, and cite the ids in its `rests_on`. The look of
+   its probe makes the call that the part names. Read each
    `named by` item and each later want of section 11. No line may take an output that a
    later want owns. A part that rests on an item not tagged Owner said
    becomes a choice at step 5, with `build` under that reading. A case that no part names

@@ -59,6 +59,8 @@ With --want ID, the script shows the read of one want, and nothing else:
   want ID        the want item: an item of section 11 with no want field
   part           each item of the page of ID whose want field is ID, in data order
   rests on       under each part, each id of its rests_on
+  names no call  under a part whose text holds no call in backticks, such as
+                 `hyp status NAME`: a command word, a space and its arguments
   named by       each other item of any page of FOLDER whose text, needs or rests_on
                  names ID. A name is ID in full. When the part of ID after its page id
                  holds a letter, such as WANT4, that part is a name too. So are its
@@ -78,6 +80,14 @@ TOKEN = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]|[A-Za-z0-9]')
 SHOWN = 5  # unresolved ids printed per page before "and N more"
 QUESTIONS = 10  # the section of the open questions
 WANTS = 11  # the section of the wants, on the top page of a settled chain
+
+
+CALL = re.compile(r'`[a-z][\w.-]* [^`]+`')
+
+
+def names_call(text):
+    """True when text names a call in backticks: a command word, a space and more."""
+    return isinstance(text, str) and CALL.search(text) is not None
 
 
 def in_wants(it):
@@ -343,6 +353,8 @@ class Folder:
             lines.append(f'  no part names {wid}')
         for p in parts:
             lines.append(show('  part', top, p))
+            if not names_call(p.get('text')):
+                lines.append('    names no call: name the call that shows this part, in backticks')
             ids = id_list(p.get('rests_on'))
             if not ids:
                 lines.append('    rests on: none')

@@ -15,6 +15,10 @@ Section 11 holds two kinds of item, and nothing else. It holds no diagram.
 - **A part** has a `want` field. The field holds the id of a want item of this page. A
   part becomes one Goal line at the rehearsal. Its `rests_on` lists the ids of the items
   it rests on. Each id names an item of this page or of another page of the chain.
+- **A part names its call.** Its text holds, in backticks, the call that a reader makes
+  to see it, such as `hyp status NAME`. The rehearsal takes the look from that call, so
+  the drafting agent does not choose what the line shows. A part that no call shows yet
+  names the call that the want adds.
 
 Each item of section 11 is tagged `Proposed` until the owner accepts it. Then it is
 tagged `Owner said`.
@@ -76,6 +80,7 @@ else:
 - the want item ID;
 - each want item that ID needs;
 - each part of ID, in data order;
+- under each part, `names no call` when its text holds no call in backticks;
 - under each part, each item of its `rests_on`, from any page of the chain;
 - under `named by`, each other item that names ID in its text, `needs` or `rests_on`,
   from any page of the folder. The short form names it too, such as `WANT4` or
