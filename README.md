@@ -40,6 +40,9 @@ A sentence that crosses the two layers names both: "the store of hyp-cli impleme
 - **The machine has two parts.** Its acts come before the log: they say which calls an actor can make and what a call can take in. Its fold comes after the log: it calculates state, guards and offers from events, and writes nothing back. A change of the acts changes only later calls. A change of the fold reads the same log in a new way.
 - **A program is one version of an app's machine.** Each kept event and each state row names its program. Two programs can calculate two states from one log.
 - **The machine calculates one state for each subject that events name.** A move joins two states of one subject.
+- **The actor gives the log of a call.** The log up to one call is a log, and the fold reads it the same way.
+- **What a call writes outside the log is part of its reply.** A later call takes it only as what an actor gave.
+- **The app gives each kept event one name.** A later call names an earlier event only by that name.
 - **The parts make one loop.** An actor takes an offer as a call of an act. The call keeps events in the log. The fold calculates state from the log, and the state gives the next offers.
 
 ```mermaid
