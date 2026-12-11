@@ -58,6 +58,8 @@ func init() {
 			"hyp spec [--exact]", cmdSpec},
 		{"help", "a read", nil, "replies with one usage row for each command; keeps no event: a later help of the same hyp replies again",
 			"hyp help", cmdHelp},
+		{"variants", "a read", []string{"Name", "Builds", "Ids", "Spec"}, "replies with when, then the build and the Goal's last land, then each row of hyp spec that differs between them, as each side replies it; keeps no event: a later variants of the same store, NAME and BUILD replies again",
+			"hyp variants NAME BUILD", cmdVariants},
 		{"version", "a read", nil, "replies with the judge hash; keeps no event: a later version of the same hyp replies again",
 			"hyp version", cmdVersion},
 	}
@@ -94,7 +96,7 @@ var guards = []guard{
 	{"Kind", 2, "blocks an add where a check of a gap example is met on its base, or a check of a keep example fails on it"},
 	{"Clone", 1, "blocks an add, place, withdraw, land or close in a clone, in every state"},
 	{"Ids", 1, "blocks a call whose ID, HASH, BUILD, --after ID, --when ID or point names nothing the store holds, or names more than one"},
-	{"Name", 1, "blocks an add whose Goal name a Goal has, open or ended, and every other act, and status NAME, on a name no Goal has"},
+	{"Name", 1, "blocks an add whose Goal name a Goal has, open or ended, and every other act, status NAME and variants NAME, on a name no Goal has"},
 	{"Key", 1, "blocks a withdraw of a key that the Goal does not hold"},
 	{"Not ended", 1, "blocks a place, withdraw, run, land or close in landed or closed"},
 	{"Goal lines", 1, "blocks a place of an example of a line the Goal lacks, and a withdraw that empties a line"},
@@ -103,6 +105,7 @@ var guards = []guard{
 	{"Stable", 1, "blocks a run or a take that gives a run of one pair, on one build, with steps other than a run the store holds, by any hyp"},
 	{"Met", 1, "blocks a land on a build that has no verdict, or a failed verdict, on a check of an example the Goal holds, by the verdicts that the hyp of the land computes"},
 	{"Point", 1, "blocks a call whose example names a point that lacks a file in the store"},
+	{"Spec", 1, "blocks a variants whose BUILD or last land builds no hyp with go build ./cmd/hyp, or one whose hyp spec exits other than 0"},
 	{"Nothing new", 1, "blocks a place, run or take that would write no event"},
 	{"Move", 1, "blocks a call whose state after, from the fold, is not in the To list of its act and its From state"},
 }
@@ -167,7 +170,7 @@ var Moves = append([]Move{
 // shows to that same state.
 func readMoves() []Move {
 	var out []Move
-	for _, c := range []string{"try", "status", "log", "show", "get", "clone", "init", "spec", "help", "version"} {
+	for _, c := range []string{"try", "status", "log", "show", "get", "clone", "init", "spec", "help", "variants", "version"} {
 		for _, s := range states {
 			if s[0] != stOpen {
 				out = append(out, Move{c, s[0], s[0]})
@@ -263,13 +266,13 @@ var rules = [][2]string{
 	{"reply", "hyp replies with only hashes, counts, its own words and the texts it was given, as given; never a clock value, a random value or a path it made"},
 	{"calls", "a call names a command that help shows; it gives the arguments and flags of that command's usage row"},
 	{"store", "a command that reads the store needs HYP_STORE, and hyp has no default store; HYP_STORE, and the DIR of a take, name a store that hyp made, and hyp init ./DIR makes one; no file changes; take carries runs between stores, and clone carries runs and results"},
-	{"builds", "a build is a folder, a kept build or a commit, named by the hash of its files and their modes; a folder build holds one file or more, and each is a regular file; a BUILD names one set of files: a folder and a commit of one name must hold the same files; only a BUILD that reads build=HASH names a kept build, in try, run and add --base, and no folder or commit is taken as one"},
+	{"builds", "a build is a folder, a kept build or a commit, named by the hash of its files and their modes; a folder build holds one file or more, and each is a regular file; a BUILD names one set of files: a folder and a commit of one name must hold the same files; only a BUILD that reads build=HASH names a kept build, in try, run, variants and add --base, and no folder or commit is taken as one"},
 	{"examples", "each check gets its own verdict on the output; a see holds when its text is in the output as whole words, a never see when it is not, and a see only when the output is its text and one newline"},
 	{"words", "a word is a run of letters, digits, _ and -"},
 	{"output", "a do step that exits 0 adds nothing to the output; a do step that exits other than 0 adds its rows and exit N; the look adds its rows and exit N last"},
 	{"form", "an examples folder holds only files line-N/KEY.txtar; an example has one words section, inputs, at most one point, at most one do, one look of one row, and its checks: see, never see and see only; some output could meet it; an add or a place refuses an example with no check"},
 	{"hashes", "a pair hash names the inputs, the point, the do and the look; a check hash names the check's section and text; the words stay out of both"},
-	{"names", "an add takes no name; it names its Goal by the proquint of the first 4 bytes of the sha256 of its add event, with the name empty; that name must be one no Goal has, open or ended; the add row shows it; every other act, and status NAME, needs a Goal of that name"},
+	{"names", "an add takes no name; it names its Goal by the proquint of the first 4 bytes of the sha256 of its add event, with the name empty; that name must be one no Goal has, open or ended; the add row shows it; every other act, status NAME and variants NAME need a Goal of that name"},
 	{"goals", "a Goal has one gap line or more, and at most 10 lines; each line holds an example, and each example names a line of its Goal"},
 	{"kinds", "each check of a gap example fails on H0; each check of a keep example is met on H0; a place reads the Goal's last land in place of H0"},
 	{"last-land", "the last land of a Goal is the newest land after its add, in the store's order, or H0 with no such land; no act writes an event for it"},
@@ -293,6 +296,7 @@ var rules = [][2]string{
 	{"kept", "get gives back each build and hyp that the store keeps"},
 	{"ready", "each ready row names its store as HYP_STORE=S, as given; in a clone, status offers only the acts of a runner"},
 	{"skip", "hyp skips each owner call that it cannot read, with every call of that call's Goal; a read replies with one past row for each call it skips, even when it is refused, and a skip alone exits 0; a skipped call is gone for every read and act"},
+	{"variants", "variants builds the hyp of each side with go build ./cmd/hyp, and reads its spec; a row of spec is its KIND NAME and its TEXT; a row differs when the other side lacks its KIND NAME, or words it otherwise"},
 }
 
 // prints holds one row for each shape of reply row. Each shape starts
@@ -301,7 +305,7 @@ var rules = [][2]string{
 // other clauses tell where the row prints.
 var prints = [][2]string{
 	{"request", "call ACT: HYP_ACTOR=ACTOR hyp ARGS; first in the reply of each call, a refused call too, with its act and each value as hyp-cli took them; ACTOR is none when HYP_ACTOR is not set; a value with a space or another sign of sh is in single quotes"},
-	{"move", "move MOVE: NAME; in the reply of an accepted call, after its request row, once for each Goal it moved, with the move it took, in the order of the move rows of spec; status NAME takes the move of its Goal's state to that state; NAME is none for a call that names no Goal, with the move absent-to-absent"},
+	{"move", "move MOVE: NAME; in the reply of an accepted call, after its request row, once for each Goal it moved, with the move it took, in the order of the move rows of spec; status NAME and variants NAME take the move of its Goal's state to that state; NAME is none for a call that names no Goal, with the move absent-to-absent"},
 	{"add", "event add ID: added NAME with H0 build=H hyp=H actor=ACTOR"},
 	{"place", "event place ID: placed N in NAME hyp=H actor=ACTOR"},
 	{"withdraw", "event withdraw ID: withdrew line-N/KEY from NAME hyp=H actor=ACTOR"},
@@ -345,6 +349,10 @@ var prints = [][2]string{
 	{"exact", "rule exact-NAME: SHAPE; in spec --exact, once for each row shape"},
 	{"usage", "call NAME: hyp ARGS; in help, once for each command"},
 	{"version", "event version: hyp H"},
+	{"variants", "state variants: build=H, last-land=build=H; in variants, after when"},
+	{"variants-none", "state variants: none; in variants, when no row differs"},
+	{"spec-build", "state build KIND NAME: TEXT; in variants, once for each row of the build's spec that the last land's spec lacks or words otherwise, as the build's hyp replies it"},
+	{"spec-last-land", "state last-land KIND NAME: TEXT; in variants, once for each row of the last land's spec that the build's spec lacks or words otherwise, as the last land's hyp replies it, after the build's row of the same KIND NAME"},
 }
 
 // slots maps each slot word of a shape to the pattern of its value: a hash
