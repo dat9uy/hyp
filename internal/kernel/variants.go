@@ -66,35 +66,56 @@ func cmdVariants(k *K, args []string) error {
 	return trail
 }
 
-// specOf builds the hyp of a build with go build ./cmd/hyp, in a new
-// folder that holds the build's files, and gives the reply of its hyp spec.
-// A build that builds no hyp, or whose hyp spec exits other than 0, gives
-// a block of guard Spec.
-func (k *K) specOf(set files.Set, h string) ([]byte, error) {
-	tmp, err := os.MkdirTemp("", "hyp-variants-")
+// hypOf builds the hyp of a build with go build ./cmd/hyp, in a new folder
+// that holds the build's files, and gives the path of that hyp and a
+// function that removes the folder. A build that builds no hyp gives a
+// block of guard Spec, by the rule of the act.
+func hypOf(set files.Set, h, rule string) (string, func(), error) {
+	tmp, err := os.MkdirTemp("", "hyp-build-")
 	if err != nil {
-		return nil, envFail("a folder for a build cannot be made")
+		return "", nil, envFail("a folder for a build cannot be made")
 	}
-	defer os.RemoveAll(tmp)
+	done := func() { os.RemoveAll(tmp) }
 	src := filepath.Join(tmp, "src")
 	if err := set.WriteTo(src); err != nil {
-		return nil, envFail("build=%s cannot be written", short(h))
+		done()
+		return "", nil, envFail("build=%s cannot be written", short(h))
 	}
 	bin := filepath.Join(tmp, "hyp")
 	gb := exec.Command("go", "build", "-o", bin, "./cmd/hyp")
 	gb.Dir = src
 	gb.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if gb.Run() != nil {
-		return nil, blocked("Spec", "variants/1", "build=%s builds no hyp", short(h))
+		done()
+		return "", nil, blocked("Spec", rule, "build=%s builds no hyp", short(h))
 	}
-	sp := exec.Command(bin, "spec")
-	sp.Dir = tmp
+	return bin, done, nil
+}
+
+// hypEnv gives the environment of a hyp that hyp runs: no HYP_ variable but
+// the ones given.
+func hypEnv(vars ...string) []string {
+	var env []string
 	for _, e := range os.Environ() {
 		if !strings.HasPrefix(e, "HYP_") {
-			sp.Env = append(sp.Env, e)
+			env = append(env, e)
 		}
 	}
-	sp.Env = append(sp.Env, "HYP_ACTOR="+k.Actor)
+	return append(env, vars...)
+}
+
+// specOf builds the hyp of a build and gives the reply of its hyp spec. A
+// build that builds no hyp, or whose hyp spec exits other than 0, gives a
+// block of guard Spec.
+func (k *K) specOf(set files.Set, h string) ([]byte, error) {
+	bin, done, err := hypOf(set, h, "variants/1")
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	sp := exec.Command(bin, "spec")
+	sp.Dir = filepath.Dir(bin)
+	sp.Env = hypEnv("HYP_ACTOR=" + k.Actor)
 	var out bytes.Buffer
 	sp.Stdout = &out
 	if err := sp.Run(); err != nil {
