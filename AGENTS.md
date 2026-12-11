@@ -71,6 +71,7 @@ The gate also checks this file and `README.md`: each written-out `hyp` call must
 ## Rules
 
 - The owner decides product questions: what an output shows. A choice that no output shows is the builder's: make it, and log it in the pull request.
+- Take no fact from a memory, a page or a plan, such as a file under `plans/`. Each fact comes from a reply of hyp, this file or the code. A choice that no reply of hyp decides is yours: make it, and log it in the pull request.
 - hyp writes no git state in any repository. It may read the bytes of a commit.
 - Commits use the conventional format (`feat:`, `fix:`, `docs:` and so on). Commits and pull request bodies carry no AI trailers, such as a `Co-Authored-By` line or a "Generated with" line.
 - Write "Part of #N", never a closing keyword, next to an issue that stays open.
