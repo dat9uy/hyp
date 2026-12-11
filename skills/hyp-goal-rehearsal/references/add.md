@@ -68,6 +68,12 @@ patch that makes it from H0.
    build `rehearse.py choice` counts at 0, or that no one source change gives. Give that
    count, or that reason, beside each row. An output with a count above 0 is a choice.
 
+   A build can change what hyp replies on the store that it runs on, such as how a new
+   hyp reads the events that an older hyp wrote. That reply is an output that the words
+   leave open. Give it a line, a choice, or a row of "Not covered" with its count or
+   reason. Do not call it harmless in your message: the `/goal` builder reads only the
+   Goal, so a decision that only your message holds does not reach the build.
+
    When `plans/spikes/WANT-ID/` existed before this rehearsal, an earlier rehearsal of
    this want left it. Keep its probes, its list file, its patch and its saved tries.
    Change only what the want, the owner or this skill changed since that rehearsal.
