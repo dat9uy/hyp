@@ -24,7 +24,9 @@ Write in ASD-STE100 Simplified Technical English. It is technical reading, not a
   introduces it.
 - **One idea per sentence.** A sentence has one main clause and 25 words or fewer.
   Split it at a comma that starts a second idea, and at "where", "which", "whatever"
-  or "such as". A paragraph has 6 sentences or fewer.
+  or "such as". A paragraph has 6 sentences or fewer. Another item names an item by
+  its id, so each item must hold one meaning. `scripts/check_items.py` refuses an item
+  with a sentence over 25 words.
 - **A list for the owner to confirm is numbered**, one sentence per item.
 - Active voice. The subject is the party that acts: "You write the list one time",
   "the tool calculates each total", not "the list is written".

@@ -15,6 +15,9 @@ the file, such as items[2] or approaches[0].concept_at. The codes:
   tag-unknown     an item tag is not one of the tags in TAGS
   date-missing    an item has no date
   text-missing    an item has no text
+  sentence-too-long a sentence of an item's text has more than MAX_WORDS words; a
+                  quotation in double quotes and a `code` span each count as one
+                  word, so the owner's exact words never make an item too long
   section-unknown an item names a section that is not 1 to 11, or a diagram one
                   that is not 0 to 10
   picture-missing the page has no diagram of section 0, the picture of the problem
@@ -90,7 +93,7 @@ checked by check_chain.py.
 Exit 0 when the file is whole, 1 with defects, 2 when the file cannot be read or
 is not JSON. Python 3 standard library only.
 """
-import json, sys
+import json, re, sys
 
 TAGS = ('Owner said', 'Proposed', 'Open', 'Fact', 'Hypothetical')
 PAGE_FIELDS = ('id', 'title', 'concept', 'minted', 'old_ids', 'items', 'parties',
@@ -105,6 +108,8 @@ WANTS = 11  # the section of the wants: want items and their parts, and no diagr
 WANT_TAGS = ('Proposed', 'Owner said')
 WANT_FIELDS = ('want', 'rests_on', 'needs')
 MAX_EVENT = 6
+MAX_WORDS = 25
+QUOTE = re.compile(r'"[^"]{0,800}?"|\u201c[^\u201d]{0,800}?\u201d|`[^`]*`')
 PARTY_FIELDS = ('id', 'label')
 APPROACH_FIELDS = ('name', 'concept_at', 'steps', 'caption', 'table', 'state_diagram',
                    'state_diagrams')
@@ -120,6 +125,16 @@ EDGE_FIELDS = ('from', 'to')
 
 def _text(v):
     return isinstance(v, str) and v.strip() != ''
+
+
+def long_sentences(text):
+    """Each sentence of text with more than MAX_WORDS words, with its count."""
+    out = []
+    for s in re.split(r'(?<=[.!?])\s+', QUOTE.sub('Q', text)):
+        n = len([w for w in s.split() if re.search(r'\w', w)])
+        if n > MAX_WORDS:
+            out.append((n, s))
+    return out
 
 
 def _unknown(obj, allowed, path, out):
@@ -487,6 +502,10 @@ def check(page):
             out.append(('date-missing', p, 'the item has no date'))
         if not _text(it.get('text')):
             out.append(('text-missing', p, 'the item has no text'))
+        else:
+            for n, s in long_sentences(it['text']):
+                out.append(('sentence-too-long', p, f'{n} words, more than {MAX_WORDS}: '
+                            f'"{s[:80]}"; split it at the comma that starts a second idea'))
         if 'section' in it and not _section(it['section']):
             out.append(('section-unknown', p, f'section {json.dumps(it["section"])} '
                         f'is not 1 to {SECTION_COUNT}'))

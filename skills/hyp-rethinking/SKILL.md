@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.18.0
+  version: 2.19.0
 ---
 
 # Rethinking
@@ -194,7 +194,8 @@ section, also read `references/section-grill.md`.
 - `scripts/check_items.py` exits 0 on the data file, and the page is drawn from it.
 - Every claim carries a source tag.
 - Every sentence passes the "The voice" rules of `references/voice.md`: one main clause,
-  and 25 words or fewer.
+  and 25 words or fewer. `scripts/check_items.py` refuses an item whose text breaks the
+  word limit.
 - No item from the "Hard no" list of `references/voice.md` remains.
 - After an update: the checks in `references/living-page.md` pass.
 - In a chain, each page above the one you changed either waits on it or was rewritten
