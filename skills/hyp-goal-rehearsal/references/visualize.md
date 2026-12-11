@@ -2,30 +2,19 @@
 
 Read this for `visualize #N`, for `place #N` with no picks, or when the owner asks for
 output choices to pick from. The page shows each choice, and the owner picks there. Get
-the judge first, as `SKILL.md` says. Its rules hold here.
-
-Three rules of `SKILL.md` decide what a choice shows. They are in "What a check is, and
-what reaches the owner":
-
-- "A look shows the app's own rows";
-- "Ask at the level of the want";
-- "Ask only with a consequence".
-
-The page holds no pick and no lean.
+the judge first, as `SKILL.md` says. Its section "What a check is, and what reaches the
+owner" decides what a choice shows. The page holds no pick and no lean.
 
 ## The builds
 
 Each choice shows the output of these builds, each by its name:
 
-- **`build`** replies as the Goal wants now.
-- **A switched build** is `build` with one source change, such as `s2`. A choice holds one
-  for each other output of its question. A variant is a switched build that changes one
-  row of the spec, as `SKILL.md` says.
-- **H0** is the Goal's starting build. It shows the reply before the Goal, and is never a
-  pick. When a land follows the add, H0's output can differ from `build`'s for changes of
-  that land. The body then gives the output of the build of the last land, as step 7 of
-  "Run a Goal with /goal" in AGENTS.md says. The page still shows H0, because
-  `rehearse.py` names that column.
+- **`build`**, and **a switched build** for each other output of the question, as
+  `SKILL.md`, "Words", says.
+- **H0** is the Goal's starting build. When a land follows the add, H0's output can differ
+  from `build`'s for changes of that land. The body then gives the output of the build of
+  the last land, as step 7 of "Run a Goal with /goal" in AGENTS.md says. The page still
+  shows H0, because `rehearse.py` names that column.
 
 Get them first.
 
@@ -41,7 +30,7 @@ Get them first.
    change that the body gives it. Make a change of one place with `rehearse.py switch`,
    and a larger change by hand. Without `#N`, make the variants of `SKILL.md`, "A variant
    changes one row of the app's spec". Run `rehearse.py scratch` with them. A variant
-   with no land row fails a check, so its row is pinned. A land row that names a variant
+   with no land row is pinned. A land row that names a variant
    marks a choice. Write a draft of each example of the Goal with `rehearse.py probe`, from
    its `do` steps and its look. Run `rehearse.py choice` with each draft, with `--spec DIR`,
    and with `--checks ./ex-ID` for each example of the Goal. The spec rows must differ in
@@ -59,11 +48,9 @@ and the variant reply it. `choice --spec DIR` finds it. Beside the row, the page
 example whose check holds the row's name, as `choice --checks` finds them. Then comes the
 call: the `$ COMMAND` row of the first call whose rows differ from the rows of `build`. Then
 the page gives the first row of that call that moves, with the row of `build` in its place.
-The source change comes under them. Another switched build starts at its call. Rows compare
-apart from hashes and Goal names, as the count of `choice` does.
+The source change comes under them. Another switched build starts at its call.
 
-- A run decides each part of the name, never your reading. `choice` finds it from the
-  replies of the two builds.
+- `choice` finds each part of the name from the replies of the two builds.
 - The name holds across builds, because the call is text of the example.
 - A look with no `$ COMMAND` row has no call. The page then names the look of the draft.
 
@@ -83,8 +70,7 @@ calls two equal failures the same, such as `command not found` with `exit 127`.
    body, under the line it names. When the body quotes the app's rows for the choice,
    start from them too. When the body gives only prose or no line, write the draft with
    `rehearse.py probe`, and name the line you chose. Take its inputs and `do` steps from
-   the Goal's examples. Its words state no output, because the look shows it. Its look
-   writes `$ COMMAND` before each call, then the app's own rows, as `SKILL.md` says.
+   the Goal's examples. Its words state no output, because the look shows it.
 
    A choice of the body can be a check that failed in the run. It names the example's key
    and its check, with the try output of `build` and of the build of the last land. With
@@ -108,30 +94,28 @@ calls two equal failures the same, such as `command not found` with `exit 127`.
    no consequence. A row unlike its partner is marked whole. With fewer calls, the row of
    the choice stands out.
 
-   On a gap line, a check must fail on the last land. When `build` replies to the
-   choice's call as the last land does, a pick of `build` gives no gap check. Guard
-   Goal kind then refuses its place. So add one more call to the draft's look, on the
-   same line. The last land must lack its rows, such as a row that the line adds. The cut
-   then keeps one check that fails on the last land and holds the picked rows. A call
-   of another line makes a breaking build of that line fail this check too.
+   On a gap line, a check must fail on the last land. When `build` replies to the choice's
+   call as the last land does, a pick of `build` gives no gap check. So add one more call
+   to the draft's look, on the same line. The last land must lack its rows, such as a row
+   that the line adds. The cut then keeps one check that fails on the last land and holds
+   the picked rows. A call of another line makes a breaking build of that line fail this
+   check too.
 2. **Run `rehearse.py choice`** once for each question. Write the calls into one script,
    because zsh does not split a variable into words. A rerun needs `--force`, because
    `choice` refuses an output file that exists. `pick` writes into that file too, so
    `--force` drops the pick that the file held, and names it. Give `choice` `--switched`
    once for each switched build that answers that question otherwise. The page sets them
    side by side under one number, so the owner picks among all of them at once. Never give
-   one question two numbers. `--trial` is `build`. `--question` asks at the level of the
-   want, as `SKILL.md` says. `--note` gives the consequence: what a reader or a later act
-   does differently. Each fact in it is a row that one build replies with and the other
-   does not, as "Ask only with a consequence" says. Give `--spec DIR` when the app has a
-   look that reads its own words, as "Names" says. For a variant, also give
-   `--checks ./ex-ID` for each example of the Goal. When two switched builds of one question reply
-   alike, give `choice` one of them, and name the other in `--note`.
+   one question two numbers. `--trial` is `build`. `--question` and `--note` keep "Ask at
+   the level of the want" and "Ask only with a consequence". Give `--spec DIR` when the
+   app has a look that reads its own words, as "Names" says. For a variant, also give
+   `--checks ./ex-ID` for each example of the Goal. When two switched builds of one
+   question reply alike, give `choice` one of them, and name the other in `--note`.
 
    `choice` gives the count of rows that differ apart from hashes and Goal names, and each
-   such row. A count of 0 means that the choice has no consequence. Then change the input
-   as step 1 says, or send the choice to the builder. `choice` gives the count, the name
-   and the result of `--spec` for each switched build.
+   such row, with the name and the result of `--spec` for each switched build. A count of
+   0 means no consequence: change the input as step 1 says, or send the choice to the
+   builder.
 3. **Write the page** with `rehearse.py page`, and with `--pr N` for a pull request. It
    numbers the choices in the order of the choice files that you give it. Keep that order:
    the place writes the page again from the same files. `page` gives the count and the name
@@ -149,8 +133,7 @@ When the owner changes the method, write the page again at once, in the new meth
 not add a question about the change to the old page.
 
 When you make another switched build for a question on the page, add it to that
-question's choice, and write the page again. Show the owner its rows only on the page,
-never only in chat.
+question's choice, and write the page again. Show the owner its rows only on the page.
 
 ## Done when
 
@@ -158,8 +141,7 @@ never only in chat.
   example reaches.
 - Each line that a choice of mechanics of the body reads one of two ways has a choice on
   the page.
-- Each choice shows a consequence that a run shows. A choice with none went to the
-  builder, as "Ask only with a consequence" says.
+- Each choice shows a consequence that a run shows, or went to the builder.
 - Each choice names a variant by its row first, with the examples that `choice --checks`
   found beside it. Each choice names its switched build by its
   call, its first moved row and its source change, as `choice` found them.
