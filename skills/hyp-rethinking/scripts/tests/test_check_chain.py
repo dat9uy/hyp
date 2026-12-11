@@ -91,7 +91,7 @@ def r_top(rests_on=('rleaf-2', 'rleaf-3')):
         item('rtop-3', 'Owner said', 'Keep the key.'),
         item('rtop-4', 'Owner said', 'The tool shows the key.', section=11),
         dict(part('rtop-5', 'rtop-4', ['rtop-3', 'rleaf-2'], 'Owner said'),
-             text='One row shows the key.'),
+             text='`tool status` shows the key.'),
         dict(part('rtop-6', 'rtop-4', list(rests_on)), text='The row names its page.'),
         want('rtop-7', needs=['rtop-4']), part('rtop-8', 'rtop-7', ['rtop-3'])])
 
@@ -111,16 +111,27 @@ def run_want(pages, wid):
         shutil.rmtree(folder)
 
 
+class NamesCall(unittest.TestCase):
+    def test_a_call_is_a_command_word_a_space_and_more_in_backticks(self):
+        from check_chain import names_call
+        self.assertTrue(names_call('Run `hyp status NAME` to see it.'))
+        self.assertFalse(names_call('The `judge:` row goes.'))
+        self.assertFalse(names_call('The rows take the kind `prints`.'))
+        self.assertFalse(names_call('No backticks at all.'))
+        self.assertFalse(names_call(None))
+
+
 class WantRead(unittest.TestCase):
     def test_the_read_shows_the_want_its_parts_and_what_they_rest_on(self):
         code, out, err = run_want([r_top(), R_LEAF, R_ALONE], 'rtop-4')
         self.assertEqual((code, err), (0, ''))
         self.assertEqual(out.splitlines(), [
             'want rtop-4 (Owner said, page rtop): The tool shows the key.',
-            '  part rtop-5 (Owner said, page rtop): One row shows the key.',
+            '  part rtop-5 (Owner said, page rtop): `tool status` shows the key.',
             '    rests on rtop-3 (Owner said, page rtop): Keep the key.',
             '    rests on rleaf-2 (Owner said, page rleaf): Keep one set.',
             '  part rtop-6 (Proposed, page rtop): The row names its page.',
+            '    names no call: name the call that shows this part, in backticks',
             '    rests on rleaf-2 (Owner said, page rleaf), shown above',
             '    rests on rleaf-3 (Fact, page rleaf): The log holds one set.',
             '  named by rtop-7 (Proposed, page rtop): Words.'])
@@ -147,7 +158,7 @@ class WantRead(unittest.TestCase):
             item('ntop-1', 'Fact', section=1, source='a run'),
             item('ntop-2', 'Owner said', 'Keep the key.'),
             dict(item('ntop-WANT2', 'Owner said', 'The tool shows the key.', section=11)),
-            dict(part('ntop-WANT2a', 'ntop-WANT2', ['ntop-2', 'ntop-8']), text='One row.'),
+            dict(part('ntop-WANT2a', 'ntop-WANT2', ['ntop-2', 'ntop-8']), text='`tool status` gives one row.'),
             dict(want('ntop-WANT3', needs=['ntop-WANT2']), text='The tool shows the log.'),
             item('ntop-7', 'Owner said', 'Want 2 keeps the log out.'),
             item('ntop-8', 'Owner said', 'One row, as WANT2 asks.')])
@@ -161,7 +172,7 @@ class WantRead(unittest.TestCase):
         self.assertEqual((code, err), (0, ''))
         self.assertEqual(out.splitlines(), [
             'want ntop-WANT2 (Owner said, page ntop): The tool shows the key.',
-            '  part ntop-WANT2a (Proposed, page ntop): One row.',
+            '  part ntop-WANT2a (Proposed, page ntop): `tool status` gives one row.',
             '    rests on ntop-2 (Owner said, page ntop): Keep the key.',
             '    rests on ntop-8 (Owner said, page ntop): One row, as WANT2 asks.',
             '  named by nleaf-1 (Owner said, page nleaf): ntop-WANT2 renames the key.',
