@@ -12,11 +12,10 @@ import (
 // actx is one act as it runs: its arguments, the store it read, and the
 // verdicts it gave.
 type actx struct {
-	k      *K
-	cmd    *command
-	name   string
-	newHyp bool
-	after  []string
+	k     *K
+	cmd   *command
+	name  string
+	after []string
 
 	words    string
 	lines    []LineDef
@@ -80,9 +79,6 @@ func (a *actx) check(b *blocks) error {
 	if st != nil {
 		if a.owner() && st.Clone {
 			b.add(blocked("Clone", "clones", "this store is a clone; it takes runs only"))
-		}
-		if !a.knownHyp() {
-			b.add(blocked("Known hyp", "hyps/1", "hyp=%s is named by no owner call of this store", short(k.Self.Hash)))
 		}
 		a.tail = nil
 		var ids []string
@@ -411,9 +407,20 @@ func (a *actx) stored(r *Event) bool {
 }
 
 // sameRun tells whether two runs are of one pair of one Goal, on one build,
-// by one hyp.
+// by any hyp.
 func sameRun(s, r *Event) bool {
-	return s.Kind == "run" && r.Kind == "run" && s.Name == r.Name && s.Pair == r.Pair && s.Build == r.Build && s.Hyp == r.Hyp
+	return s.Kind == "run" && r.Kind == "run" && s.Name == r.Name && s.Pair == r.Pair && s.Build == r.Build
+}
+
+// hasRun tells whether rs holds a run of the pair and build of r with
+// the same steps.
+func hasRun(rs []*Event, r *Event) bool {
+	for _, s := range rs {
+		if sameRun(s, r) && sameSteps(s, r) {
+			return true
+		}
+	}
+	return false
 }
 
 // sameSteps tells whether two runs observed the same steps.
@@ -454,12 +461,13 @@ func (a *actx) events() []*Event {
 		ev.Why = a.why
 		out = append(out, newEvent(ev))
 	}
+	var runs []*Event
 	for _, r := range a.gave {
-		if !a.stored(r) {
-			out = append(out, r)
+		if !a.stored(r) && !hasRun(runs, r) {
+			runs = append(runs, r)
 		}
 	}
-	return out
+	return append(out, runs...)
 }
 
 // writeKept writes the act's kept files: H0 or the landed build, and the
@@ -587,20 +595,6 @@ func (k *K) runAct(a *actx, b *blocks, argsOK bool) error {
 	return nil
 }
 
-// knownHyp tells whether an owner act of the store names the running hyp,
-// or the act may name a new one.
-func (a *actx) knownHyp() bool {
-	if a.st.ownerActs() == 0 || (a.owner() && a.newHyp) {
-		return true
-	}
-	for _, e := range a.st.Events {
-		if e.owner() && e.Hyp == a.k.Self.Hash {
-			return true
-		}
-	}
-	return false
-}
-
 // addEvent is the add event of the act, with the name given.
 func (a *actx) addEvent(name string) *Event {
 	ev := &Event{Kind: "add", Name: name, Words: a.words, Lines: a.lines, H0: a.build, Tail: a.tail, Hyp: a.k.Self.Hash, Actor: a.k.Actor}
@@ -723,19 +717,33 @@ func (a *actx) kindBlocks(b *blocks) {
 }
 
 // stableBlocks gives a Stable block for each run of a run or a take whose
-// pair, build and hyp have a run in the store with other steps.
+// pair and build have a run with other steps, in the store or earlier in
+// the act.
 func (a *actx) stableBlocks(b *blocks) {
 	if a.cmd.Name != "run" && a.cmd.Name != "take" {
 		return
 	}
-	for _, r := range a.gave {
-		for _, s := range a.st.Events {
-			if sameRun(s, r) && !sameSteps(s, r) {
-				b.add(blocked("Stable", "stable", "%s pair=%s build=%s hyp=%s has a run with other steps", r.Name, short(r.Pair), short(r.Build), short(r.Hyp)))
-				break
-			}
+	for i, r := range a.gave {
+		if a.otherSteps(r, a.gave[:i]) {
+			b.add(blocked("Stable", "stable", "%s pair=%s build=%s has a run with other steps", r.Name, short(r.Pair), short(r.Build)))
 		}
 	}
+}
+
+// otherSteps tells whether the store, or one of the runs before, holds a
+// run of the pair and build of r with other steps.
+func (a *actx) otherSteps(r *Event, before []*Event) bool {
+	for _, s := range a.st.Events {
+		if sameRun(s, r) && !sameSteps(s, r) {
+			return true
+		}
+	}
+	for _, s := range before {
+		if sameRun(s, r) && !sameSteps(s, r) {
+			return true
+		}
+	}
+	return false
 }
 
 // metBlock gives the Met block of a land on a build that is no candidate
@@ -756,12 +764,10 @@ func (a *actx) metBlock(b *blocks) {
 func (k *K) newAct(b *blocks, name string, args []string, valued []string, npos int) (*actx, *argv, bool) {
 	c := findCommand(name)
 	a := &actx{k: k, cmd: c}
-	var flags []string
 	if c.Who == "owner" {
 		valued = append(valued, "--after")
-		flags = []string{"--new-hyp"}
 	}
-	av, err := parseArgs(args, valued, flags)
+	av, err := parseArgs(args, valued, nil)
 	if err != nil {
 		b.add(err)
 		return a, nil, false
@@ -770,7 +776,7 @@ func (k *K) newAct(b *blocks, name string, args []string, valued []string, npos 
 		b.add(usage(name))
 		return a, av, false
 	}
-	a.after, a.newHyp = av.vals["--after"], av.bools["--new-hyp"]
+	a.after = av.vals["--after"]
 	if name != "take" && name != "add" {
 		a.name = av.pos[0]
 		if !goodName(a.name) {

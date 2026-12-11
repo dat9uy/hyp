@@ -170,19 +170,18 @@ func do(fx, world, store, actor string, h Hyp, args ...string) res {
 }
 
 type op struct {
-	name   string
-	act    string // the act of the move rows
-	actor  string
-	h      Hyp
-	args   []string
-	build  string // greeting of the build a run or land names
-	newHyp bool
+	name  string
+	act   string // the act of the move rows
+	actor string
+	h     Hyp
+	args  []string
+	build string // greeting of the build a run or land names
 }
 
 var ops = []op{
 	{name: "add", act: "add", actor: "owner", h: hyp1, args: []string{"add", "greet", "--base", "h0", "--words", "Say hi.", "--line", "gap: hi", "--line", "keep: one", "--examples", "ex1"}},
 	{name: "add-by-bot", act: "add", actor: "bot", h: hyp1, args: []string{"add", "greet", "--base", "h0", "--words", "Say hi.", "--line", "gap: hi", "--line", "keep: one", "--examples", "ex1"}},
-	{name: "place-by-hyp2", act: "place", actor: "owner", h: hyp2, newHyp: true, args: []string{"place", "greet", "--examples", "ex2", "--new-hyp"}},
+	{name: "place-by-hyp2", act: "place", actor: "owner", h: hyp2, args: []string{"place", "greet", "--examples", "ex2"}},
 	{name: "withdraw-t", act: "withdraw", actor: "owner", h: hyp1, args: []string{"withdraw", "greet", "line-1/t", "--why", "not needed"}},
 	{name: "run-b1", act: "run", actor: "bot", h: hyp1, build: gB1, args: []string{"run", "greet", "b1"}},
 	{name: "run-b2", act: "run", actor: "bot", h: hyp1, build: gB2, args: []string{"run", "greet", "b2"}},
@@ -205,8 +204,6 @@ type snap struct {
 	pair          map[string]string           // key -> do + look pair of the example held
 	ex            map[string]*example.Example // key -> example held
 	runs          []*Event
-	hyps          map[string]bool
-	ownerActs     int
 	files         map[string]bool
 	cands         map[string]bool
 	mark          bool
@@ -230,7 +227,7 @@ func read(t *testing.T, world string) *snap {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &snap{held: map[string]string{}, pair: map[string]string{}, ex: map[string]*example.Example{}, hyps: map[string]bool{}, files: map[string]bool{}, cands: map[string]bool{}, clone: st.Clone}
+	s := &snap{held: map[string]string{}, pair: map[string]string{}, ex: map[string]*example.Example{}, files: map[string]bool{}, cands: map[string]bool{}, clone: st.Clone}
 	for p := range st.Files {
 		s.files[p] = true
 	}
@@ -238,10 +235,6 @@ func read(t *testing.T, world string) *snap {
 	s.mark = err == nil
 	withdrawn := map[string]bool{}
 	for _, e := range st.Events {
-		if e.owner() {
-			s.ownerActs++
-			s.hyps[e.Hyp] = true
-		}
 		switch e.Kind {
 		case "add":
 			s.exists = true
@@ -316,9 +309,9 @@ func expectOut(key, greeting string, mark bool) string {
 // runFate reads, for one run that an act gives, the runs a store holds of
 // its pair, build and hyp: had tells whether one has the same output, and
 // other whether one has another output.
-func runFate(runs []*Event, pair, build, hyp, out string) (had, other bool) {
+func runFate(runs []*Event, pair, build, out string) (had, other bool) {
 	for _, r := range runs {
-		if r.Pair == pair && r.Build == build && r.Hyp == hyp {
+		if r.Pair == pair && r.Build == build {
 			if r.Steps[0].Output == out {
 				had = true
 			} else {
@@ -342,7 +335,6 @@ func refuses(o op, pre *snap, clonePre *snap) (bool, int) {
 // holds.
 func refusesInStore(o op, pre *snap, clonePre *snap) bool {
 	open := pre.exists && pre.ended == ""
-	known := pre.ownerActs == 0 || pre.hyps[o.h.Hash] || (o.actor == "owner" && o.newHyp)
 	switch o.name {
 	case "add":
 		return pre.exists
@@ -354,21 +346,18 @@ func refusesInStore(o op, pre *snap, clonePre *snap) bool {
 	case "withdraw-t":
 		return !open || pre.held["line-1/t"] == ""
 	case "run-b1", "run-b2", "run-b1-by-hyp2":
-		if !open || !known {
+		if !open {
 			return true
 		}
 		b := buildHash(o.build)
 		news, stable := false, false
 		for k := range pre.held {
-			had, other := runFate(pre.runs, pre.pair[k], b, o.h.Hash, expectOut(k, o.build, pre.mark))
+			had, other := runFate(pre.runs, pre.pair[k], b, expectOut(k, o.build, pre.mark))
 			news = news || !had
 			stable = stable || other
 		}
 		return !news || stable // Nothing new, or Stable
 	case "take":
-		if !known {
-			return true
-		}
 		heldPair := map[string]bool{}
 		for k := range pre.held {
 			heldPair[pre.pair[k]] = true
@@ -378,7 +367,7 @@ func refusesInStore(o op, pre *snap, clonePre *snap) bool {
 			if !open || !heldPair[c.Pair] {
 				continue
 			}
-			had, other := runFate(pre.runs, c.Pair, c.Build, c.Hyp, c.Steps[0].Output)
+			had, other := runFate(pre.runs, c.Pair, c.Build, c.Steps[0].Output)
 			copies = copies || !had
 			stable = stable || other
 		}
@@ -574,18 +563,14 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 			fail("a land on bytes that are no candidate, or not kept")
 		}
 	}
-	// Invariant 8: one pair, one build, one hyp give one set of steps.
+	// Invariant 8: one pair on one build gives one set of steps, by any hyp.
 	seen := map[string]string{}
 	for _, r := range post.runs {
-		k := r.Name + r.Pair + r.Build + r.Hyp
+		k := r.Name + r.Pair + r.Build
 		if v, ok := seen[k]; ok && v != r.Steps[0].Output {
-			fail("two sets of steps for pair %s on one build and hyp", short(r.Pair))
+			fail("two sets of steps for pair %s on one build", short(r.Pair))
 		}
 		seen[k] = r.Steps[0].Output
-	}
-	// Invariant 10: Known hyp holds.
-	if len(newEvents) > 0 && !(pre.ownerActs == 0 || pre.hyps[o.h.Hash] || (o.actor == "owner" && o.newHyp)) {
-		fail("an act by a hyp no earlier owner act names")
 	}
 	// Invariant 11: each list names every file present at its act.
 	for _, lp := range newLists {
@@ -662,7 +647,7 @@ func TestGuardRefusals(t *testing.T) {
 		{"changed example", [][]string{add}, "owner", hyp1, []string{"place", "greet", "--examples", "exc"}, "guard Adds only: greet line-1/a differs from its placed version\nrule adds: ", 1},
 		{"withdrawn placed again", [][]string{add, {"withdraw", "greet", "line-1/t", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ext"}, "guard Adds only: greet line-1/t was withdrawn", 1},
 		{"runner adds", nil, "bot", hyp1, add, "guard Owner acts: only the owner can add\nrule actors/3: ", 2},
-		{"unknown hyp", [][]string{add}, "owner", hyp2, []string{"place", "greet", "--examples", "ex2"}, "guard Known hyp: hyp=", 1},
+		{"new hyp flag", [][]string{add}, "owner", hyp2, []string{"place", "greet", "--examples", "ex2", "--new-hyp"}, "guard Arguments: --new-hyp is not a flag of this command", 2},
 		{"land with no verdict", [][]string{add}, "owner", hyp1, []string{"land", "greet", "b1"}, "guard Met: greet line-1/a check=", 1},
 		{"act after close", [][]string{add, {"close", "greet", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ex2"}, "guard Not ended: greet is closed\nrule ends/2: ", 1},
 		{"second verdict", [][]string{add, {"run", "greet", "b1"}}, "bot", hyp1, []string{"run", "greet", "b1"}, "guard Stable: greet pair=", 1},
@@ -823,7 +808,7 @@ func TestSpecRowsHoldOneClause(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(Spec(), "act add/2: checks Owner acts, Clone, Known hyp, Form, Builds, Name, Lines, Kind\n") {
+	if !strings.Contains(Spec(), "act add/2: checks Owner acts, Clone, Form, Builds, Name, Lines, Kind\n") {
 		t.Fatal("spec lacks the checks of add as its own row")
 	}
 }

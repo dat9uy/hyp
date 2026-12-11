@@ -653,16 +653,6 @@ func (k *K) whenLine(v *View) string {
 	return row("when", short(v.Head.Act), strconv.Itoa(v.Extra), h)
 }
 
-// judgeLine names the hyp to judge with: the hyp of the last owner call of
-// the view, or the hyp that reads when the view holds no act.
-func (k *K) judgeLine(v *View) string {
-	h := k.Self.Hash
-	if n := len(v.Acts); n > 0 {
-		h = v.Acts[n-1].Hyp
-	}
-	return row("judge", short(h))
-}
-
 // verdictRow is the row of one verdict that the hyp that reads computes.
 func (k *K) verdictRow(name string, v verdict) string {
 	n, key := keyRow(v.Key)
@@ -705,12 +695,10 @@ func cmdStatus(k *K, args []string) error {
 		g := gs[a.pos[0]]
 		k.moves = []moveRow{{path: Move{From: g.State(), To: g.State()}.path(), goal: g.Name}}
 		k.println(k.whenLine(v))
-		k.println(k.judgeLine(v))
 		k.printGoal(st, v, g)
 		return trail
 	}
 	k.println(k.whenLine(v))
-	k.println(k.judgeLine(v))
 	if len(gs) == 0 {
 		k.println(row("no-goals"))
 	}
