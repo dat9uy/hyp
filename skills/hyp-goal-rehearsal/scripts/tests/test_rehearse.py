@@ -590,6 +590,31 @@ class Rehearse(unittest.TestCase):
         self.assertIn("  line-1/calls: hi, Ann\n    | done\n    fails on: H0, pc-fin\n", out)
         self.assertIn("mismatches: none", out)
 
+    def test_cut_relation_keeps_each_call_that_h0_meets_as_a_guard_check(self):
+        code, out = self.run_script("probe", "rc-probe", "--look", CALLS, "--key", "line-1/calls")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("switch", "app/trial", "rc-v2", "--file", "app.sh",
+                                    "--old", "ver) echo v1;;", "--new", "ver) echo v2;;")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script("cut", "--judge", self.judge, "--examples", "rc-probe", "--trial", "app/trial",
+                                    "--h0", "app/h0", "--relation", "line-1/calls=line-2",
+                                    "--break", "line-2=rc-v2", "--out", "rc-out", "--report", "rc.json")
+        self.assertEqual(code, 0, out)
+        # The call that H0 replies to alike is a guard check of line-2, with its call row and all its rows.
+        self.assertIn("line-2: 1 checks\n  line-2/calls, a guard check of line-1/calls, which H0 meets: "
+                      "$ sh app.sh ver\n    | v1\n    | exit 0\n    fails on: rc-v2\n", out)
+        self.assertIn("line-1: 2 checks\n", out)
+        self.assertIn("mismatches: none", out)
+        cut = read(os.path.join(self.toy, "rc-out", "line-2", "calls.txtar"))
+        self.assertTrue(cut.endswith("-- see --\n$ sh app.sh ver\nv1\nexit 0\n"), cut)
+        self.assertNotIn("hi, Ann", cut)
+        rep = json.loads(read(os.path.join(self.toy, "rc.json")))
+        self.assertEqual(rep["lines"]["line-2"]["kind"], "guard")
+        self.assertEqual(rep["lines"]["line-2"]["checks"][0]["of"], "line-1/calls")
+        code, out = self.run_script("cut", "--judge", self.judge, "--examples", "rc-probe", "--trial", "app/trial",
+                                    "--h0", "app/h0", "--relation", "line-1/calls=line-1", "--out", "rc-out2")
+        self.assertEqual(code, 2, out)
+
     def test_choice_force_replaces_a_choice_file_and_names_its_dropped_pick(self):
         code, out = self.run_script("probe", "fc-probe", "--look", "sh greet.sh", "--input", "name=inputs/1")
         self.assertEqual(code, 0, out)

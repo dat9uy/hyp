@@ -40,6 +40,10 @@ patch that makes it from H0.
    words leave an output open. Make a keeping build that covers it, as step 2 says.
    When the choice shows no consequence, name the member under "Not covered" in your
    message. The owner then sees the narrower list before the add.
+   When a relation word sits on a gap line, and H0 already gives some members, give the
+   cut `--relation line-N/KEY=line-M`, where line-M is the guard line of the facts that H0
+   shows. Each call of that relation example that H0 replies to alike then becomes a guard
+   check of line-M, so a build that breaks a member that H0 gives fails a check.
 
    A line can add members to a set that a reply of the app lists, such as a read that
    becomes an act. Find each row that lists members of that set, such as with a grep
