@@ -50,6 +50,8 @@ func init() {
 			"hyp cut DIR BUILD H0 ./DIR", cmdCut},
 		{"scratch", "a read", []string{"Form", "Builds", "Lines", "Kind"}, "adds the Goal by the owner in a new store in a temporary folder, runs each BUILD there, and removes that store; replies with the Goal's name, then a land row for each BUILD that a land would take, and a failed row for each key that another BUILD does not meet; keeps no event: a later scratch of the same flags and builds replies again, apart from an output that differs between runs",
 			"hyp scratch --base BUILD --words TEXT --line KIND:TEXT [--line KIND:TEXT]... --examples DIR BUILD [BUILD]...", cmdScratch},
+		{"rehearse", "a read", []string{"Form", "Builds", "New folder", "Lines", "Kind"}, "tries each draft of --examples on --base, on BUILD and on each SWITCHED, as try does; cuts the checks into a new folder, as cut does; gives --base, BUILD and each SWITCHED its part from the line kinds and the verdicts; adds the Goal in a scratch store, as scratch does; replies with each check, each part, the rows of the scratch, each stop and the add command; keeps no event: a later rehearse of the same flags and builds writes the same folder again, apart from an output that differs between runs",
+			"hyp rehearse ./DIR --base BUILD --words TEXT --line KIND:TEXT [--line KIND:TEXT]... --examples DIR BUILD [SWITCHED]...", cmdRehearse},
 		{"status", "a read", nil, "checks Name when given; replies with when, then every Goal or one Goal with its state, H0, last land, examples, events and the verdicts that its hyp computes, then the acts that status allows; keeps no event: a later status of the same store, NAME and --when ID replies again",
 			"hyp status [NAME] [--when ID]", cmdStatus},
 		{"log", "a read", nil, "replies with when, then each owner call in order, with its tail; keeps no event: a later log of the same store and --when ID replies again",
@@ -102,10 +104,10 @@ var guards = []guard{
 	{"Store", 2, "blocks a call whose HYP_STORE, or the DIR of a take, holds no store, which hyp init ./DIR makes"},
 	{"Form", 2, "blocks a call whose examples folder is no folder, or holds a file other than line-N/KEY.txtar, an example that breaks rule form, or in an add or a place an example with no check"},
 	{"Builds", 2, "blocks a call whose BUILD folder holds no file or a file that is not regular, whose BUILD names no folder or commit and is not build=HASH, or whose BUILD names a folder and a commit with other files"},
-	{"New folder", 2, "blocks a get, clone, init, switch, probe or cut whose ./DIR exists"},
+	{"New folder", 2, "blocks a get, clone, init, switch, probe, cut or rehearse whose ./DIR exists"},
 	{"Switch", 2, "blocks a switch whose --file BUILD lacks, whose --old is empty or is --new, or whose --old is not in --file exactly once"},
 	{"Owner acts", 2, "blocks an add, place, withdraw, land or close by a runner, in every state"},
-	{"Lines", 2, "blocks an add or a scratch with no gap line, over 10 lines, a line with no example, or an example of a line it lacks"},
+	{"Lines", 2, "blocks an add, a scratch or a rehearse with no gap line, over 10 lines, a line with no example, or an example of a line it lacks"},
 	{"Kind", 2, "blocks an add or a scratch where a check of a gap example is met on its base, or a check of a keep example fails on it"},
 	{"Clone", 1, "blocks an add, place, withdraw, land or close in a clone, in every state"},
 	{"Ids", 1, "blocks a call whose ID, HASH, BUILD, --after ID, --when ID or point names nothing the store holds, or names more than one"},
@@ -183,7 +185,7 @@ var Moves = append([]Move{
 // shows to that same state.
 func readMoves() []Move {
 	var out []Move
-	for _, c := range []string{"switch", "probe", "try", "cut", "scratch", "status", "log", "show", "get", "clone", "init", "spec", "help", "variants", "choice", "replay", "version"} {
+	for _, c := range []string{"switch", "probe", "try", "cut", "scratch", "rehearse", "status", "log", "show", "get", "clone", "init", "spec", "help", "variants", "choice", "replay", "version"} {
 		for _, s := range states {
 			if s[0] != stOpen {
 				out = append(out, Move{c, s[0], s[0]})
@@ -299,7 +301,7 @@ var rules = [][2]string{
 	{"clones", "a clone takes runs only"},
 	{"moves", "the move rows of an act from a state, or from the state that holds it, name each state the act can lead to; the state after is in the To list of its act and its From state"},
 	{"writes", "a call of an act that writes keeps one event or more; a call of an act that writes and would keep none is refused"},
-	{"folders", "get, clone, init, switch, probe and cut each write a new folder, and never into a folder that exists"},
+	{"folders", "get, clone, init, switch, probe, cut and rehearse each write a new folder, and never into a folder that exists"},
 	{"refused", "a call that a guard blocks is refused; its reply holds its request row, then a row for each block, and after each the row of the rule it breaks; a block row names its guard, and the guard row gives its exit; a refused call writes no event"},
 	{"tails", "an owner call may name earlier events as its tail, with --after ID once for each; show and log reply with the tail"},
 	{"ids", "an id is the hash of an event file, or an example hash; hyp replies with 12 digits and takes any start that names one thing"},
@@ -314,6 +316,7 @@ var rules = [][2]string{
 	{"switch", "a switch copies the files of BUILD and their modes; it changes the one place of --old in --file, and nothing else"},
 	{"cut", "cut puts each hash and Goal name of an output in place as choice does, to pair the calls of the two builds and to compare their rows; a call pairs with the call of H0 of the same $ row and count; a check of a cut is a see of the rows of BUILD as it wrote them: the $ row of a call whose rows differ on H0, then its rows up to its last row that the rows of H0 for that call lack; a check that holds on the output of H0 is dropped"},
 	{"scratch", "scratch takes the flags of an add, and refuses as an add does; its store is new, so the add runs H0 and each run gives the verdicts that its own hyp computes; a land row names a candidate of that store, and a failed row names a key with a check that has no met verdict on that build, or a failed one"},
+	{"rehearse", "rehearse cuts a gap line from H0, and a keep line from each SWITCHED whose rows differ, keeping a check that holds on H0; when the other build refuses the whole command of a call, by rule calls/1, the check keeps only its $ row, its call row and its rows up to the first row that the other build lacks, and each row that a line names is a check of its own; a line names a row when the word after the row's kind is a word of the line's text; each build that the call names breaks each line with a check that fails on it, and keeps every line when none fails"},
 	{"replay", "replay builds the hyp of each side with go build ./cmd/hyp; each read of a side runs on its own copy of the store, and its rows end with exit N; replay puts each hash of 64 digits, each id of 12 digits and each Goal name of a row in place by its order in that row, as FILE1, ID1 and NAME1; a row moves when the rows of that read on the two sides do not share it in their longest common run, so a hash that differs between the two sides moves no row of the same event"},
 }
 
@@ -341,11 +344,11 @@ var prints = [][2]string{
 	{"output", "event output: ROW; indented under a failed or unchecked draft, once for each row of its output, and under a step, once for each row that the step wrote"},
 	{"switch", "state switch: build=H, from build=H; in switch, with the switched build, then BUILD"},
 	{"probe", "state probe: line-N/KEY pair=H; in probe, with the key and the pair of the draft it wrote"},
-	{"cut-check", "state cut line-N/KEY check=H: CHECK; in cut, once for each check it cuts, in the order of the drafts and their calls"},
-	{"cut-none", "state cut line-N/KEY: none; in cut, for a draft that gets no check, which it does not write"},
-	{"scratch", "state scratch: NAME; in scratch, with the name of the Goal it added"},
-	{"scratch-land", "state lands build=H; in scratch, once for each BUILD, in order, that a land would take"},
-	{"scratch-failed", "state failed build=H: line-N/KEY; in scratch, once for each key that another BUILD does not meet, in the order of the BUILDs and of the keys"},
+	{"cut-check", "state cut line-N/KEY check=H: CHECK; in cut and rehearse, once for each check it cuts, in the order of the drafts and their calls"},
+	{"cut-none", "state cut line-N/KEY: none; in cut and rehearse, for a draft that gets no check, which it does not write"},
+	{"scratch", "state scratch: NAME; in scratch and rehearse, with the name of the Goal it added"},
+	{"scratch-land", "state lands build=H; in scratch and rehearse, once for each BUILD, in order, that a land would take"},
+	{"scratch-failed", "state failed build=H: line-N/KEY; in scratch and rehearse, once for each key that another BUILD does not meet, in the order of the BUILDs and of the keys"},
 	{"verdict", "state VERDICT NAME line-N/KEY pair=H check=H build=H judge=H: CHECK; once for each check, build and verdict that the hyp that reads computes from the runs; judge names that hyp; indented under verdicts in status, and in show of a withdraw; VERDICT is met or failed"},
 	{"ready", "offer ACT: HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # -> STATES; indented under allowed, once for each act but land that status offers, a read too, with each state its act can lead to from the state; a read names the actor of the status call; in the view of one Goal, show and get come once for each example, with its id"},
 	{"ready-land", "offer ACT: HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # build=H -> STATES; indented under allowed, once for each candidate when status offers land, with each state land can lead to from the state"},
@@ -385,6 +388,14 @@ var prints = [][2]string{
 	{"choice-row", "state side NAME: ROW; in choice, after a call row, once for each row of the build that differs, then of each switched build and of the last land, in that order; after a not-run row, once for each row of that call on that build; NAME is build, a switched name or last-land; in replay, after a call row, once for each row of the build that moves, then of the last land"},
 	{"choice-not-run", "state not-run NAME: ROW; in choice, under a draft, once for each build whose rows of a call hold no call row, with its $ row, in place of its call row"},
 	{"choice-none", "state choice: none; in choice, under a draft with no call row and no not-run row"},
+	{"rehearse-break", "state part build=H: breaks line-N; in rehearse, once for each build that the call names, --base, BUILD and each SWITCHED, in that order, and each line with a check that fails on it"},
+	{"rehearse-keep", "state part build=H: keeps; in rehearse, for a build that the call names that fails no check"},
+	{"rehearse-add", "state add: hyp ARGS; in rehearse, last, the add of the cut checks"},
+	{"stop-keep", "state stop keep build=H; in rehearse, for a SWITCHED that fails no check: an output that the words leave open, for the owner to pick"},
+	{"stop-lines", "state stop lines build=H: TEXT; in rehearse, for a SWITCHED that breaks more than one line"},
+	{"stop-no-check", "state stop no-check: line-N; in rehearse, for a line whose drafts get no check"},
+	{"stop-refused", "state stop refused: ROW; in rehearse, once for each block row of the scratch add"},
+	{"stop-lands", "state stop lands build=H; in rehearse, for a SWITCHED that a land would take"},
 	{"replay", "state replay: build=H, last-land=build=H, point=ID; in replay, after when, with the newest owner call as its point"},
 	{"replay-none", "state replay: none; in replay, when no row moves"},
 	{"page", "state page: ROW; in choice with --page, after the move row, once for each row of the picks page: for each draft and each call of its choice rows, the rows of each build as a see to pick"},

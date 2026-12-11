@@ -205,15 +205,28 @@ func rawRows(b []byte) []string {
 // lack. Calls pair by their $ row and its count, apart from hashes and Goal
 // names. A check that holds on the output of H0 is dropped.
 func cutChecks(trial, h0 []byte) []example.Check {
+	return cutChecksBy(trial, h0, false, nil)
+}
+
+// cutChecksBy cuts as cutChecks does. With refused, a call that the other
+// build refuses as a whole command, by rule calls/1, gets a check of its $
+// row and its rows up to the first row that the other build lacks, and a
+// check of its own for each later row that the other build lacks and that
+// words names.
+func cutChecksBy(trial, h0 []byte, refused bool, words map[string]bool) []example.Check {
 	type id struct {
 		call string
 		nth  int
 	}
 	h0rows := map[id]map[string]bool{}
+	h0refused := map[id]bool{}
 	for _, c := range callBlocks(normalRows(h0)) {
 		set := map[string]bool{}
 		for _, r := range c.rows {
 			set[r] = true
+			if strings.HasPrefix(r, "rule calls/1:") {
+				h0refused[id{c.call, c.nth}] = true
+			}
 		}
 		h0rows[id{c.call, c.nth}] = set
 	}
@@ -232,6 +245,33 @@ func cutChecks(trial, h0 []byte) []example.Check {
 			body++
 		}
 		other := h0rows[id{c.call, c.nth}]
+		keep := func(text string) {
+			ch := example.Check{Kind: example.See, Text: text}
+			if seen[text] || !strings.ContainsFunc(text, func(r rune) bool { return isWordRune(r) }) || ch.Holds(h0) {
+				return
+			}
+			seen[text] = true
+			out = append(out, ch)
+		}
+		if refused && h0refused[id{c.call, c.nth}] {
+			first := -1
+			for i, r := range c.rows {
+				if !other[r] {
+					first = i
+					break
+				}
+			}
+			if first < 0 {
+				continue
+			}
+			keep(strings.Join(raw[start:body+first+1], "\n"))
+			for i := first + 1; i < len(c.rows); i++ {
+				if !other[c.rows[i]] && words[rowWord(c.rows[i])] {
+					keep(raw[body+i])
+				}
+			}
+			continue
+		}
 		last := -1
 		for i, r := range c.rows {
 			if !other[r] {
@@ -241,13 +281,30 @@ func cutChecks(trial, h0 []byte) []example.Check {
 		if last < 0 {
 			continue
 		}
-		text := strings.Join(raw[start:body+last+1], "\n")
-		ch := example.Check{Kind: example.See, Text: text}
-		if seen[text] || !strings.ContainsFunc(text, func(r rune) bool { return isWordRune(r) }) || ch.Holds(h0) {
-			continue
-		}
-		seen[text] = true
-		out = append(out, ch)
+		keep(strings.Join(raw[start:body+last+1], "\n"))
+	}
+	return out
+}
+
+// rowWord gives the word after the kind of a row: the run of word runes
+// after its first space.
+func rowWord(r string) string {
+	_, rest, ok := strings.Cut(r, " ")
+	if !ok {
+		return ""
+	}
+	end := strings.IndexFunc(rest, func(c rune) bool { return !isWordRune(c) })
+	if end < 0 {
+		end = len(rest)
+	}
+	return rest[:end]
+}
+
+// textWords gives the set of words of a text, by rule words.
+func textWords(s string) map[string]bool {
+	out := map[string]bool{}
+	for _, w := range strings.FieldsFunc(s, func(c rune) bool { return !isWordRune(c) }) {
+		out[w] = true
 	}
 	return out
 }
@@ -352,14 +409,35 @@ func cmdScratch(k *K, args []string) error {
 	if err := b.err(); err != nil {
 		return err
 	}
+	sc, err := k.scratch(a.one("--base"), a.one("--words"), a.vals["--line"], a.one("--examples"), a.pos, sides)
+	if err != nil {
+		return err
+	}
+	for _, r := range sc.rows {
+		k.println(r)
+	}
+	return nil
+}
+
+// scratchResult is what a scratch observed: its reply rows, and each
+// BUILD that a land would take.
+type scratchResult struct {
+	rows  []string
+	lands map[string]bool
+}
+
+// scratch adds the Goal of these flags in a new store in a temporary
+// folder, runs each BUILD of args there, and removes the store. A refused
+// add gives its refusal as an exitError.
+func (k *K) scratch(base, words string, lines []string, exDir string, args []string, sides []side) (*scratchResult, error) {
 	tmp, err := os.MkdirTemp("", "hyp-scratch")
 	if err != nil {
-		return envFail("a temporary folder cannot be made")
+		return nil, envFail("a temporary folder cannot be made")
 	}
 	defer os.RemoveAll(tmp)
 	store := filepath.Join(tmp, "store")
 	if os.MkdirAll(filepath.Join(store, dirEvents), 0o755) != nil {
-		return envFail("a temporary folder cannot be made")
+		return nil, envFail("a temporary folder cannot be made")
 	}
 	var sout, serr bytes.Buffer
 	sub := &K{Store: store, StoreSet: true, Actor: "owner", Out: &sout, Err: &serr, Self: k.Self, Run: k.Run, NoSync: true}
@@ -376,44 +454,45 @@ func cmdScratch(k *K, args []string) error {
 		}
 		return code, &exitError{code: code, msg: msg}
 	}
-	add := []string{"add", "--base", a.one("--base"), "--words", a.one("--words"), "--examples", a.one("--examples")}
-	for _, l := range a.vals["--line"] {
+	add := []string{"add", "--base", base, "--words", words, "--examples", exDir}
+	for _, l := range lines {
 		add = append(add, "--line", l)
 	}
 	if _, err := call(add...); err != nil {
-		return err
+		return nil, err
 	}
 	st, err := loadStore(store)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var g *Goal
 	for _, x := range goals(st.view(len(st.Lists)-1, false)) {
 		g = x
 	}
 	if g == nil {
-		return envFail("the scratch store holds no Goal")
+		return nil, envFail("the scratch store holds no Goal")
 	}
 	for i, s := range sides {
 		if s.hash == g.H0 {
 			continue // the add ran H0
 		}
-		if code, err := call("run", g.Name, a.pos[i]); err != nil && !(code == 1 && strings.Contains(serr.String(), "guard Nothing new:")) {
-			return err
+		if code, err := call("run", g.Name, args[i]); err != nil && !(code == 1 && strings.Contains(serr.String(), "guard Nothing new:")) {
+			return nil, err
 		}
 	}
 	if st, err = loadStore(store); err != nil {
-		return err
+		return nil, err
 	}
 	g = goals(st.view(len(st.Lists)-1, false))[g.Name]
-	k.println(row("scratch", g.Name))
+	out := &scratchResult{rows: []string{row("scratch", g.Name)}, lands: map[string]bool{}}
 	cands := map[string]bool{}
 	for _, c := range g.Candidates() {
 		cands[c] = true
 	}
 	for _, s := range sides {
 		if cands[s.hash] {
-			k.println(row("scratch-land", short(s.hash)))
+			out.lands[s.hash] = true
+			out.rows = append(out.rows, row("scratch-land", short(s.hash)))
 			continue
 		}
 		for _, key := range g.heldKeys() {
@@ -426,11 +505,11 @@ func cmdScratch(k *K, args []string) error {
 			}
 			if bad {
 				n, kk := keyRow(key)
-				k.println(row("scratch-failed", short(s.hash), n, kk))
+				out.rows = append(out.rows, row("scratch-failed", short(s.hash), n, kk))
 			}
 		}
 	}
-	return nil
+	return out, nil
 }
 
 func exChecks(ex *example.Example) []example.Check {
