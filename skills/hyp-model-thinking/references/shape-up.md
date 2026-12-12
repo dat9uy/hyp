@@ -43,7 +43,7 @@ quotes.
   new act of the owner, never the choice of the actor that works.
 - **A loop that hits its stop shows a fault of the prior.** Rethink the problem. Do
   not extend the loop.
-- **A count is a stop only when every try spends it.** A fixed end in time is such a
+- **A count is a stop only when every try goes through it.** A fixed end in time is such a
   count. A count of what the app records is not.
 - **Drop work that no word of the owner asks for.** That narrows no word. No actor
   drops a case that the words name: it goes to the owner, or the loop stops.
