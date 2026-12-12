@@ -323,9 +323,10 @@ func parseUsage(b *blocks, name string, args, valued []string, min, max int) (*a
 }
 
 // RunSh runs one example as the spec states: a new folder with the build's
-// files and the inputs, then each do step and the look, each through
-// /bin/sh -c, with an empty stdin, one stream for stdout and stderr, and no
-// HYP_ variable. It gives the exit code and the output of each step; the
+// files, then the build call of its Goal with no shell, then the inputs,
+// then each do step and the look, each through /bin/sh -c, or each call of
+// its calls with no shell, with an empty stdin, one stream for stdout and
+// stderr, and no HYP_ variable. It gives the exit code and the output of each step; the
 // output that the checks read comes from them by rule output.
 func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]Step, error) {
 	if _, err := os.Stat("/bin/sh"); err != nil {
@@ -343,6 +344,23 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 	if err := set.WriteTo(w); err != nil {
 		return nil, envFail("a build cannot be copied")
 	}
+	var env []string
+	for _, e := range os.Environ() {
+		if !strings.HasPrefix(e, "HYP_") {
+			env = append(env, e)
+		}
+	}
+	if env == nil {
+		env = []string{}
+	}
+	var steps []Step
+	if ex.Build != "" {
+		b, code, err := runCall(w, env, ex.Build)
+		if err != nil {
+			return nil, err
+		}
+		steps = append(steps, Step{Exit: code, Output: string(b)})
+	}
 	for _, in := range ex.Inputs {
 		p := filepath.Join(w, filepath.FromSlash(in.Path))
 		if os.MkdirAll(filepath.Dir(p), 0o755) != nil || os.WriteFile(p, in.Data, 0o644) != nil {
@@ -354,16 +372,16 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 			return nil, err
 		}
 	}
-	var env []string
-	for _, e := range os.Environ() {
-		if !strings.HasPrefix(e, "HYP_") {
-			env = append(env, e)
+	for _, c := range ex.Calls {
+		b, code, err := runCall(w, env, c)
+		if err != nil {
+			return nil, err
 		}
+		steps = append(steps, Step{Exit: code, Output: string(b)})
 	}
-	if env == nil {
-		env = []string{}
+	if len(ex.Calls) > 0 {
+		return steps, nil
 	}
-	var steps []Step
 	for _, s := range append(append([]string{}, ex.Do...), ex.Look) {
 		b, code, err := runStep(w, env, s)
 		if err != nil {
@@ -377,7 +395,46 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 // runStep runs one line through /bin/sh -c in dir, and gives its output,
 // ended by a newline when it has any, and its exit code.
 func runStep(dir string, env []string, line string) ([]byte, int, error) {
-	cmd := exec.Command("/bin/sh", "-c", line)
+	b, code, err := runCmd(exec.Command("/bin/sh", "-c", line), dir, env)
+	if err != nil {
+		return nil, 0, envFail("sh cannot be run")
+	}
+	return b, code, nil
+}
+
+// runCall runs one call with no shell in dir: its words as
+// example.SplitCall splits them, each NAME=VALUE word before the first other
+// word added to env. A program that cannot start exits 127, or 126 when it
+// is no program it may run, as sh gives.
+func runCall(dir string, env []string, call string) ([]byte, int, error) {
+	vars, argv, err := example.SplitCall(call)
+	if err != nil {
+		return []byte(call + ": " + err.Error() + "\n"), 2, nil
+	}
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Path = argv[0]
+	if !strings.Contains(argv[0], "/") {
+		p, err := exec.LookPath(argv[0])
+		if err != nil {
+			return []byte(argv[0] + ": not found\n"), 127, nil
+		}
+		cmd.Path = p
+	}
+	cmd.Err = nil
+	b, code, err := runCmd(cmd, dir, append(append([]string{}, env...), vars...))
+	if err != nil {
+		if errors.Is(err, fs.ErrPermission) {
+			return []byte(argv[0] + ": cannot run\n"), 126, nil
+		}
+		return []byte(argv[0] + ": not found\n"), 127, nil
+	}
+	return b, code, nil
+}
+
+// runCmd runs one command in dir with env, and gives its output, ended by a
+// newline when it has any, and its exit code. A command that cannot start
+// gives its error.
+func runCmd(cmd *exec.Cmd, dir string, env []string) ([]byte, int, error) {
 	cmd.Dir = dir
 	cmd.Env = env
 	var buf bytes.Buffer
@@ -387,7 +444,7 @@ func runStep(dir string, env []string, line string) ([]byte, int, error) {
 	if err := cmd.Run(); err != nil {
 		var xe *exec.ExitError
 		if !errors.As(err, &xe) {
-			return nil, 0, envFail("sh cannot be run")
+			return nil, 0, err
 		}
 		code = xe.ExitCode()
 		if ws, ok := xe.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
@@ -729,6 +786,9 @@ func (k *K) printGoal(st *Store, v *View, g *Goal) {
 	k.println(row("state", g.State()))
 	k.println(row("words", g.Words))
 	k.println(row("h0", short(g.H0)))
+	if g.BuildCall != "" {
+		k.println(row("build-call", g.BuildCall))
+	}
 	met, failed := g.lastLandCounts()
 	k.println(row("last-land", short(g.LastLand), strconv.Itoa(met), strconv.Itoa(failed)))
 	for i, l := range g.Lines {
@@ -1260,7 +1320,7 @@ func (k *K) tryOn(exs []exFile, set files.Set, bh string, getStore func() (*Stor
 			if err != nil {
 				return err
 			}
-			b = outputOf(steps)
+			b = outputOf(steps, x.Ex)
 			outs[pair] = b
 		}
 		output := func() {

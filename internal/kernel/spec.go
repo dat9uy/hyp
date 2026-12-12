@@ -27,7 +27,7 @@ var commands []*command
 func init() {
 	commands = []*command{
 		{"add", "owner", []string{"Owner acts", "Clone", "Form", "Builds", "Name", "Lines", "Kind"}, "keeps H0; writes add and run events",
-			"hyp add --base BUILD --words TEXT --line KIND:TEXT [--line KIND:TEXT]... --examples DIR [--after ID]...", cmdAdd},
+			"hyp add --base BUILD --words TEXT [--build CALL] --line KIND:TEXT [--line KIND:TEXT]... --examples DIR [--after ID]...", cmdAdd},
 		{"place", "owner", []string{"Owner acts", "Clone", "Form", "Name", "Not ended", "Goal lines", "Adds only", "Goal kind"}, "writes place and run events",
 			"hyp place NAME --examples DIR [--after ID]...", cmdPlace},
 		{"withdraw", "owner", []string{"Owner acts", "Clone", "Name", "Key", "Not ended", "Goal lines"}, "writes a withdraw event",
@@ -49,7 +49,7 @@ func init() {
 		{"cut", "a read", []string{"Form", "Builds", "New folder"}, "runs each draft of DIR on BUILD and on H0, as try does, and writes into a new folder each draft that gets a check, with its checks taken out and the checks of the cut in their place; replies with one row for each check it cuts, or a none row for a draft that gets no check; keeps no event: a later cut of the same DIR and builds writes the same folder again, apart from an output that differs between runs",
 			"hyp cut DIR BUILD H0 ./DIR", cmdCut},
 		{"scratch", "a read", []string{"Form", "Builds", "Lines", "Kind"}, "adds the Goal by the owner in a new store in a temporary folder, runs each BUILD there, and removes that store; replies with the Goal's name, then a land row for each BUILD that a land would take, and a failed row for each key that another BUILD does not meet; keeps no event: a later scratch of the same flags and builds replies again, apart from an output that differs between runs",
-			"hyp scratch --base BUILD --words TEXT --line KIND:TEXT [--line KIND:TEXT]... --examples DIR BUILD [BUILD]...", cmdScratch},
+			"hyp scratch --base BUILD --words TEXT [--build CALL] --line KIND:TEXT [--line KIND:TEXT]... --examples DIR BUILD [BUILD]...", cmdScratch},
 		{"rehearse", "a read", []string{"Form", "Builds", "New folder", "Lines", "Kind"}, "tries each draft of --examples on --base, on BUILD and on each SWITCHED, as try does; cuts the checks into a new folder, as cut does; gives --base, BUILD and each SWITCHED its part from the line kinds and the verdicts; adds the Goal in a scratch store, as scratch does; replies with each check, each part, the rows of the scratch, each stop and the add command; keeps no event: a later rehearse of the same flags and builds writes the same folder again, apart from an output that differs between runs",
 			"hyp rehearse ./DIR --base BUILD --words TEXT --line KIND:TEXT [--line KIND:TEXT]... --examples DIR BUILD [SWITCHED]...", cmdRehearse},
 		{"status", "a read", nil, "checks Name when given; replies with when, then every Goal or one Goal with its state, H0, last land, examples, events and the verdicts that its hyp computes, then the acts that status allows; keeps no event: a later status of the same store, NAME and --when ID replies again",
@@ -136,7 +136,7 @@ const (
 )
 
 var events = [][2]string{
-	{"add", "the Goal's name, words, lines, H0 and examples, its tail, its hyp hash and its actor"},
+	{"add", "the Goal's name, words, build call, lines, H0 and examples, its tail, its hyp hash and its actor"},
 	{"place", "the examples a place adds, its tail, its hyp hash and its actor"},
 	{"withdraw", "the example a withdraw takes out, why, its tail, its hyp hash and its actor"},
 	{"run", "the run of one example on one build: its do + look pair by hash, the exit code and output of each step, the hyp that ran it and its actor; it holds no verdict"},
@@ -284,10 +284,13 @@ var rules = [][2]string{
 	{"builds", "a build is a folder, a kept build or a commit, named by the hash of its files and their modes; a folder build holds one file or more, and each is a regular file; a BUILD names one set of files: a folder and a commit of one name must hold the same files; only a BUILD that reads build=HASH names a kept build, in try, run, variants, choice, replay and add --base, and no folder or commit is taken as one"},
 	{"examples", "each check gets its own verdict on the output; a see holds when its text is in the output as whole words, a never see when it is not, and a see only when the output is its text and one newline"},
 	{"words", "a word is a run of letters, digits, _ and -"},
-	{"output", "a do step that exits 0 adds nothing to the output; a do step that exits other than 0 adds its rows and exit N; the look adds its rows and exit N last"},
-	{"form", "an examples folder holds only files line-N/KEY.txtar; an example has one words section, inputs, at most one point, at most one do, one look of one row, and its checks: see, never see and see only; some output could meet it; an add or a place refuses an example with no check"},
-	{"hashes", "a pair hash names the inputs, the point, the do and the look; a check hash names the check's section and text; the words stay out of both"},
+	{"output", "a do step that exits 0 adds nothing to the output; a do step that exits other than 0 adds its rows and exit N; the look adds its rows and exit N last; in an example of calls, each call adds its $ row, its rows and exit N; the build call of a Goal is a do step before the inputs"},
+	{"form", "an examples folder holds only files line-N/KEY.txtar; an example has one words section, inputs, at most one point, at most one do and one look of one row or one calls section, and its checks: see, never see and see only; some output could meet it; an add or a place refuses an example with no check"},
+	{"hashes", "a pair hash names the build call of its Goal, the inputs, the point, the do and the look, or the calls; a check hash names the check's section and text; the words stay out of both"},
 	{"names", "an add takes no name; it names its Goal by the proquint of the first 4 bytes of the sha256 of its add event, with the name empty; that name must be one no Goal has, open or ended; the add row shows it; every other act, status NAME, variants NAME, choice NAME and replay NAME need a Goal of that name"},
+	{"no-shell", "each row of a calls section is one call, and hyp runs it and a build call with no shell; its words split as sh splits them, with ' and \" and \\, and no other sign is special, so a | or a > is a plain word; each NAME=VALUE word before the first other word sets a variable of the call"},
+	{"by-place", "the checks of an example of calls read its output with each hash of 64 digits, each id of 12 digits and each Goal name in place by its order in that output, as FILE1, ID1 and NAME1, so a check names a varying value by its place and never as a literal hash"},
+	{"build-call", "an add may give one build call, which makes the program of each BUILD; it runs in the copy of the build for each example of its Goal, in an add, a place, a run and a choice"},
 	{"goals", "a Goal has one gap line or more; each line holds an example, and each example names a line of its Goal"},
 	{"kinds", "each check of a gap example fails on H0; each check of a keep example is met on H0; a place reads the Goal's last land in place of H0"},
 	{"last-land", "the last land of a Goal is the newest land after its add, in the store's order, or H0 with no such land; no act writes an event for it"},
@@ -363,6 +366,7 @@ var prints = [][2]string{
 	{"state", "state state: STATE"},
 	{"words", "event words: TEXT"},
 	{"h0", "event H0: build=H"},
+	{"build-call", "event build call: TEXT; in status of one Goal, after H0, when its add gave a build call"},
 	{"last-land", "state last-land: build=H, N met, N failed; in status of one Goal, after H0, with this Goal's verdicts on that build, as the hyp that reads computes them"},
 	{"line", "event line-N KIND: TEXT; once for each line of the Goal"},
 	{"examples", "event examples:"},

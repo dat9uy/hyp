@@ -47,25 +47,26 @@ type ExampleRef struct {
 
 // Event is one event file of the store.
 type Event struct {
-	Kind     string       `json:"kind"`
-	Name     string       `json:"name"`
-	Words    string       `json:"words,omitempty"`
-	Lines    []LineDef    `json:"lines,omitempty"`
-	H0       string       `json:"h0,omitempty"`
-	Examples []ExampleRef `json:"examples,omitempty"`
-	Key      string       `json:"key,omitempty"`
-	Example  string       `json:"example,omitempty"`
-	Build    string       `json:"build,omitempty"`
-	Judge    string       `json:"judge,omitempty"`
-	Pair     string       `json:"pair,omitempty"`
-	CheckID  string       `json:"checkid,omitempty"`
-	Verdict  string       `json:"verdict,omitempty"`
-	Check    string       `json:"check,omitempty"`
-	Why      string       `json:"why,omitempty"`
-	Tail     []string     `json:"tail,omitempty"`
-	Hyp      string       `json:"hyp,omitempty"`
-	Actor    string       `json:"actor,omitempty"`
-	Steps    []Step       `json:"steps,omitempty"`
+	Kind      string       `json:"kind"`
+	Name      string       `json:"name"`
+	Words     string       `json:"words,omitempty"`
+	Lines     []LineDef    `json:"lines,omitempty"`
+	H0        string       `json:"h0,omitempty"`
+	Examples  []ExampleRef `json:"examples,omitempty"`
+	Key       string       `json:"key,omitempty"`
+	Example   string       `json:"example,omitempty"`
+	Build     string       `json:"build,omitempty"`
+	Judge     string       `json:"judge,omitempty"`
+	Pair      string       `json:"pair,omitempty"`
+	CheckID   string       `json:"checkid,omitempty"`
+	Verdict   string       `json:"verdict,omitempty"`
+	Check     string       `json:"check,omitempty"`
+	Why       string       `json:"why,omitempty"`
+	Tail      []string     `json:"tail,omitempty"`
+	Hyp       string       `json:"hyp,omitempty"`
+	Actor     string       `json:"actor,omitempty"`
+	Steps     []Step       `json:"steps,omitempty"`
+	BuildCall string       `json:"buildcall,omitempty"`
 
 	ID  string `json:"-"`
 	old bool   // a result in the form before one verdict per check
@@ -79,17 +80,30 @@ type Step struct {
 }
 
 // outputOf gives the output that the checks of an example read from the
-// steps of its run: a do step that exits 0 adds nothing; a do step that
-// exits other than 0 adds its rows and exit N; the look, the last step,
-// adds its rows and exit N last.
-func outputOf(steps []Step) []byte {
+// steps of its run: a do step, the build call too, that exits 0 adds
+// nothing; a do step that exits other than 0 adds its rows and exit N; the
+// look, the last step, adds its rows and exit N last. In an example of
+// calls, each call adds its $ row, its rows and exit N, and each hash and
+// Goal name of the output is put in place by its order, as FILE1, ID1 and
+// NAME1.
+func outputOf(steps []Step, ex *example.Example) []byte {
+	calls := 0
+	if ex != nil {
+		calls = len(ex.Calls)
+	}
 	var out []byte
+	pre := len(steps) - calls
 	for i, s := range steps {
-		if i < len(steps)-1 && s.Exit == 0 {
+		if calls > 0 && i >= pre {
+			out = append(out, "$ "+ex.Calls[i-pre]+"\n"...)
+		} else if i < len(steps)-1 && s.Exit == 0 {
 			continue
 		}
 		out = append(out, s.Output...)
 		out = append(out, fmt.Sprintf("exit %d\n", s.Exit)...)
+	}
+	if calls > 0 {
+		return example.Mask(out)
 	}
 	return out
 }

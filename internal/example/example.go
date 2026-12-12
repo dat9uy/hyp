@@ -5,7 +5,9 @@ package example
 import (
 	"bytes"
 	"errors"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -59,7 +61,12 @@ type Example struct {
 	Point  *Point
 	Do     []string // the steps, one line each
 	Look   string   // one line
+	Calls  []string // the calls of the list form, one row each, in place of a do and a look
 	Checks []Check
+
+	// Build is the build call of the Goal that holds the example. No
+	// section sets it: the Goal gives it, and it runs first on each build.
+	Build string
 }
 
 // Parse reads the bytes of one example file. Its error is the words that
@@ -76,6 +83,7 @@ func Parse(data []byte) (*Example, error) {
 		words  int
 		dos    int
 		looks  int
+		calls  int
 		inputs = map[string]bool{}
 		checks = map[string]bool{}
 		errOut error
@@ -138,6 +146,25 @@ func Parse(data []byte) (*Example, error) {
 						fail("has a look that is not one row")
 					}
 					ex.Look = t
+				}
+			case name == "calls":
+				calls++
+				if calls > 1 {
+					fail("has two calls sections")
+				}
+				finish = func(t string) {
+					for _, s := range strings.Split(t, "\n") {
+						if strings.TrimSpace(s) == "" {
+							continue
+						}
+						if _, _, err := SplitCall(s); err != nil {
+							fail("has a call that does not split: " + s)
+						}
+						ex.Calls = append(ex.Calls, s)
+					}
+					if len(ex.Calls) == 0 {
+						fail("has empty calls")
+					}
 				}
 			case name == "see" || name == "never see" || name == "see only":
 				c := Check{Kind: See}
@@ -203,7 +230,11 @@ func Parse(data []byte) (*Example, error) {
 	case errOut != nil:
 	case words == 0:
 		fail("has no words")
-	case looks == 0:
+	case calls > 0 && looks > 0:
+		fail("has a look and calls")
+	case calls > 0 && dos > 0:
+		fail("has a do and calls")
+	case looks == 0 && calls == 0:
 		fail("has no look")
 	}
 	if errOut == nil && ex.Point != nil && inputs[ex.Point.Path] {
@@ -247,11 +278,16 @@ func (c Check) Hash() string {
 	return files.Sum([]byte("hyp check\n" + c.Kind.Section() + "\n" + c.Text + "\n"))
 }
 
-// Pair names the do + look pair by hash: the inputs and the point it runs
-// on, its do steps and its look. The words and the checks stay out.
+// Pair names the do + look pair by hash: the build call of its Goal, the
+// inputs and the point it runs on, its do steps and its look, or its calls.
+// The words and the checks stay out. An example with no build call and no
+// calls keeps the hash it had before either was.
 func (ex *Example) Pair() string {
 	var b strings.Builder
 	b.WriteString("hyp pair\n")
+	if ex.Build != "" {
+		b.WriteString("build " + ex.Build + "\n")
+	}
 	ins := append([]Input{}, ex.Inputs...)
 	sort.Slice(ins, func(i, j int) bool { return ins[i].Path < ins[j].Path })
 	for _, in := range ins {
@@ -260,11 +296,112 @@ func (ex *Example) Pair() string {
 	if ex.Point != nil {
 		b.WriteString("point " + ex.Point.Path + " " + ex.Point.Text + "\n")
 	}
+	if len(ex.Calls) > 0 {
+		for _, s := range ex.Calls {
+			b.WriteString("call " + s + "\n")
+		}
+		return files.Sum([]byte(b.String()))
+	}
 	for _, s := range ex.Do {
 		b.WriteString("do " + s + "\n")
 	}
 	b.WriteString("look " + ex.Look + "\n")
 	return files.Sum([]byte(b.String()))
+}
+
+// SplitCall splits one call into its words as sh splits them, with no
+// shell: ' and " quote, \ escapes, and no other sign is special, so a | or
+// a > is a plain word. Each NAME=VALUE word before the first other word
+// sets a variable of the call. It refuses a row with an open quote or no
+// word to run.
+func SplitCall(row string) (env, argv []string, err error) {
+	var (
+		words []string
+		cur   strings.Builder
+		in    bool // a word is open
+		q     rune // the open quote, or 0
+	)
+	rs := []rune(row)
+	for i := 0; i < len(rs); i++ {
+		r := rs[i]
+		switch {
+		case q == '\'':
+			if r == '\'' {
+				q = 0
+			} else {
+				cur.WriteRune(r)
+			}
+		case q == '"':
+			switch {
+			case r == '"':
+				q = 0
+			case r == '\\' && i+1 < len(rs) && strings.ContainsRune("\\\"$`", rs[i+1]):
+				i++
+				cur.WriteRune(rs[i])
+			default:
+				cur.WriteRune(r)
+			}
+		case r == '\'' || r == '"':
+			q, in = r, true
+		case r == '\\':
+			if i+1 >= len(rs) {
+				return nil, nil, errors.New("ends in \\")
+			}
+			i++
+			cur.WriteRune(rs[i])
+			in = true
+		case r == ' ' || r == '\t':
+			if in {
+				words = append(words, cur.String())
+				cur.Reset()
+				in = false
+			}
+		default:
+			cur.WriteRune(r)
+			in = true
+		}
+	}
+	if q != 0 {
+		return nil, nil, errors.New("has an open quote")
+	}
+	if in {
+		words = append(words, cur.String())
+	}
+	for len(words) > 0 && assignRe.MatchString(words[0]) {
+		env = append(env, words[0])
+		words = words[1:]
+	}
+	if len(words) == 0 {
+		return nil, nil, errors.New("has no word to run")
+	}
+	return env, words, nil
+}
+
+var (
+	assignRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
+	fileRe   = regexp.MustCompile(`\b[0-9a-f]{64}\b`)
+	idRe     = regexp.MustCompile(`\b[0-9a-f]{12}\b`)
+	goalRe   = regexp.MustCompile(`\b[a-z]{5}-[a-z]{5}\b`)
+)
+
+// Mask puts each hash of 64 digits, each id of 12 digits and each Goal
+// name of an output in place by its order in that output: FILE1, ID1,
+// NAME1 and so on.
+func Mask(b []byte) []byte {
+	s := string(b)
+	for _, r := range []struct {
+		re  *regexp.Regexp
+		pre string
+	}{{fileRe, "FILE"}, {idRe, "ID"}, {goalRe, "NAME"}} {
+		seen := map[string]string{}
+		s = r.re.ReplaceAllStringFunc(s, func(m string) string {
+			if _, ok := seen[m]; !ok {
+				seen[m] = r.pre + strconv.Itoa(len(seen)+1)
+			}
+			return seen[m]
+		})
+	}
+	return []byte(s)
 }
 
 // isWord tells whether r belongs to a word: a letter, a digit, _ or -.

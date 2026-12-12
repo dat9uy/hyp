@@ -3,10 +3,10 @@ package kernel
 import (
 	"html"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/dat9uy/hyp/internal/example"
 	"github.com/dat9uy/hyp/internal/files"
 )
 
@@ -75,6 +75,9 @@ func cmdChoice(k *K, args []string) error {
 	}
 	sides = append(sides, side{"last-land", land, g.LastLand})
 
+	for _, x := range exs {
+		x.Ex.Build = g.BuildCall
+	}
 	getStore := func() (*Store, error) { return st, nil }
 	var drafts []draftChoice
 	for _, x := range exs {
@@ -88,7 +91,7 @@ func cmdChoice(k *K, args []string) error {
 				if err != nil {
 					return err
 				}
-				r = normalRows(outputOf(steps))
+				r = normalRows(outputOf(steps, x.Ex))
 				outs[s.hash] = r
 			}
 			rows = append(rows, r)
@@ -133,28 +136,10 @@ type sideRows struct {
 	rows []string
 }
 
-var (
-	fileRe = regexp.MustCompile(`\b[0-9a-f]{64}\b`)
-	idRe   = regexp.MustCompile(`\b[0-9a-f]{12}\b`)
-	goalRe = regexp.MustCompile(`\b[a-z]{5}-[a-z]{5}\b`)
-)
-
 // normalRows gives the rows of an output with each hash and Goal name put
 // in place by its order in that output: FILE1, ID1, NAME1 and so on.
 func normalRows(b []byte) []string {
-	s := string(b)
-	for _, r := range []struct {
-		re  *regexp.Regexp
-		pre string
-	}{{fileRe, "FILE"}, {idRe, "ID"}, {goalRe, "NAME"}} {
-		seen := map[string]string{}
-		s = r.re.ReplaceAllStringFunc(s, func(m string) string {
-			if _, ok := seen[m]; !ok {
-				seen[m] = r.pre + strconv.Itoa(len(seen)+1)
-			}
-			return seen[m]
-		})
-	}
+	s := string(example.Mask(b))
 	s = strings.TrimSuffix(s, "\n")
 	if s == "" {
 		return nil
