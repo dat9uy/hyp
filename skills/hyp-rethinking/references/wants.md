@@ -37,13 +37,12 @@ shows it as a failed run of its Goal.
 
 ## When wants merge
 
-The agent may also merge wants into one Goal, for the same reason. Merge two wants only when
-no part of one rests on what a part of the other makes. Each want that either needs must
-be landed or merged too. One Goal then takes each part of each merged want as one more
-line. Each want keeps its id and its parts, so the land of that Goal counts for each of
-them. Record why in a Proposed item that names each merged want, and show the merge in
-your reply, so the owner can undo it. A merge never joins the parts of two wants into one
-line.
+The agent may also merge wants into one Goal, because one trial build serves them all.
+Merge wants only when no merged want needs another, and no part of one rests on what a
+part of another makes. Each want that a merged want needs must have landed. One Goal then
+takes each part of each merged want as one line. Each want keeps its id and its parts.
+Record why in a Proposed item that names each merged want. Show the merge in your reply,
+so the owner can undo it. A merge never joins the parts of two wants into one line.
 
 ```json
 {"id": "demo-21", "tag": "Proposed", "date": "2026-12-01", "section": 11,

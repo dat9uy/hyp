@@ -37,6 +37,7 @@ Read another flow's file only for a step that the first file names.
 - `WANT-ID` names a want item in section 11 of a rethink page's data file, under
   `plans/visuals/`. That item is the owner's yes. Read it, its parts, each item they
   rest on and each item that names it from the data files, never from a drawn page.
+  With several ids, each is a want item, and the scratch folder takes the first id.
 - `add` with no want in this conversation: ask the owner which want, in plain text.
 - Any other request: take the flow that ends where the owner wants. A rehearsal of an add
   is `add`, and a question on what the examples do not separate is `visualize`.
@@ -96,7 +97,7 @@ Each rule below is the owner's. Do not drop or weaken one.
   split in your message. Size alone is no reason: a want with many lines gets its coarse
   add.
   Merge wants into one Goal as `hyp-rethinking`, "When wants merge", says: each part of
-  each merged want becomes one more line. Name the merge in your message.
+  each merged want becomes one line. Name the merge in your message.
 - **One rule cuts each check, and the owner may edit it.** You write only how to look (`do`,
   `look`), never what to see. The cut cuts each check from real replies. The
   owner reads the checks and may edit or remove any of them.
