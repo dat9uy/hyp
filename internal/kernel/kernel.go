@@ -370,10 +370,12 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 	}
 	for i, c := range ex.Calls {
 		places := example.Places(callRows(steps, ex.Calls[:i]))
+		before := outsideFiles(t, w)
 		b, code, err := runCall(w, cenv, c, places)
 		if err != nil {
 			return nil, err
 		}
+		b = append(b, outsideRows(before, outsideFiles(t, w))...)
 		steps = append(steps, Step{Exit: code, Output: string(b)})
 	}
 	if len(ex.Calls) > 0 {
@@ -387,6 +389,69 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 		steps = append(steps, Step{Exit: code, Output: string(b)})
 	}
 	return steps, nil
+}
+
+// outsideFiles gives each file under t but outside the example's folder
+// w, by its name in a row outside: HOME/PATH, TMPDIR/PATH or ../PATH, with
+// its kind, size, time and bytes, so that a later look tells a write.
+func outsideFiles(t, w string) map[string]string {
+	seen := map[string]string{}
+	filepath.WalkDir(t, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if p == w && d.IsDir() {
+			return filepath.SkipDir
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(t, p)
+		if err != nil {
+			return nil
+		}
+		rel = filepath.ToSlash(rel)
+		name := "../" + rel
+		if r, ok := strings.CutPrefix(rel, "home/"); ok {
+			name = "HOME/" + r
+		} else if r, ok := strings.CutPrefix(rel, "tmp/"); ok {
+			name = "TMPDIR/" + r
+		}
+		info, err := os.Lstat(p)
+		if err != nil {
+			return nil
+		}
+		mark := fmt.Sprintf("%v %d %d", info.Mode(), info.Size(), info.ModTime().UnixNano())
+		if info.Mode().IsRegular() {
+			if b, err := os.ReadFile(p); err == nil {
+				mark += " " + files.Sum(b)
+			}
+		} else if l, err := os.Readlink(p); err == nil {
+			mark += " " + l
+		}
+		seen[name] = mark
+		return nil
+	})
+	return seen
+}
+
+// outsideRows gives a row event outside: NAME, in byte order, for each file
+// of after that before lacks or that differs from it: each file that a
+// call wrote under HOME, under TMPDIR or next to the example's folder, by
+// rule outside.
+func outsideRows(before, after map[string]string) []byte {
+	var names []string
+	for n, m := range after {
+		if before[n] != m {
+			names = append(names, n)
+		}
+	}
+	sort.Strings(names)
+	var out []byte
+	for _, n := range names {
+		out = append(out, "event outside: "+n+"\n"...)
+	}
+	return out
 }
 
 // callerSettings names the only settings of hyp's caller that a do step,
