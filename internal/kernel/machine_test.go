@@ -2,6 +2,7 @@ package kernel
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"io/fs"
 	"os"
@@ -595,12 +596,15 @@ func step(t *testing.T, fx, world string, o op, hist []string) {
 // walkDepth is N of the walk: every sequence of up to N acts.
 const walkDepth = 4
 
+// A walk goes on only from a world that its act changed: from a world with
+// the bytes of its parent, each walk is one that the parent's walk holds.
 func walk(t *testing.T, fx, world string, depth int, hist []string) {
+	sum := treeSum(t, world)
 	for _, o := range ops {
 		child := world + "-" + o.name
 		linkTree(t, world, child)
 		step(t, fx, child, o, hist)
-		if depth+1 < walkDepth {
+		if depth+1 < walkDepth && treeSum(t, child) != sum {
 			walk(t, fx, child, depth+1, append(hist, o.name))
 		}
 		os.RemoveAll(child)
@@ -616,7 +620,11 @@ func TestWalkEveryMove(t *testing.T) {
 			if err := os.MkdirAll(root, 0o755); err != nil {
 				t.Fatal(err)
 			}
+			empty := treeSum(t, root)
 			step(t, fx, root, o, nil)
+			if treeSum(t, root) == empty {
+				return // Each other first act's branch holds this walk.
+			}
 			walk(t, fx, root, 1, []string{o.name})
 		})
 	}
@@ -984,4 +992,24 @@ func TestEventRowNamesActor(t *testing.T) {
 			t.Fatalf("event with actor %q does not decode back", c.actor)
 		}
 	}
+}
+
+// treeSum is the hash of the path and the bytes of each file under root.
+func treeSum(t *testing.T, root string) string {
+	t.Helper()
+	h := sha256.New()
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		rel, _ := filepath.Rel(root, p)
+		fmt.Fprintf(h, "%s %d\n", rel, len(b))
+		h.Write(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))
 }

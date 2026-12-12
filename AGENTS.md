@@ -64,7 +64,7 @@ go vet ./...
 go test ./... -count=1
 ```
 
-There is no CI. These commands and the Goal's status are the gate. Git ignores the binary `./hyp`. Name a binary that you keep by its sha256.
+There is no CI. These commands and the Goal's status are the gate. Run them once, on the commit that you push, and never two runs of them at one time. Git ignores the binary `./hyp`. Name a binary that you keep by its sha256.
 
 The gate also checks this file and `README.md`: each written-out `hyp` call must be an entry call, and each act, row, guard and rule that they name must be in the reply of `hyp spec`.
 
