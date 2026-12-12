@@ -326,7 +326,7 @@ func parseUsage(b *blocks, name string, args, valued []string, min, max int) (*a
 // files, then the build call of its Goal with no shell, then the inputs,
 // then each do step and the look, each through /bin/sh -c, or each call of
 // its calls with no shell, with an empty stdin, one stream for stdout and
-// stderr, and no HYP_ variable. It gives the exit code and the output of each step; the
+// stderr, and only the settings of rule settings. It gives the exit code and the output of each step; the
 // output that the checks read comes from them by rule output.
 func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]Step, error) {
 	if _, err := os.Stat("/bin/sh"); err != nil {
@@ -344,15 +344,7 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 	if err := set.WriteTo(w); err != nil {
 		return nil, envFail("a build cannot be copied")
 	}
-	var env []string
-	for _, e := range os.Environ() {
-		if !strings.HasPrefix(e, "HYP_") {
-			env = append(env, e)
-		}
-	}
-	if env == nil {
-		env = []string{}
-	}
+	env := callEnv()
 	var steps []Step
 	if ex.Build != "" {
 		b, code, err := runCall(w, env, ex.Build)
@@ -390,6 +382,22 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 		steps = append(steps, Step{Exit: code, Output: string(b)})
 	}
 	return steps, nil
+}
+
+// callSettings names the only settings of hyp's caller that a step or a
+// call of an example gets, by rule settings.
+var callSettings = []string{"PATH", "HOME", "TMPDIR"}
+
+// callEnv gives the environment of each step and call of an example: each
+// of callSettings that hyp's caller sets, and no other setting.
+func callEnv() []string {
+	env := []string{}
+	for _, n := range callSettings {
+		if v, ok := os.LookupEnv(n); ok {
+			env = append(env, n+"="+v)
+		}
+	}
+	return env
 }
 
 // runStep runs one line through /bin/sh -c in dir, and gives its output,
