@@ -382,13 +382,34 @@ var (
 	fileRe   = regexp.MustCompile(`\b[0-9a-f]{64}\b`)
 	idRe     = regexp.MustCompile(`\b[0-9a-f]{12}\b`)
 	goalRe   = regexp.MustCompile(`\b[a-z]{5}-[a-z]{5}\b`)
+	placeRe  = regexp.MustCompile(`^(FILE|ID|NAME)[1-9][0-9]*$`)
 )
 
 // Mask puts each hash of 64 digits, each id of 12 digits and each Goal
 // name of an output in place by its order in that output: FILE1, ID1,
 // NAME1 and so on.
 func Mask(b []byte) []byte {
+	s, _ := mask(b)
+	return []byte(s)
+}
+
+// Places gives the value of each place of an output, as Mask names it:
+// FILE1, ID1, NAME1 and so on, each to the hash, id or Goal name that it
+// puts in place. It gives an empty map for an output with no place.
+func Places(b []byte) map[string]string {
+	_, vals := mask(b)
+	return vals
+}
+
+// IsPlace tells whether a word is the name of a place, as Mask names one:
+// FILE, ID or NAME, then a number from 1.
+func IsPlace(w string) bool { return placeRe.MatchString(w) }
+
+// mask gives the output with each place put in place, and the value of
+// each place.
+func mask(b []byte) (string, map[string]string) {
 	s := string(b)
+	vals := map[string]string{}
 	for _, r := range []struct {
 		re  *regexp.Regexp
 		pre string
@@ -397,11 +418,12 @@ func Mask(b []byte) []byte {
 		s = r.re.ReplaceAllStringFunc(s, func(m string) string {
 			if _, ok := seen[m]; !ok {
 				seen[m] = r.pre + strconv.Itoa(len(seen)+1)
+				vals[seen[m]] = m
 			}
 			return seen[m]
 		})
 	}
-	return []byte(s)
+	return s, vals
 }
 
 // isWord tells whether r belongs to a word: a letter, a digit, _ or -.

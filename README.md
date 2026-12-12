@@ -163,7 +163,7 @@ debug
 
 Rules `form`, `examples`, `words`, `output` and `hashes` say how hyp reads an example, runs it and names its verdicts.
 
-An example may hold a `calls` section in place of its `do` and `look`: one call a row, run with no shell. hyp writes the `$` row and the `exit N` of each call itself, and a check names a varying value, such as a hash, by its place in the output, as `ID1`. Rules `no-shell` and `by-place` say how. An add may give one build call, which makes the program of each build, and rule `build-call` says where it runs. A try shows each check of a draft, and a draft with no check as an `unchecked` row with its whole output.
+An example may hold a `calls` section in place of its `do` and `look`: one call a row, run with no shell. hyp writes the `$` row and the `exit N` of each call itself, and a check names a varying value, such as a hash, by its place in the output, as `ID1`. A later call row may name that place too, and gets its value; guard `Places` blocks a place that no earlier reply holds. Rules `no-shell` and `by-place` say how. An add may give one build call, which makes the program of each build, and rule `build-call` says where it runs. A try shows each check of a draft, and a draft with no check as an `unchecked` row with its whole output.
 
 ### Before the add
 

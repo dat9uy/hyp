@@ -87,23 +87,35 @@ type Step struct {
 // Goal name of the output is put in place by its order, as FILE1, ID1 and
 // NAME1.
 func outputOf(steps []Step, ex *example.Example) []byte {
-	calls := 0
-	if ex != nil {
-		calls = len(ex.Calls)
+	if ex != nil && len(ex.Calls) > 0 {
+		return example.Mask(callRows(steps, ex.Calls))
 	}
 	var out []byte
-	pre := len(steps) - calls
 	for i, s := range steps {
-		if calls > 0 && i >= pre {
-			out = append(out, "$ "+ex.Calls[i-pre]+"\n"...)
-		} else if i < len(steps)-1 && s.Exit == 0 {
+		if i < len(steps)-1 && s.Exit == 0 {
 			continue
 		}
 		out = append(out, s.Output...)
 		out = append(out, fmt.Sprintf("exit %d\n", s.Exit)...)
 	}
-	if calls > 0 {
-		return example.Mask(out)
+	return out
+}
+
+// callRows gives the rows of an example of calls before its places are put
+// in place: the last len(calls) steps are its calls, each with its $ row,
+// its rows and exit N; a step before them, the build call, adds its rows
+// and exit N only when it exits other than 0.
+func callRows(steps []Step, calls []string) []byte {
+	var out []byte
+	pre := len(steps) - len(calls)
+	for i, s := range steps {
+		if i >= pre {
+			out = append(out, "$ "+calls[i-pre]+"\n"...)
+		} else if s.Exit == 0 {
+			continue
+		}
+		out = append(out, s.Output...)
+		out = append(out, fmt.Sprintf("exit %d\n", s.Exit)...)
 	}
 	return out
 }
