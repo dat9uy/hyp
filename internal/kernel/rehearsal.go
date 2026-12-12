@@ -350,7 +350,7 @@ func cmdCut(k *K, args []string) error {
 			if err != nil {
 				return err
 			}
-			outs = append(outs, outputOf(steps))
+			outs = append(outs, outputOf(steps, x.Ex))
 		}
 		n, key := keyRow(x.Key)
 		checks := cutChecks(outs[0], outs[1])
@@ -390,7 +390,7 @@ func cmdCut(k *K, args []string) error {
 // store.
 func cmdScratch(k *K, args []string) error {
 	var b blocks
-	a, err := parseArgs(args, []string{"--base", "--words", "--line", "--examples"}, nil)
+	a, err := parseArgs(args, []string{"--base", "--words", "--build", "--line", "--examples"}, nil)
 	if err != nil {
 		b.add(err)
 	} else if len(a.pos) < 1 {
@@ -409,7 +409,7 @@ func cmdScratch(k *K, args []string) error {
 	if err := b.err(); err != nil {
 		return err
 	}
-	sc, err := k.scratch(a.one("--base"), a.one("--words"), a.vals["--line"], a.one("--examples"), a.pos, sides)
+	sc, err := k.scratch(a.one("--base"), a.one("--words"), a.vals["--build"], a.vals["--line"], a.one("--examples"), a.pos, sides)
 	if err != nil {
 		return err
 	}
@@ -429,7 +429,7 @@ type scratchResult struct {
 // scratch adds the Goal of these flags in a new store in a temporary
 // folder, runs each BUILD of args there, and removes the store. A refused
 // add gives its refusal as an exitError.
-func (k *K) scratch(base, words string, lines []string, exDir string, args []string, sides []side) (*scratchResult, error) {
+func (k *K) scratch(base, words string, build, lines []string, exDir string, args []string, sides []side) (*scratchResult, error) {
 	tmp, err := os.MkdirTemp("", "hyp-scratch")
 	if err != nil {
 		return nil, envFail("a temporary folder cannot be made")
@@ -455,6 +455,9 @@ func (k *K) scratch(base, words string, lines []string, exDir string, args []str
 		return code, &exitError{code: code, msg: msg}
 	}
 	add := []string{"add", "--base", base, "--words", words, "--examples", exDir}
+	for _, c := range build {
+		add = append(add, "--build", c)
+	}
 	for _, l := range lines {
 		add = append(add, "--line", l)
 	}

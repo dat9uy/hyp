@@ -1,6 +1,9 @@
 package example
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestChecksHold(t *testing.T) {
 	c := func(k Kind, s string) Check { return Check{Kind: k, Text: s} }
@@ -82,5 +85,63 @@ func TestPairLeavesOutWordsAndChecks(t *testing.T) {
 	e, _ := Parse([]byte("-- words --\nw\n-- look --\ny\n-- see only --\nhi\n"))
 	if d.Checks[0].Hash() == e.Checks[0].Hash() {
 		t.Fatal("a see of \"only hi\" and a see only of \"hi\" get one check hash")
+	}
+}
+
+func TestSplitCall(t *testing.T) {
+	tests := []struct {
+		row       string
+		env, argv []string
+		bad       bool
+	}{
+		{"cat greeting", nil, []string{"cat", "greeting"}, false},
+		{"echo 'a | b' > c", nil, []string{"echo", "a | b", ">", "c"}, false},
+		{`HYP_ACTOR=r ./hyp version`, []string{"HYP_ACTOR=r"}, []string{"./hyp", "version"}, false},
+		{`echo "a \"b\" $c" d\ e`, nil, []string{"echo", `a "b" $c`, "d e"}, false},
+		{`echo ''`, nil, []string{"echo", ""}, false},
+		{"echo 'open", nil, nil, true},
+		{"A=1", nil, nil, true},
+	}
+	for _, tc := range tests {
+		env, argv, err := SplitCall(tc.row)
+		if (err != nil) != tc.bad {
+			t.Fatalf("%q: err %v", tc.row, err)
+		}
+		if tc.bad {
+			continue
+		}
+		if strings.Join(env, "|") != strings.Join(tc.env, "|") || strings.Join(argv, "|") != strings.Join(tc.argv, "|") || len(argv) != len(tc.argv) {
+			t.Errorf("%q: env %q argv %q", tc.row, env, argv)
+		}
+	}
+}
+
+func TestParseCalls(t *testing.T) {
+	ex, err := Parse([]byte("-- words --\nw\n-- calls --\ncat a\n\necho b\n-- see --\nb\n"))
+	if err != nil || len(ex.Calls) != 2 || ex.Look != "" {
+		t.Fatalf("calls: %v %+v", err, ex)
+	}
+	old, _ := Parse([]byte("-- words --\nw\n-- look --\ncat a\n"))
+	p := old.Pair()
+	old.Build = "make"
+	if old.Pair() == p {
+		t.Errorf("a build call leaves the pair hash as it was")
+	}
+	for _, bad := range []string{
+		"-- words --\nw\n-- calls --\ncat a\n-- look --\ncat a\n",
+		"-- words --\nw\n-- do --\ntrue\n-- calls --\ncat a\n",
+		"-- words --\nw\n-- calls --\necho 'a\n",
+		"-- words --\nw\n-- calls --\n\n",
+	} {
+		if _, err := Parse([]byte(bad)); err == nil {
+			t.Errorf("parsed %q", bad)
+		}
+	}
+}
+
+func TestMask(t *testing.T) {
+	got := string(Mask([]byte("a abcdef012345 b 0123456789ab abcdef012345 rakip-lusip\n")))
+	if got != "a ID1 b ID2 ID1 NAME1\n" {
+		t.Errorf("mask: %q", got)
 	}
 }

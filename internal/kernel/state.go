@@ -13,6 +13,7 @@ type Goal struct {
 	Name      string
 	Words     string
 	H0        string
+	BuildCall string // the call that makes the program of each build, or ""
 	LastLand  string // the newest land after the add, or H0
 	Lines     []LineDef
 	Held      map[string]string           // key -> example hash
@@ -78,7 +79,7 @@ func goals(v *View) map[string]*Goal {
 			if g != nil {
 				continue
 			}
-			g = &Goal{Name: e.Name, Words: e.Words, H0: e.H0, LastLand: e.H0, Lines: keepLines(e.Lines), Held: map[string]string{},
+			g = &Goal{Name: e.Name, Words: e.Words, H0: e.H0, BuildCall: e.BuildCall, LastLand: e.H0, Lines: keepLines(e.Lines), Held: map[string]string{},
 				Data: map[string][]byte{}, Ex: map[string]*example.Example{}, Withdrawn: map[string]bool{}}
 			gs[e.Name] = g
 		}
@@ -99,6 +100,9 @@ func goals(v *View) map[string]*Goal {
 				g.Data[x.Hash] = x.Data
 				if g.Ex[x.Hash] == nil {
 					g.Ex[x.Hash], _ = example.Parse(x.Data)
+					if g.Ex[x.Hash] != nil {
+						g.Ex[x.Hash].Build = g.BuildCall
+					}
 				}
 			}
 		case "withdraw":
@@ -187,7 +191,7 @@ func verdictsOf(key string, ex *example.Example, runs []*Event, h0 string) []ver
 		if r.Kind != "run" || r.Pair != pair {
 			continue
 		}
-		for _, m := range example.Marks(outputOf(r.Steps), ex) {
+		for _, m := range example.Marks(outputOf(r.Steps, ex), ex) {
 			v := verdict{Key: key, Pair: pair, Check: m.Check, Build: r.Build, Met: m.Holds}
 			if !seen[v] {
 				seen[v] = true

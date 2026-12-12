@@ -18,6 +18,7 @@ type actx struct {
 	after []string
 
 	words    string
+	call     string // the build call of an add
 	lines    []LineDef
 	baseArg  string
 	exDir    string
@@ -107,6 +108,13 @@ func (a *actx) check(b *blocks) error {
 		ok, err := b.keep(err)
 		if err != nil {
 			return err
+		}
+		call := a.call
+		if c == "place" && a.g != nil {
+			call = a.g.BuildCall
+		}
+		for _, x := range exs {
+			x.Ex.Build = call
 		}
 		a.exs, exsOK = exs, ok
 	}
@@ -360,6 +368,7 @@ func (a *actx) produce() error {
 			if err != nil {
 				return envFail("an example of %s does not decode", a.name)
 			}
+			ex.Build = a.g.BuildCall
 			r, err := a.runPair(a.name, exFile{Key: key, Hash: h, Data: b, Ex: ex})
 			if err != nil {
 				return err
@@ -597,7 +606,7 @@ func (k *K) runAct(a *actx, b *blocks, argsOK bool) error {
 
 // addEvent is the add event of the act, with the name given.
 func (a *actx) addEvent(name string) *Event {
-	ev := &Event{Kind: "add", Name: name, Words: a.words, Lines: a.lines, H0: a.build, Tail: a.tail, Hyp: a.k.Self.Hash, Actor: a.k.Actor}
+	ev := &Event{Kind: "add", Name: name, Words: a.words, BuildCall: a.call, Lines: a.lines, H0: a.build, Tail: a.tail, Hyp: a.k.Self.Hash, Actor: a.k.Actor}
 	for _, x := range a.exs {
 		ev.Examples = append(ev.Examples, ExampleRef{Key: x.Key, Hash: x.Hash, Data: x.Data})
 	}
@@ -702,7 +711,7 @@ func (a *actx) kindBlocks(b *blocks) {
 		if n < 1 || n > len(lines) || !ok {
 			continue
 		}
-		for _, m := range example.Marks(outputOf(steps), x.Ex) {
+		for _, m := range example.Marks(outputOf(steps, x.Ex), x.Ex) {
 			switch {
 			case lines[n-1].Kind == "gap" && m.Holds:
 				b.add(blocked(guard, gapRule, "%s %s check=%s is met on %s: %s", a.name, x.Key, short(m.Check.Hash()), on, escapeCheck(m.Check.String())))
@@ -795,12 +804,19 @@ func need(av *argv, cmd string, flags ...string) error {
 
 func cmdAdd(k *K, args []string) error {
 	var b blocks
-	a, av, ok := k.newAct(&b, "add", args, []string{"--base", "--words", "--line", "--examples"}, 0)
+	a, av, ok := k.newAct(&b, "add", args, []string{"--base", "--words", "--build", "--line", "--examples"}, 0)
 	if ok {
 		ok, _ = b.keep(need(av, "add", "--base", "--words", "--examples"))
 	}
 	if ok {
 		a.baseArg, a.words, a.exDir = av.one("--base"), av.one("--words"), av.one("--examples")
+		if _, has := av.vals["--build"]; has {
+			a.call = av.one("--build")
+			if _, _, err := example.SplitCall(a.call); err != nil {
+				b.add(badArg("--build takes a call that splits into words: %s", err.Error()))
+				ok = false
+			}
+		}
 		for _, l := range av.vals["--line"] {
 			kind, text, good := strings.Cut(l, ":")
 			if !good || (kind != "gap" && kind != "keep") {

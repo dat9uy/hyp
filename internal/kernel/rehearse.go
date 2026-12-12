@@ -67,7 +67,7 @@ func cmdRehearse(k *K, args []string) error {
 			if err != nil {
 				return err
 			}
-			outs[i] = append(outs[i], outputOf(steps))
+			outs[i] = append(outs[i], outputOf(steps, x.Ex))
 		}
 	}
 
@@ -154,7 +154,7 @@ func cmdRehearse(k *K, args []string) error {
 	// The scratch: a refused add gives a stop for each of its block rows.
 	var refusedRows []string
 	lands := map[string]bool{}
-	sc, err := k.scratch(a.one("--base"), a.one("--words"), a.vals["--line"], a.pos[0], a.pos[1:], sides[1:])
+	sc, err := k.scratch(a.one("--base"), a.one("--words"), nil, a.vals["--line"], a.pos[0], a.pos[1:], sides[1:])
 	var ee *exitError
 	switch {
 	case err == nil:
