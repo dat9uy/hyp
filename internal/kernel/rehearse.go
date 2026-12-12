@@ -32,9 +32,6 @@ func cmdRehearse(k *K, args []string) error {
 		}
 	}
 	if ok {
-		if len(lines) > 10 {
-			b.add(blocked("Lines", "goals/1", "the Goal has %d lines; the most is 10", len(lines)))
-		}
 		gap := false
 		for _, l := range lines {
 			gap = gap || l.Kind == "gap"
