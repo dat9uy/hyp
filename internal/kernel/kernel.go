@@ -407,28 +407,20 @@ func callerEnv() []string {
 	return env
 }
 
-// callPath is the end of the PATH that hyp sets for a call of an example,
-// by rule call-settings.
+// callPath is the PATH that hyp sets for a call of an example, by rule
+// call-settings. It holds no folder that hyp finds on its caller's PATH.
 const callPath = "/usr/bin:/bin"
 
 // callEnv gives the environment of each call of an example, by rule
-// call-settings: a PATH, a HOME and a TMPDIR that hyp sets, with HOME and
-// TMPDIR new empty folders in t, and no setting of hyp's caller. The PATH
-// starts with the folder of the go that hyp finds on its caller's PATH,
-// when it finds one.
+// call-settings: callPath, and a HOME and a TMPDIR that are new empty
+// folders in t, and no setting of hyp's caller.
 func callEnv(t string) ([]string, error) {
 	home := filepath.Join(t, "home")
 	tmp := filepath.Join(t, "tmp")
 	if os.Mkdir(home, 0o755) != nil || os.Mkdir(tmp, 0o755) != nil {
 		return nil, envFail("a temporary folder cannot be made")
 	}
-	path := callPath
-	if g, err := exec.LookPath("go"); err == nil {
-		if a, err := filepath.Abs(g); err == nil {
-			path = filepath.Dir(a) + ":" + path
-		}
-	}
-	return []string{"PATH=" + path, "HOME=" + home, "TMPDIR=" + tmp}, nil
+	return []string{"PATH=" + callPath, "HOME=" + home, "TMPDIR=" + tmp}, nil
 }
 
 // runStep runs one line through /bin/sh -c in dir, and gives its output,

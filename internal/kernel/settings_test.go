@@ -1,6 +1,8 @@
 package kernel
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -36,5 +38,22 @@ func TestHypEnvHoldsOnlyStatedSettings(t *testing.T) {
 	got := strings.Join(hypEnv("HYP_ACTOR=a"), " ")
 	if got != "PATH=/p HOME=/h TMPDIR=/t HYP_ACTOR=a" {
 		t.Fatalf("hypEnv = %q", got)
+	}
+}
+
+// TestCallPathHoldsNoGoOfCaller checks rule call-settings: the PATH of a call
+// holds no folder of hyp's caller's PATH, even the folder of a go on it.
+func TestCallPathHoldsNoGoOfCaller(t *testing.T) {
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	env, err := callEnv(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if env[0] != "PATH="+callPath {
+		t.Fatalf("PATH = %q, want %q", env[0], "PATH="+callPath)
 	}
 }
