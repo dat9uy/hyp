@@ -2,6 +2,7 @@ package kernel
 
 import (
 	"encoding/hex"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -724,32 +725,42 @@ func (a *actx) kindBlocks(b *blocks) {
 
 // stableBlocks gives a Stable block for each run of a run or a take whose
 // pair and build have a run with other steps, in the store or earlier in
-// the act.
+// the act. The block holds the run with the other steps and then the run
+// that the act gives, each with its steps.
 func (a *actx) stableBlocks(b *blocks) {
 	if a.cmd.Name != "run" && a.cmd.Name != "take" {
 		return
 	}
 	for i, r := range a.gave {
-		if a.otherSteps(r, a.gave[:i]) {
-			b.add(blocked("Stable", "stable", "%s pair=%s build=%s has a run with other steps", r.Name, short(r.Pair), short(r.Build)))
+		if kept := a.otherSteps(r, a.gave[:i]); kept != nil {
+			b.list = append(b.list, block{
+				guard: "Stable", label: "Stable", rule: "stable",
+				text: fmt.Sprintf("%s pair=%s build=%s has a run with other steps", r.Name, short(r.Pair), short(r.Build)),
+				tail: append(runRows(kept), runRows(r)...),
+			})
 		}
 	}
 }
 
-// otherSteps tells whether the store, or one of the runs before, holds a
-// run of the pair and build of r with other steps.
-func (a *actx) otherSteps(r *Event, before []*Event) bool {
+// otherSteps gives the run of the pair and build of r with other steps
+// that the store, or one of the runs before, holds, or nil. Of the store's
+// runs it gives the one of the least id.
+func (a *actx) otherSteps(r *Event, before []*Event) *Event {
+	var kept *Event
 	for _, s := range a.st.Events {
-		if sameRun(s, r) && !sameSteps(s, r) {
-			return true
+		if sameRun(s, r) && !sameSteps(s, r) && (kept == nil || s.ID < kept.ID) {
+			kept = s
 		}
+	}
+	if kept != nil {
+		return kept
 	}
 	for _, s := range before {
 		if sameRun(s, r) && !sameSteps(s, r) {
-			return true
+			return s
 		}
 	}
-	return false
+	return nil
 }
 
 // metBlock gives the Met block of a land on a build that is no candidate
