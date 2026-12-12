@@ -44,7 +44,7 @@ Your work is done when you ran your last commit, and one pull request holds that
 
 These are the owner's steps, not the builder's.
 
-- The owner merges the pull request only when GitHub shows it up to date with `main`. Then the owner takes the `land` offer with the merge commit's hash, because a merge on GitHub does not move local `main`.
+- The owner merges the pull request only when GitHub shows it up to date with `main`. Then the owner takes the `land` offer with the merge commit's hash, because a merge on GitHub does not move local `main`. The owner takes it with the hyp-cli program that replied the offer, and builds the merged hyp-cli program only after the land, so a build of hyp-cli never judges its own land.
 - Before the merge, the owner may place each pick and each hit as an example under its line. After a place, or when `main` moved, the owner starts the same request again. That second round keeps the branch and the pull request.
 
 ## What this repository holds
