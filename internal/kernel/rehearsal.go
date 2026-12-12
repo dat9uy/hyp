@@ -107,13 +107,14 @@ func cmdSwitch(k *K, args []string) error {
 	return nil
 }
 
-// cmdProbe writes a draft with no check into a new folder, so that a try
-// replies with its whole output.
+// cmdProbe writes a draft of the list form with no check into a new
+// folder, one row of its calls for each --call, so that a try replies with
+// its whole output.
 func cmdProbe(k *K, args []string) error {
 	var b blocks
-	a, ok := parseUsage(&b, "probe", args, []string{"--look", "--do", "--words", "--key"}, 1, 1)
+	a, ok := parseUsage(&b, "probe", args, []string{"--call", "--words", "--key"}, 1, 1)
 	if ok {
-		ok, _ = b.keep(need(a, "probe", "--look"))
+		ok, _ = b.keep(need(a, "probe", "--call"))
 	}
 	key := "line-1/probe"
 	if ok && a.one("--key") != "" {
@@ -134,11 +135,7 @@ func cmdProbe(k *K, args []string) error {
 	if words == "" {
 		words = "probe"
 	}
-	text := "-- words --\n" + words + "\n"
-	if len(a.vals["--do"]) > 0 {
-		text += "-- do --\n" + strings.Join(a.vals["--do"], "\n") + "\n"
-	}
-	text += "-- look --\n" + a.one("--look") + "\n"
+	text := "-- words --\n" + words + "\n-- calls --\n" + strings.Join(a.vals["--call"], "\n") + "\n"
 	ex, err := example.Parse([]byte(text))
 	if err != nil {
 		b.add(formBlock("form/2", "%s %s", key, err.Error()))
