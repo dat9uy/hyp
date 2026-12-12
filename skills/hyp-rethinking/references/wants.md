@@ -25,13 +25,15 @@ tagged `Owner said`.
 
 ## When a want splits
 
-A part can rest on what another part of the same want makes. For example, one part
-removes a rule that is needless only after another part lands. Then the two groups of
-parts can land one after another. Propose two wants: the later want takes the parts that
-rest on the others, and its `needs` names the earlier want. The owner decides the split.
-Record the decision as an Owner said item, and add it to the `rests_on` of each part
-that moves. Size alone is no reason to split. A want that is still too big shows it as a
-failed run of its Goal.
+A want is the owner's, and a Goal is hyp-cli's. One want can become several Goals, and the
+agent splits it, because a split is technical. Split a want when a part rests on what
+another part of the same want makes. For example, one part removes a rule that is
+needless only after another part lands. Split it also where its trial stops short of a
+word. The later want takes the parts that rest on the others, and its `needs` names the
+earlier want. It keeps the owner's yes, so tag it `Owner said`. Record why in a Proposed
+item, and name that item in the source of the later want. Show the split in your reply,
+so the owner can undo it. Size alone is no reason to split. A want that is still too big
+shows it as a failed run of its Goal.
 
 ```json
 {"id": "demo-21", "tag": "Proposed", "date": "2026-12-01", "section": 11,
