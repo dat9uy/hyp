@@ -57,3 +57,36 @@ func TestCallPathHoldsNoGoOfCaller(t *testing.T) {
 		t.Fatalf("PATH = %q, want %q", env[0], "PATH="+callPath)
 	}
 }
+
+// TestOutsideRowsNameEachWrite checks row outside: a write under HOME,
+// under TMPDIR or next to the example's folder gives one row each, in byte
+// order, and a write inside the folder, or a file that stays the same,
+// gives none.
+func TestOutsideRowsNameEachWrite(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := callEnv(dir); err != nil {
+		t.Fatal(err)
+	}
+	w := filepath.Join(dir, "w")
+	if err := os.Mkdir(w, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "home", "kept"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before := outsideFiles(dir, w)
+	for _, p := range []string{"tmp/x", "home/.cache/app/note", "note", "w/in"} {
+		f := filepath.Join(dir, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte("note"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := string(outsideRows(before, outsideFiles(dir, w)))
+	want := "event outside: ../note\nevent outside: HOME/.cache/app/note\nevent outside: TMPDIR/x\n"
+	if got != want {
+		t.Fatalf("outsideRows = %q, want %q", got, want)
+	}
+}
