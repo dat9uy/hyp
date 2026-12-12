@@ -87,7 +87,7 @@ calls two equal failures the same, such as `command not found` with `exit 127`.
    add no difference.
 
    Keep only the calls that the question and the note need, and drop a call whose reply is
-   the same on every build. The page blanks each `build=` and `judge=` hash, and the
+   the same on every build. The page blanks each `build=` and `hyp=` hash, and the
    `$ hyp try` row of each side. Each build makes its own hashes, ids and Goal names, so
    the page compares each one by where it first appears. It marks one only where one side
    repeats an earlier value and the other shows a new one. A mark on such a value alone is
