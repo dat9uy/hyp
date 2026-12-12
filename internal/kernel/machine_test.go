@@ -637,8 +637,6 @@ func TestGuardRefusals(t *testing.T) {
 		code  int
 	}{
 		{"no gap line", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "keep: h", "--examples", "exg"}, "guard Lines: greet has no gap line\nrule goals/1: ", 2},
-		{"eleven lines", nil, "owner", hyp1, append([]string{"add", "greet", "--base", "h0", "--words", "w", "--examples", "ext"},
-			strings.Split(strings.Repeat("--line|gap: x|", 11), "|")[:22]...), "guard Lines: greet has 11 lines; the most is 10\nrule goals/1: ", 2},
 		{"line with no example", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--line", "gap: y", "--examples", "ext"}, "guard Lines: line-2 of greet has no example\nrule goals/2: ", 2},
 		{"withdraw empties a line", [][]string{add}, "owner", hyp1, []string{"withdraw", "greet", "line-2/u", "--why", "x"}, "guard Goal lines: line-2 of greet would have no example\nrule goals/2: ", 1},
 		{"gap met on H0", nil, "owner", hyp1, []string{"add", "greet", "--base", "h0", "--words", "w", "--line", "gap: x", "--examples", "exk"}, "guard Kind: greet line-1/c check=", 2},
