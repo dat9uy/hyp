@@ -206,6 +206,12 @@ patch that makes it from H0.
    `break`. Give it the line of its draft and the part that the pick decides. Under
    `keep`, the cut would drop the picked rows from each check. Run `switch --list` again,
    since each switched build is a copy. Then cut again.
+
+   With the `rehearse` offer, fold the pick the same way. Copy the choice's draft into a
+   probe folder, with its key set to the line of the choice and its build call taken out.
+   For a pick of a switched build or of words, change the trial build first. Take the offer
+   again with the same other builds. Each build with another output than the pick must then
+   get `breaks line-N` in its `state part` row.
 6. **Rehearse the add in a scratch store**, after the program's cut. The `rehearse` offer
    did this at step 4. Run it from the root of the app's repository,
    with the base as a commit hash. From a subfolder, hyp reads only that subfolder of a
@@ -249,7 +255,9 @@ picks, hits and finer examples to `references/place.md`.
 - Each look pipes a call only into a mask of a value. No look drops a row with `grep`,
   `head`, `tail` or `sed -n`. Check every look at once, before you show the owner any.
 - With the `rehearse` offer, its last reply holds no `state stop` row, or the owner saw
-  each one. With the program's cut, it gave `mismatches: none`, and named no line or
+  each one. Its last reply holds no `state stop lands` row for a build of a choice that
+  the owner picked, apart from a choice that counted 0 differing rows. With the program's
+  cut, it gave `mismatches: none`, and named no line or
   breaking build that no check fails on.
 - Each gap line has a check for each call that its parts name. Each part of a guard line
   has a breaking build. Otherwise your message lists the part as free for the builder.
