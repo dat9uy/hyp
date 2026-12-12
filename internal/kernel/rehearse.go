@@ -15,9 +15,12 @@ import (
 // scratch, each stop and the add command. It keeps no event.
 func cmdRehearse(k *K, args []string) error {
 	var b blocks
-	a, ok := parseUsage(&b, "rehearse", args, []string{"--base", "--words", "--line", "--examples"}, 2, 1<<30)
+	a, ok := parseUsage(&b, "rehearse", args, []string{"--base", "--words", "--build", "--line", "--examples"}, 2, 1<<30)
 	if ok {
 		ok, _ = b.keep(need(a, "rehearse", "--base", "--words", "--examples"))
+	}
+	if ok {
+		ok, _ = b.keep(buildFlag(a))
 	}
 	var lines []LineDef
 	if ok {
@@ -49,6 +52,7 @@ func cmdRehearse(k *K, args []string) error {
 	if _, err := b.keep(err); err != nil {
 		return err
 	}
+	withBuild(exs, a)
 	getStore := k.storeGetter()
 	buildArgs := append([]string{a.one("--base")}, a.pos[1:]...)
 	sides, err := k.buildSides(&b, buildArgs, getStore)
@@ -151,10 +155,15 @@ func cmdRehearse(k *K, args []string) error {
 		}
 	}
 
+	// The scratch adds the Goal with the build call of --build.
+	var build []string
+	if _, has := a.vals["--build"]; has {
+		build = []string{a.one("--build")}
+	}
 	// The scratch: a refused add gives a stop for each of its block rows.
 	var refusedRows []string
 	lands := map[string]bool{}
-	sc, err := k.scratch(a.one("--base"), a.one("--words"), nil, a.vals["--line"], a.pos[0], a.pos[1:], sides[1:])
+	sc, err := k.scratch(a.one("--base"), a.one("--words"), build, a.vals["--line"], a.pos[0], a.pos[1:], sides[1:])
 	var ee *exitError
 	switch {
 	case err == nil:
@@ -204,6 +213,9 @@ func cmdRehearse(k *K, args []string) error {
 	}
 
 	add := []string{"add", "--base", a.one("--base"), "--words", a.one("--words")}
+	for _, c := range build {
+		add = append(add, "--build", c)
+	}
 	for _, l := range a.vals["--line"] {
 		add = append(add, "--line", l)
 	}
