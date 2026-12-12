@@ -185,6 +185,7 @@ The drafting goes on in your store, by place and withdraw. A rehearsal shows wha
 - **A row that no call moves is no choice.** No example reaches that row. The pull request lists it.
 - **You pick the reply you want.** A check cut from it becomes an example. You place it, and withdraw each coarse example that it replaces.
 - **A line that must change needs a new Goal.** Close the Goal, and add the new one after the old add.
+- **The picks of a want wait for its end.** Each Goal of a want stays open until each of them has a build. You then pick on one page, place each pick on its Goal, and land each Goal on one build.
 
 Switched builds run only at a try or in a scratch store, never in your store. The app's own tests never count for a Goal line: they are the runner's check before any run. The skill [skills/hyp-goal-rehearsal](skills/hyp-goal-rehearsal) makes these calls, and writes a page of the choices that you pick from.
 
