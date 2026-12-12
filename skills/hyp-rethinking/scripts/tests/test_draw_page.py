@@ -529,8 +529,8 @@ class DrawPage(unittest.TestCase):
     def test_each_move_has_a_row_with_its_act_and_when(self):
         sd = json.loads(json.dumps(STATES))
         sd['moves'][1].update(name='run-meets', act='run')
-        sd['moves'].append(move('run-again', 'open', 'open', 'a run gives only verdicts the '
-                                'store holds', act='run'))
+        sd['moves'].append(move('run-again', 'open', 'open', 'a run gives only the states that '
+                                'the store holds', act='run'))
         page_data = with_lists()
         page_data['approaches'][0]['state_diagrams'][0] = dict(sd, subject='the Goal')
         d, p = write(page_data)
