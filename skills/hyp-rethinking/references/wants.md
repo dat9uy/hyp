@@ -25,15 +25,29 @@ tagged `Owner said`.
 
 ## When a want splits
 
-A want is the owner's, and a Goal is hyp-cli's. One want can become several Goals, and the
-agent splits it, because a split is technical. Split a want when a part rests on what
-another part of the same want makes. For example, one part removes a rule that is
-needless only after another part lands. Split it also where its trial stops short of a
-word. The later want takes the parts that rest on the others, and its `needs` names the
-earlier want. It keeps the owner's yes, so tag it `Owner said`. Record why in a Proposed
-item, and name that item in the source of the later want. Show the split in your reply,
-so the owner can undo it. Size alone is no reason to split. A want that is still too big
-shows it as a failed run of its Goal.
+A want is the owner's, and a Goal is hyp-cli's. One want can hold several Goals, and the
+agent splits it, because a split is technical. A split makes Goals of the same want, never
+a new want. The want keeps its id, its words, its parts and the owner's yes. Make a later
+Goal when a part rests on what another part of the same want makes. For example, one part
+removes a rule that is needless only after another part lands. Make one also where the
+trial stops short of a word. The later Goal takes the parts that rest on the others.
+
+Record the Goals of a want in one Proposed item outside section 11. It names the want,
+each Goal in order with its parts, and why each later Goal waits. A Goal that the owner
+adds then gets a Fact item with its name. Show the split in your reply, so the owner can
+undo it. Size alone is no reason to split. A want that is still too big shows it as a
+failed run of its Goal.
+
+The Goals of one want stay open until the want ends, and its picks wait for that end.
+A fault in what a want built comes back as a new Goal of that want, with a new part.
+
+One change splits the want itself: a change that breaks what the store holds. A new store
+then starts. The parts after that change go to a new want, and its `needs` names the
+earlier want.
+
+A want that an earlier split made joins the want whose rule it serves. Each of its parts
+then names that want in its `want` field. Its want item leaves section 11 and keeps its
+tag and its text. The Proposed item of the Goals names it.
 
 ## When wants merge
 

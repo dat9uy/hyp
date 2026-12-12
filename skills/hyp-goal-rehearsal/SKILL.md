@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. Members of a relation that H0 meets become guard checks. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.37.0
+  version: 0.38.0
 ---
 
 # Goal rehearsal
@@ -56,8 +56,10 @@ Read another flow's file only for a step that the first file names.
   under `offer allowed:` in its reply, after the act's name. Take the offer, and put your
   own values where it holds a word in capitals. You are the actor `rehearsal`, never
   `owner`. So take only the offers of reads in `~/.hyp`, and never an act of the owner.
-- **Get the judge first.** Build a hyp from `main` with the first command under "Build and
-  test" in `AGENTS.md`, and copy it to `./judge/hyp`. Every step runs `./judge/hyp`, and the
+- **Get the judge first.** Build a hyp from the head of `want/WANT`, the branch of the want
+  in `AGENTS.md`, or from `main` when that branch does not exist yet. Use the first command
+  under "Build and test", and copy it to `./judge/hyp`. That head is also the base of a
+  later Goal of the want. Every step runs `./judge/hyp`, and the
   owner's acts use that same binary.
 - **After a land, in a Goal on hyp.** The landed build can make a new hyp. Take the `log`
   offer, and find the last land among its owner calls, apart from the reply rows
@@ -88,14 +90,16 @@ Each rule below is the owner's. Do not drop or weaken one.
   - No Owner said item or reply fixes how far a word reaches, such as what counts as a
     mask. The part may also rest on an item that is not Owner said. Its reach is then a
     choice at step 5, never your reading.
-  - Otherwise, grow the trial. When growth does not end, split the want where the trial
-    reached, as the next rule says.
-- **You split or merge wants, not the owner.** A want is not a Goal, and a split or a
-  merge is technical.
+  - Otherwise, grow the trial. When growth does not end, the rest goes to a later Goal of
+    the want, as the next rule says.
+- **You split a want into Goals, or merge wants, not the owner.** A want is not a Goal,
+  and a split or a merge is technical. A split makes Goals of the same want, never a new
+  want. The want keeps its words, its parts and the owner's yes.
   Split before the add when a part rests on what another part of the same want makes, as
-  `hyp-rethinking`, "When a want splits", says. Rehearse the earlier want, and name the
-  split in your message. Size alone is no reason: a want with many lines gets its coarse
-  add.
+  `hyp-rethinking`, "When a want splits", says. Rehearse the earlier Goal, and name the
+  split in your message. Size alone is no reason: a want with many lines gets one coarse
+  add. A change that breaks what the store holds is the one split that makes a new want,
+  because a new store starts.
   Merge wants into one Goal as `hyp-rethinking`, "When wants merge", says: each part of
   each merged want becomes one line. Name the merge in your message.
 - **One rule cuts each check, and the owner may edit it.** You write only how to look (`do`,
@@ -138,8 +142,9 @@ Each rule below is the owner's. Do not drop or weaken one.
   output that the words leave open. So is a row that lists only the old members of a
   set that a line widens. Show each as step 1 of `references/add.md` says.
 - **Each pick and each hit becomes a placed example before the land.** A hit is an input
-  where a relation breaks on a build. Rehearse the place when the owner picks, so the owner
-  places it then. No reviewer reads the code in a normal Goal run: a defect that no
+  where a relation breaks on a build. The Goals of a want stay open until the want ends,
+  and its picks wait for that end, on one picks page. Rehearse the place when the owner
+  picks, so the owner places each pick on its Goal then. No reviewer reads the code in a normal Goal run: a defect that no
   example catches comes back as a new Goal.
 - **A page names a variant by its row, then by its call**, as `references/visualize.md`,
   "Names", says. A run decides each part of the name.
