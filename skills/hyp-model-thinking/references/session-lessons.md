@@ -12,21 +12,22 @@ owner's own words; the rest is a summary.
 ## A check that gives one answer whatever the truth is teaches nothing
 
 - **Event:** the owner's model was that every new version of a check runs on
-  the baseline and on the candidate. A real run did that. It kept one log of
-  the check failing on the baseline and one log of it passing on the change.
+  the version before the change and on a version with it. A real run did that.
+  It kept one log of the check failing before the change and one log of it
+  passing on the change.
 - **Taught:** a check is evidence only after it has shown both answers. A check
   that passes on everything, or fails on everything, says nothing about the
-  candidate.
+  change.
 
 ## Use what exists to show both answers
 
 - **Proposed:** each check needs a "hand-made case" as its known pass, beside
-  the baseline.
+  the version before the change.
 - **Owner asked:** "What does a hand-made case look like?", and how a test
   would run on it. It turned out to be a frozen output that only the scoring
   part reads. Such an output cannot exist for a test of code.
-- **Taught:** the baseline shows the fail and the first real candidate that
-  passes shows the pass. A third thing invented to fill the slot is not
+- **Taught:** the version before the change shows the fail, and the first real
+  version with the change that passes shows the pass. A third thing invented to fill the slot is not
   evidence.
 
 ## The same check on the same bytes teaches nothing new
@@ -34,16 +35,16 @@ owner's own words; the rest is a summary.
 - **Proposed:** a new version of a test suite marks every case "not run".
 - **Event:** a run's 10 tests passed on one commit. A reviewer then added 4.
   The proposal would have rerun the 10 on the same bytes.
-- **Taught:** an unchanged case keeps its verdict on the same input. Only new
+- **Taught:** an unchanged case keeps its answer on the same input. Only new
   cases run.
 
-## One case, one verdict
+## One case, one answer
 
 - **Proposed:** a sampled check: "5 runs, passes when 4 pass".
 - **Owner said:** "I don't like the '3 of 5' line of reasoning at all since the
   beginning of this project", because the owner learns nothing from a ratio.
-- **Taught:** each case is one concrete scenario with one verdict. A new case
-  runs twice; two verdicts on the same input mark it unstable.
+- **Taught:** each case is one concrete scenario with one answer. A new case
+  runs twice; two answers on the same input mark it unstable.
 
 ## No ranking between rivals
 
@@ -97,8 +98,8 @@ owner's own words; the rest is a summary.
   into the new version's architecture, and "that's include the skill".
 - **Event:** the owner then removed the old version's code, records and skills
   from the new build's workspace. The build starts from one clean handoff.
-- **Taught:** a judge built from the same ideas as the candidate passes what
-  those ideas got wrong. Name what the judge and the candidate share before
+- **Taught:** a judge built from the same ideas as the work it judges passes
+  what those ideas got wrong. Name what the judge and the work share before
   the judge runs.
 
 ## Find the hidden translation
@@ -129,7 +130,7 @@ translation" in SKILL.md.
   example to the state or rule it checks. Output that the owner can read but
   cannot map still hides the translation.
 
-## A verdict is a fact; what it means is the owner's
+## The judge's output is a fact; what it means is the owner's
 
 - **Proposed:** a reviewer checks that the test code reads each case "the way
   its words say".
@@ -137,8 +138,8 @@ translation" in SKILL.md.
   "(1) it's agent problem but (2) it's my problem. since I don't think I have
   bandwith to judge the code."
 - **Taught:** words allow many readings, so such a check is only another
-  agent's reading. No agent judges what a verdict means, and the owner judges
-  no code.
+  agent's reading. No agent decides what the judge's output means, and the
+  owner judges no code.
 
 ## One slot, one concept
 
@@ -210,7 +211,7 @@ SKILL.md. They came from the rehearsals that moved an actor's program into the a
 - **Owner asked:** if the reading is calls, is the set-up not calls too, and must
   each part of an example map onto the model?
 - **Taught:** the words are text given in a call; the inputs are the world; a set-up
-  and a reading are calls; a check is a rule on a reply; a verdict is a state. A
+  and a reading are calls; a check is a rule on a reply; the judge's output is a reply. A
   set-up that fits none is a call that the app lacks.
 
 ### A landed change leaves the prose that the app does not state
@@ -294,7 +295,7 @@ compute from it. Two answers were rejected; the third became the model.
 - **Event:** "which is the origin, A or B?" had no answer as asked.
 - **Taught:** one word held two jobs: the part that decides what can be
   recorded, and the part that computes from the record. Split, each question
-  had a plain answer. The owner's own candidate phrase had come to hold two
+  had a plain answer. The owner's own phrase had come to hold two
   senses, so the answer advised to stop using it instead of defending one.
 
 ### Ground in decisions and fetched work, not in the current design
@@ -307,9 +308,9 @@ compute from it. Two answers were rejected; the third became the model.
 
 ### Prefer an answer the owner already gave
 
-- **Event:** three candidate rules competed for the same question.
+- **Event:** three rival rules competed for the same question.
 - **Taught:** the accepted answer found that one owner decision already
-  answered it, and that the other two candidates were the same rule seen from
+  answered it, and that the other two were the same rule seen from
   the reader's side and from the computing side. No new concept was needed.
 
 ### Borrow no label that collides with a system word

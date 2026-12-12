@@ -93,7 +93,7 @@ Each row of `hyp spec` starts with the kind that it fills, and so does each row 
 
 ### Two implementations of the model
 
-- **hyp-cli** is the app in this repository. It implements the model. It also measures builds: a runner builds an app under its Goals, and hyp-cli measures each build. Its words are Goal, line, example, build, run, verdict, judge and land. They are no words of the model. "Want" is a word of hyp-cli too: in hyp-cli a want has one form, a Goal.
+- **hyp-cli** is the app in this repository. It implements the model. It also measures builds: a runner builds an app under its Goals, and hyp-cli measures each build. Its words are Goal, line, example, build, run, verdict, judge and land. They are no words of the model.
 - **A Goal on any app lives in a hyp-cli store.** "A Goal on X" is a Goal that measures builds of app X. The Goal is events of hyp-cli's log, and the log of app X holds no Goal.
 - **hyp-rethinking** is a second implementation of the model. It helps the owner rethink one concept and decide its items on pages. Its prototype is the skill [skills/hyp-rethinking](skills/hyp-rethinking): pages and Python scripts. It keeps a log of its own. It takes none of hyp-cli's words, and it never writes the hyp-cli store. A Goal on hyp-rethinking lives in a hyp-cli store, as each Goal does.
 - **The rehearsal is in hyp-cli's scope.** It turns an item of a hyp-rethinking page into a Goal. A page is scratch that ends at the rehearsal.

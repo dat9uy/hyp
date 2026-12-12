@@ -19,7 +19,7 @@ claim per sentence, the owner's words over coined ones.
    the other part. Show the order of the parts when it is a loop and not a
    line. Name the established work whose form this is, from a fetched source.
 5. **Each tension, by name.** One subsection per tension the owner raised.
-   Open with a plain verdict ("it holds", "it holds in one sense", "it does
+   Open with a plain answer ("it holds", "it holds in one sense", "it does
    not hold"). Then the reason, the sense in which it holds, what it rules
    out, and a correction of any relayed reading of it.
 6. **One plain picture.** An everyday object in which each part of the answer
@@ -27,8 +27,8 @@ claim per sentence, the owner's words over coined ones.
    run, the notebook keeps the raw readings and not the conclusions, and a
    quick look at the set-up is not written down. Skip it when no picture maps
    every part.
-7. **The rule, as checks.** When several candidate rules answer the question,
-   give a table: candidate, verdict, and which side of one rule it is. State
+7. **The rule, as checks.** When several rival rules answer the question,
+   give a table: rule, plain answer, and which side of one rule it is. State
    the rule in halves, each with the check a run could make. Typical halves:
    nothing is lost (what a later answer depends on is kept, as given, not as
    digested) and nothing leaks (no later answer depends on what is not kept).
