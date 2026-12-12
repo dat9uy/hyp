@@ -11,7 +11,7 @@ import (
 )
 
 // actx is one act as it runs: its arguments, the store it read, and the
-// verdicts it gave.
+// states of the checks it gave.
 type actx struct {
 	k     *K
 	cmd   *command
@@ -174,7 +174,7 @@ func (a *actx) check(b *blocks) error {
 			}
 		}
 	}
-	// The guards that read the verdicts the act gives.
+	// The guards that read the states of the checks the act gives.
 	produce := false
 	switch c {
 	case "add":
@@ -275,7 +275,7 @@ func (a *actx) moveBlocks(b *blocks, evs []*Event) {
 }
 
 // runPair runs one example on a.set once for its do + look pair, and gives
-// the run event of the pair: the steps it observed, and no verdict.
+// the run event of the pair: the steps it observed, and no state of a check.
 func (a *actx) runPair(goal string, x exFile) (*Event, error) {
 	if a.cache == nil {
 		a.cache = map[string][]Step{}
@@ -327,7 +327,7 @@ func (a *actx) useBuild() error {
 	return nil
 }
 
-// produce gives the act's verdicts: on H0 for an add, on the Goal's last
+// produce gives the states of the act's checks: on H0 for an add, on the Goal's last
 // land for a place, on BUILD
 // for a run, and the results a take copies.
 func (a *actx) produce() error {
@@ -690,10 +690,10 @@ func (a *actx) placeBlocks(b *blocks) {
 	}
 }
 
-// kindBlocks gives a block for each verdict that breaks the kind of its
+// kindBlocks gives a block for each state of a check that breaks the kind of its
 // line: Kind in an add, on H0; Goal kind in a place, on the Goal's last
 // land, which is H0 with no land after the add. The hyp of the act
-// computes each verdict from the steps of its run.
+// computes the state of each check from the steps of its run.
 func (a *actx) kindBlocks(b *blocks) {
 	if a.cmd.Name != "add" && a.cmd.Name != "place" {
 		return
@@ -764,7 +764,7 @@ func (a *actx) otherSteps(r *Event, before []*Event) *Event {
 }
 
 // metBlock gives the Met block of a land on a build that is no candidate
-// by the verdicts that the hyp of the land computes.
+// by the states of the checks that the hyp of the land computes.
 func (a *actx) metBlock(b *blocks) {
 	key, c, failed, ok := a.g.gap(a.build)
 	switch {
@@ -772,7 +772,7 @@ func (a *actx) metBlock(b *blocks) {
 	case failed:
 		b.add(blocked("Met", "candidates/2", "%s %s check=%s is failed on build=%s by hyp=%s", a.name, key, short(c.Hash()), short(a.build), short(a.k.Self.Hash)))
 	default:
-		b.add(blocked("Met", "candidates/2", "%s %s check=%s has no verdict on build=%s by hyp=%s", a.name, key, short(c.Hash()), short(a.build), short(a.k.Self.Hash)))
+		b.add(blocked("Met", "candidates/2", "%s %s check=%s has no state on build=%s by hyp=%s", a.name, key, short(c.Hash()), short(a.build), short(a.k.Self.Hash)))
 	}
 }
 

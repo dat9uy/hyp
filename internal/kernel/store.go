@@ -69,7 +69,7 @@ type Event struct {
 	BuildCall string       `json:"buildcall,omitempty"`
 
 	ID  string `json:"-"`
-	old bool   // a result in the form before one verdict per check
+	old bool   // a result in the form before one state per check
 }
 
 // Step is what one step of an example observed: its exit code and its
@@ -410,7 +410,7 @@ func readable(e *Event) bool {
 
 // skip takes out each owner act that hyp cannot read, with every act of
 // that act's Goal: from the add of its name to the next add of that name.
-// It takes out the results in the form before one verdict per check of
+// It takes out the results in the form before one state per check of
 // each name it skips, and the kept builds and hyps that only skipped acts
 // name. Each skipped act gives one past line.
 func (s *Store) skip() {

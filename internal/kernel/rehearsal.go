@@ -499,7 +499,7 @@ func (k *K) scratch(base, words string, build, lines []string, exDir string, arg
 			ex := g.Ex[g.Held[key]]
 			bad := ex == nil
 			for _, c := range exChecks(ex) {
-				if met, failed := g.verdictsOn(key, c, s.hash); failed || !met {
+				if met, failed := g.stateOn(key, c, s.hash); failed || !met {
 					bad = true
 				}
 			}

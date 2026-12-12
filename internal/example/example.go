@@ -1,4 +1,4 @@
-// Package example reads one example file and gives the verdict of each of
+// Package example reads one example file and gives the state of each of
 // its checks on an output.
 package example
 

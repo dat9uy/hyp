@@ -23,7 +23,7 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       one DIR holds the probe of each line. A try shows a probe as an
       unchecked row, with its whole reply under it.
   try --judge HYP --examples DIR BUILD...
-      Run `hyp try DIR BUILD` on each build, then write a table of verdicts.
+      Run `hyp try DIR BUILD` on each build, then write a table of the states of the checks.
       An example's cell is failed when one of its checks fails.
   cut --judge HYP --examples DIR --trial BUILD --h0 BUILD [--keep BUILD]...
       [--break line-N=BUILD]... [--guard line-N]... [--relation line-N/KEY=line-M]...
@@ -49,7 +49,7 @@ library only; macOS and Linux (hyp runs each example with /bin/sh).
       the build holds. When H0's reply holds that start too, the cut drops
       the check and names its call. Write the probes of DIR with those
       checks, each a see, to --out, then try --out on every build and give
-      the verdicts. With --store, each try reads a temp copy of DIR's store.
+      the states of the checks. With --store, each try reads a temp copy of DIR's store.
       --jobs tries that many builds at once (default 1). --list FILE gives
       --trial, --h0, --keep and --break. Each h0_break build of the list is
       a --break build of its line, and each check of any line names it
@@ -134,20 +134,20 @@ has no breaking build yet.
 No HYP_ variable of the environment reaches the judge. Only `scratch` and
 `cut --store` set HYP_STORE, to a new store or a temp copy. Exit 0 when done;
 1 when hyp refuses an act, --old names no single place, or a cut leaves a
---break build that no check fails on or a verdict that its build must not
-have; 2 for bad arguments, a bad list or a stale list entry; 3 when the
+--break build that no check fails on or a state of a check that its build
+must not have; 2 for bad arguments, a bad list or a stale list entry; 3 when the
 judge cannot run.
 """
 import argparse, difflib, html, json, os, re, shlex, shutil, subprocess, sys, tempfile, unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 PROBE_WORDS = "A probe. It has no check, so a try shows its whole reply."
-# A try writes one verdict row for each check, and an unchecked row for a draft with no check.
-VERDICT = re.compile(r"^state (met|failed|unchecked) draft (line-\d+/[a-z0-9-]+) pair=\w+ (?:check=\w+ )?build=(\w+) judge=(\w+)", re.M)
-# A run writes one run row for each do + look pair, with no verdict.
+# A try writes one row of a check's state for each check, and an unchecked row for a draft with no check.
+DRAFT_STATE = re.compile(r"^state (met|failed|unchecked) draft (line-\d+/[a-z0-9-]+) pair=\w+ (?:check=\w+ )?build=(\w+) judge=(\w+)", re.M)
+# A run writes one run row for each do + look pair, with no state of a check.
 RUN = re.compile(r"^event run \w+: ran \S+ pair=\w+ build=(\w+)", re.M)
-# Status computes one verdict row for each check, build and verdict, by the hyp that reads.
-STATUS_VERDICT = re.compile(r"^ +state (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=(\w+) build=(\w+) judge=\w+", re.M)
+# Status computes one row of a check's state for each check and build, by the hyp that reads.
+STATUS_STATE = re.compile(r"^ +state (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=(\w+) build=(\w+) judge=\w+", re.M)
 CHECK_SECTIONS = ("see", "never see", "see only")
 LAND = re.compile(r"hyp land \S+ \S+ # build=(\w+)")
 STATE = re.compile(r"^state state: (.+)$", re.M)
@@ -391,11 +391,11 @@ def table(rows):
         print("  " + "  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
 
 
-def key_verdicts(out):
-    """One verdict for each example of a try: failed when one check fails, met when each is met."""
+def key_states(out):
+    """One state for each example of a try: failed when one check fails, met when each is met."""
     got = {}
-    for verdict, key, _, _ in VERDICT.findall(out):
-        got.setdefault(key, set()).add(verdict)
+    for state, key, _, _ in DRAFT_STATE.findall(out):
+        got.setdefault(key, set()).add(state)
     return {k: next(v for v in ("failed", "met", "unchecked") if v in vs) for k, vs in got.items()}
 
 
@@ -408,9 +408,9 @@ def cmd_try(a):
         print(block(args, out, code))
         if code != 0:
             refused.add(b)
-        for key, verdict in key_verdicts(out).items():
-            cells.setdefault(key, {})[b] = verdict
-    print("verdicts:")
+        for key, state in key_states(out).items():
+            cells.setdefault(key, {})[b] = state
+    print("states of the checks:")
     rows = [["example"] + a.builds]
     for key in sorted(cells):
         rows.append([key] + [cells[key].get(b, "refused" if b in refused else "-") for b in a.builds])
@@ -428,9 +428,9 @@ TRY_HEAD = re.compile(r"^state (met|failed|unchecked) draft (line-(\d+)/[a-z0-9-
 
 
 def replies(rows):
-    """{key: rows} of one try: the first block of output rows under each draft's verdict row.
+    """{key: rows} of one try: the first block of output rows under each draft's row of a check's state.
 
-    That verdict row is an unchecked row, or a failed one. Each failed check repeats the rows."""
+    That row is an unchecked row, or a failed one. Each failed check repeats the rows."""
     out, key = {}, None
     for r in rows:
         m = TRY_HEAD.match(r)
@@ -444,7 +444,7 @@ def replies(rows):
 
 
 def try_blocks(judge, examples, build, store):
-    """Try the drafts of examples on build; give {key: output rows} and {key: verdict}."""
+    """Try the drafts of examples on build; give {key: output rows} and {key: state}."""
     with tempfile.TemporaryDirectory() as tmp:
         s = None
         if store:
@@ -454,7 +454,7 @@ def try_blocks(judge, examples, build, store):
         out = out.replace(tmp, "TMP")
     if code not in (0, 1):
         raise Fail(3, f"hyp try {examples} {build} exits {code}:\n{out}")
-    return replies(out.splitlines()), key_verdicts(out)
+    return replies(out.splitlines()), key_states(out)
 
 
 def segments(rows):
@@ -791,8 +791,8 @@ def cmd_cut(a):
         os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, "w", encoding="utf-8") as fh:
             fh.write(cut_probe(read_text(os.path.join(a.examples, src + ".txtar")), mine, keys))
-    os.makedirs(a.out, exist_ok=True)  # a cut that keeps no check still gets its verdicts and mismatches
-    print("\nverdicts of the cut:")
+    os.makedirs(a.out, exist_ok=True)  # a cut that keeps no check still gets the states of its checks and mismatches
+    print("\nstates of the checks of the cut:")
     rows, bad = [["build"] + sorted(report)], []
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
         tried = dict(zip(every, pool.map(lambda b: try_blocks(judge, a.out, b, a.store)[1], every)))
@@ -817,7 +817,7 @@ def cmd_cut(a):
         with open(a.report, "w") as fh:
             json.dump({"judge": "hyp " + hyp(judge, ["version"])[0].split()[-1], "trial": a.trial, "h0": a.h0,
                        "builds": len(every), "mask": sorted(keys), "keep": a.keep, "lines": report,
-                       "verdicts": rows, "mismatches": bad}, fh, indent=1)
+                       "states": rows, "mismatches": bad}, fh, indent=1)
     return 1 if uncaught or bad else 0
 
 
@@ -902,9 +902,9 @@ def scratch(a, judge, store, kinds, h0_switches):
     args = ["status", named]
     out, code = hyp(judge, args, store, "rehearsal")
     print(block(args, out, code))
-    verdicts = STATUS_VERDICT.findall(out)
+    states = STATUS_STATE.findall(out)
     for r in ran:
-        mine = [v for v in verdicts if r["hash"] and v[3] == r["hash"] and v[0] == "failed"]
+        mine = [v for v in states if r["hash"] and v[3] == r["hash"] and v[0] == "failed"]
         r["failed"] = list(dict.fromkeys(v[1] for v in mine))
         r["checks"] = [(v[1], v[2]) for v in mine]
     state = STATE.search(out)
@@ -1032,7 +1032,7 @@ def cmd_choice(a):
         args = ["try", a.examples, build]
         out, code = hyp(judge, args)
         print(f"== {names[key]}\n{block(args, out, code)}")
-        m = VERDICT.search(out)
+        m = DRAFT_STATE.search(out)
         sides[key] = {"build": build, "hash": m.group(3) if m else None, "judge": m.group(4) if m else None,
                       "lines": block(args, out, code)}
     if not switched:
@@ -1230,13 +1230,13 @@ def term(s):
     return re.sub(r"^(state failed draft.*)$", r'<span class="failed">\1</span>', s, flags=re.M)
 
 
-ROW_VERDICT = re.compile(r"state (met|failed|unchecked) draft (line-\d+/\S+)")
+ROW_STATE = re.compile(r"state (met|failed|unchecked) draft (line-\d+/\S+)")
 RUN_HASH = re.compile(r"\b(build|judge)=[0-9a-f]+")
 
 
-def verdict_of(row):
-    """The verdict word a try row starts with, or None."""
-    m = ROW_VERDICT.match(row)
+def state_of(row):
+    """The word of the check's state that a try row starts with, or None."""
+    m = ROW_STATE.match(row)
     if m:
         return m.group(1)
     return "refused" if row.startswith("guard ") else None
@@ -1253,9 +1253,9 @@ def norm(row):
 
 
 def paint(row, marks=None):
-    """One try row as HTML: its verdict colour, with <mark> on each token that differs."""
+    """One try row as HTML: its state's colour, with <mark> on each token that differs."""
     body = esc(row) if marks is None else "".join(f"<mark>{esc(s)}</mark>" if m else esc(s) for s, m in marks)
-    v = verdict_of(row)
+    v = state_of(row)
     cls = "failed" if v == "refused" else v
     return f'<span class="{cls}">{body}</span>' if cls else body
 
@@ -1467,12 +1467,12 @@ def alts_of(rec):
     return [first] + rec.get("more", [])
 
 
-def verdict_row(sides, names):
-    """One row with each build's verdicts, in the order of its try."""
+def state_row(sides, names):
+    """One row with the states of each build's checks, in the order of its try."""
     parts = []
     for key in side_keys(sides):
-        vs = [v for v in map(verdict_of, sides[key]["lines"].splitlines()) if v]
-        words = ", ".join(f'<span class="{"failed" if v == "refused" else v}">{v}</span>' for v in vs) or "no verdict"
+        vs = [v for v in map(state_of, sides[key]["lines"].splitlines()) if v]
+        words = ", ".join(f'<span class="{"failed" if v == "refused" else v}">{v}</span>' for v in vs) or "no state"
         parts.append(f'<span class="vk">{esc(names[key])}</span> {words}')
     return '<p class="verdicts">' + '<span class="sep">·</span>'.join(parts) + "</p>"
 
@@ -1483,11 +1483,11 @@ def txtar_sections(text):
 
 
 def example_table(draft, sides, names):
-    """One row per example: its do and look, its checks, and the verdicts of build, the switched build and H0."""
+    """One row per example: its do and look, its checks, and the states of the checks of build, the switched build and H0."""
     keys, per = side_keys(sides), {}
     for key in keys:
         for row in sides[key]["lines"].splitlines():
-            m = ROW_VERDICT.match(row)
+            m = ROW_STATE.match(row)
             if m:
                 per.setdefault(m.group(2), {}).setdefault(key, []).append(m.group(1))
     rows = []
@@ -1538,7 +1538,7 @@ def cmd_page(a):
             "Each choice names each switched build by its call, the row that starts with <code>$</code>. "
             "Then it gives the first row that moves, with the source change under them. "
             "You pick the output you want, and a check cut from it becomes an example. "
-            "A row of verdicts heads each choice. A mark shows each row and word that differs between "
+            "A row of the states of the checks heads each choice. A mark shows each row and word that differs between "
             "<code>build</code> and a switched build. "
             "Hashes, ids and Goal names differ on every build, so a mark ignores their values. "
             "It marks one only where one side repeats an earlier value and the other shows a new one. "
@@ -1590,7 +1590,7 @@ def cmd_page(a):
         names, h0b = side_names(r), h0_side(s)
         w.append(name_block(r, names))
         if not probed:
-            w.append(verdict_row(s, names))
+            w.append(state_row(s, names))
         # build's rows carry each mark of any comparison; each switched build's rows, its own against build.
         rows_a = s["A"]["lines"].splitlines()
         keys = [x["key"] for x in alts_of(r)]
