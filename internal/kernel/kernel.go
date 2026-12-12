@@ -326,7 +326,7 @@ func parseUsage(b *blocks, name string, args, valued []string, min, max int) (*a
 // files, then the build call of its Goal with no shell, then the inputs,
 // then each do step and the look, each through /bin/sh -c, or each call of
 // its calls with no shell, with an empty stdin, one stream for stdout and
-// stderr, and only the settings of rule settings. It gives the exit code and the output of each step; the
+// stderr, and only the settings of rule settings and rule call-settings. It gives the exit code and the output of each step; the
 // output that the checks read comes from them by rule output.
 func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]Step, error) {
 	if _, err := os.Stat("/bin/sh"); err != nil {
@@ -344,7 +344,11 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 	if err := set.WriteTo(w); err != nil {
 		return nil, envFail("a build cannot be copied")
 	}
-	env := callEnv()
+	env := callerEnv()
+	cenv, err := callEnv(t)
+	if err != nil {
+		return nil, err
+	}
 	var steps []Step
 	if ex.Build != "" {
 		b, code, err := runCall(w, env, ex.Build, nil)
@@ -366,7 +370,7 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 	}
 	for i, c := range ex.Calls {
 		places := example.Places(callRows(steps, ex.Calls[:i]))
-		b, code, err := runCall(w, env, c, places)
+		b, code, err := runCall(w, cenv, c, places)
 		if err != nil {
 			return nil, err
 		}
@@ -385,20 +389,46 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 	return steps, nil
 }
 
-// callSettings names the only settings of hyp's caller that a step or a
-// call of an example gets, by rule settings.
-var callSettings = []string{"PATH", "HOME", "TMPDIR"}
+// callerSettings names the only settings of hyp's caller that a do step,
+// the look and a build call of an example get, by rule settings, and that a
+// program that variants or replay builds or runs gets, by rule
+// build-settings.
+var callerSettings = []string{"PATH", "HOME", "TMPDIR"}
 
-// callEnv gives the environment of each step and call of an example: each
-// of callSettings that hyp's caller sets, and no other setting.
-func callEnv() []string {
+// callerEnv gives each of callerSettings that hyp's caller sets, and no
+// other setting.
+func callerEnv() []string {
 	env := []string{}
-	for _, n := range callSettings {
+	for _, n := range callerSettings {
 		if v, ok := os.LookupEnv(n); ok {
 			env = append(env, n+"="+v)
 		}
 	}
 	return env
+}
+
+// callPath is the end of the PATH that hyp sets for a call of an example,
+// by rule call-settings.
+const callPath = "/usr/bin:/bin"
+
+// callEnv gives the environment of each call of an example, by rule
+// call-settings: a PATH, a HOME and a TMPDIR that hyp sets, with HOME and
+// TMPDIR new empty folders in t, and no setting of hyp's caller. The PATH
+// starts with the folder of the go that hyp finds on its caller's PATH,
+// when it finds one.
+func callEnv(t string) ([]string, error) {
+	home := filepath.Join(t, "home")
+	tmp := filepath.Join(t, "tmp")
+	if os.Mkdir(home, 0o755) != nil || os.Mkdir(tmp, 0o755) != nil {
+		return nil, envFail("a temporary folder cannot be made")
+	}
+	path := callPath
+	if g, err := exec.LookPath("go"); err == nil {
+		if a, err := filepath.Abs(g); err == nil {
+			path = filepath.Dir(a) + ":" + path
+		}
+	}
+	return []string{"PATH=" + path, "HOME=" + home, "TMPDIR=" + tmp}, nil
 }
 
 // runStep runs one line through /bin/sh -c in dir, and gives its output,

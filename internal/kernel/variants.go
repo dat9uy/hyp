@@ -84,7 +84,7 @@ func hypOf(set files.Set, h, rule string) (string, func(), error) {
 	bin := filepath.Join(tmp, "hyp")
 	gb := exec.Command("go", "build", "-o", bin, "./cmd/hyp")
 	gb.Dir = src
-	gb.Env = append(os.Environ(), "CGO_ENABLED=0")
+	gb.Env = append(callerEnv(), "CGO_ENABLED=0")
 	if gb.Run() != nil {
 		done()
 		return "", nil, blocked("Spec", rule, "build=%s builds no hyp", short(h))
@@ -92,16 +92,11 @@ func hypOf(set files.Set, h, rule string) (string, func(), error) {
 	return bin, done, nil
 }
 
-// hypEnv gives the environment of a hyp that hyp runs: no HYP_ variable but
-// the ones given.
+// hypEnv gives the environment of a hyp that hyp runs, by rule
+// build-settings: each of callerSettings that hyp's caller sets, then the
+// HYP_ variables given, and no other setting.
 func hypEnv(vars ...string) []string {
-	var env []string
-	for _, e := range os.Environ() {
-		if !strings.HasPrefix(e, "HYP_") {
-			env = append(env, e)
-		}
-	}
-	return append(env, vars...)
+	return append(callerEnv(), vars...)
 }
 
 // specOf builds the hyp of a build and gives the reply of its hyp spec. A
