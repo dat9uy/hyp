@@ -2,6 +2,8 @@ package kernel
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -119,14 +121,23 @@ func cmdRehearse(k *K, args []string) error {
 		}
 		cuts = append(cuts, cut{x.Key, data})
 	}
-	if err := stage(a.pos[0], func(tmp string) error {
+	// The cut goes first into a temporary folder outside each build, so
+	// that the scratch runs each build as given; DIR is written last.
+	writeCuts := func(tmp string) error {
 		for _, c := range cuts {
 			if err := writeDraft(tmp, c.key, c.data); err != nil {
 				return err
 			}
 		}
 		return nil
-	}); err != nil {
+	}
+	cutTmp, err := os.MkdirTemp("", "hyp-cut")
+	if err != nil {
+		return envFail("a temporary folder cannot be made")
+	}
+	defer os.RemoveAll(cutTmp)
+	cutDir := filepath.Join(cutTmp, "cut")
+	if err := stage(cutDir, writeCuts); err != nil {
 		return err
 	}
 
@@ -163,7 +174,7 @@ func cmdRehearse(k *K, args []string) error {
 	// The scratch: a refused add gives a stop for each of its block rows.
 	var refusedRows []string
 	lands := map[string]bool{}
-	sc, err := k.scratch(a.one("--base"), a.one("--words"), build, a.vals["--line"], a.pos[0], a.pos[1:], sides[1:])
+	sc, err := k.scratch(a.one("--base"), a.one("--words"), build, a.vals["--line"], cutDir, a.pos[1:], sides[1:])
 	var ee *exitError
 	switch {
 	case err == nil:
@@ -176,6 +187,9 @@ func cmdRehearse(k *K, args []string) error {
 			}
 		}
 	default:
+		return err
+	}
+	if err := stage(a.pos[0], writeCuts); err != nil {
 		return err
 	}
 
