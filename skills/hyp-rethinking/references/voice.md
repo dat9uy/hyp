@@ -35,8 +35,8 @@ Write in ASD-STE100 Simplified Technical English. It is technical reading, not a
   and no phrasal verbs when a single verb exists.
 - **Keep each project term in its glossary sense.** Keep names, CLI words and glossary
   terms exactly as they are. A synonym breaks the match with the glossary and the CLI.
-  Never use a term in a loose sense, such as a verdict word for a thing that gets no
-  verdict.
+  Never use a term in a loose sense, such as "met" for a thing that no check
+  measures.
 - Bold-lead bullets for rules: **The rule.** Then one to three short sentences.
 
 ## Hard no

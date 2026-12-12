@@ -5,7 +5,7 @@ Write the sections in this order. Each one feeds the next.
 | # | Section | Holds |
 |---|---|---|
 | 0 | Banner | "Proposal, not decided", and the key to the source tags. |
-| 1 | The event | What happened, with ids, in three to six sentences. The owner's concern in their words. A diagram of the event when its shape matters, such as a commit graph of each branch shape that gives a different verdict. Then the impact: who meets the problem on the normal path, with the findings that show it, drawn under "Who meets it". |
+| 1 | The event | What happened, with ids, in three to six sentences. The owner's concern in their words. A diagram of the event when its shape matters, such as a commit graph of each branch shape that the system treats otherwise. Then the impact: who meets the problem on the normal path, with the findings that show it, drawn under "Who meets it". |
 | 2 | What it is for | What the concept is for, and each project word the page uses, such as H0 or the own change, introduced before the breaks use it. Each item is a Fact with a source the reader can check. |
 | 3 | Where it breaks | A table: break, evidence. Three to six rows. |
 | 4 | What gets cleared | The current rules built on the concept, struck through, each with its source. Then the rules that stay as given. |
@@ -63,8 +63,8 @@ A diagram is `{"id", "section", "caption", "nodes", "edges"}`, with `section` 0 
 Each node is `{"id", "label"}`. Each edge `{"from", "to"}` names two nodes of the same
 diagram. The page draws it in its section, left to right. Each node sits one column right
 of the nodes its edges come from. An edge that skips a column arcs above the boxes. Use
-one diagram per shape the event can take. Give each a caption that names its verdict, so
-the owner sees why the two shapes differ.
+one diagram per shape the event can take. Give each a caption that names what the system does with it,
+so the owner sees why the two shapes differ.
 
 A diagram of numbers is `{"id", "section", "caption", "bars", "limit"}` in place of nodes
 and edges. Each bar is `{"label", "value"}` and `limit` is `{"label", "value"}`. The page
@@ -204,9 +204,9 @@ two states.
                              {"name": "place", "act": "place", "from": "open", "to": "unmet",
                               "when": "the owner places new examples that pass Kind"},
                              {"name": "run-meets", "act": "run", "from": "unmet", "to": "met",
-                              "when": "a run gives a build a met verdict on every example"},
+                              "when": "a run meets each check of every example on a build"},
                              {"name": "run-fails", "act": "run", "from": "open", "to": "open",
-                              "when": "a run gives a build a failed verdict"},
+                              "when": "a run fails a check on a build"},
                              {"name": "land", "act": "land", "from": "met", "to": "landed",
                               "when": "the owner lands a build that meets every example"}]}}]}
 ```
@@ -278,14 +278,14 @@ Concept: the run, the act that moves a Goal from unmet to met. Event: a draft dr
 change something from unmet".
 
 - Breaks: "open selected" names a choice, but no act selects and no event holds one;
-  two acts move a Goal to a candidate; a refused land loses the verdicts it gave; the
+  two acts move a Goal to a candidate; a refused land loses the states of the checks that it read; the
   stored failures are a sample that the runner chose.
 - Cleared: the states open selected and open two candidates; the moves that count
   candidates; a land from any open state.
 - Kept as given: only the owner adds, places, lands and closes; a try writes nothing.
 - Must keep: a move takes one act from one state to another, and a refusal is no move;
   each state is calculated from recorded events only; a land names one build.
-- Approaches: A, the run stores every verdict; B, the run admits a candidate, and a
+- Approaches: A, the run stores the state of every check; B, the run admits a candidate, and a
   failing run is no move; C, the land is the run, so open has no children.
 - State diagram of A: absent; open, the parent of unmet and met; landed; closed. Its
   moves, each with its act; run has two moves, so neither of them takes the name run:
