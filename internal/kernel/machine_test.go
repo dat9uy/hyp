@@ -940,7 +940,7 @@ func TestActPrintsChecksInOrder(t *testing.T) {
 	}
 	var got []string
 	for _, l := range strings.Split(status(fx, world), "\n") {
-		if _, c, ok := strings.Cut(l, "judge="+short(hyp1.Hash)+": "); ok && strings.HasPrefix(l, "  state failed ") {
+		if _, c, ok := strings.Cut(l, "hyp="+short(hyp1.Hash)+": "); ok && strings.HasPrefix(l, "  state failed ") {
 			got = append(got, c)
 		}
 	}

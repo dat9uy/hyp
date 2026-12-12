@@ -143,11 +143,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 PROBE_WORDS = "A probe. It has no check, so a try shows its whole reply."
 # A try writes one row of a check's state for each check, and an unchecked row for a draft with no check.
-DRAFT_STATE = re.compile(r"^state (met|failed|unchecked) draft (line-\d+/[a-z0-9-]+) pair=\w+ (?:check=\w+ )?build=(\w+) judge=(\w+)", re.M)
+DRAFT_STATE = re.compile(r"^state (met|failed|unchecked) draft (line-\d+/[a-z0-9-]+) pair=\w+ (?:check=\w+ )?build=(\w+) hyp=(\w+)", re.M)
 # A run writes one run row for each do + look pair, with no state of a check.
 RUN = re.compile(r"^event run \w+: ran \S+ pair=\w+ build=(\w+)", re.M)
 # Status computes one row of a check's state for each check and build, by the hyp that reads.
-STATUS_STATE = re.compile(r"^ +state (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=(\w+) build=(\w+) judge=\w+", re.M)
+STATUS_STATE = re.compile(r"^ +state (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=(\w+) build=(\w+) hyp=\w+", re.M)
 CHECK_SECTIONS = ("see", "never see", "see only")
 LAND = re.compile(r"hyp land \S+ \S+ # build=(\w+)")
 STATE = re.compile(r"^state state: (.+)$", re.M)
@@ -1231,7 +1231,7 @@ def term(s):
 
 
 ROW_STATE = re.compile(r"state (met|failed|unchecked) draft (line-\d+/\S+)")
-RUN_HASH = re.compile(r"\b(build|judge)=[0-9a-f]+")
+RUN_HASH = re.compile(r"\b(build|hyp)=[0-9a-f]+")
 
 
 def state_of(row):
@@ -1244,7 +1244,7 @@ def state_of(row):
 
 def norm(row):
     """A try row with the parts that differ by design blanked: the command, the request row that
-    names the build, and each build and judge hash."""
+    names the build, and each build and hyp hash."""
     if row.startswith("$ "):
         return "$"
     if row.startswith("call try: "):
@@ -1567,7 +1567,7 @@ def cmd_page(a):
     w.append("<dt>H0</dt><dd>The Goal's starting build" + (f", <code>build={esc(h0_hash)}</code>" if h0_hash else "")
              + ". Its output is folded under each choice. It shows the reply before the Goal, and is never a pick.</dd>")
     w.append(f"<dt>{app}</dt><dd>The app the examples run on. In each row, <code>build=</code> names a build of {app}, "
-             "and <code>judge=</code> names the hyp that ran the try" + (f", {esc(judges)}" if judges else "") + ".</dd>")
+             "and <code>hyp=</code> names the hyp that ran the try" + (f", {esc(judges)}" if judges else "") + ".</dd>")
     w.append("</dl>")
     # Consequences of earlier picks come after the open questions, under their own heading.
     recs = [r for r in recs if not r.get("of")] + [r for r in recs if r.get("of")]

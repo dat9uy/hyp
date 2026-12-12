@@ -117,12 +117,12 @@ class Rehearse(unittest.TestCase):
         import rehearse
         # One fault: the outputs differ only in Goal names, ids and how the names repeat.
         a = ["$ hyp try d cand",
-             "state unchecked draft line-2/form pair=568671e0c93f build=0ef13fb1c6e4 judge=ddbdbfe34f5d",
+             "state unchecked draft line-2/form pair=568671e0c93f build=0ef13fb1c6e4 hyp=ddbdbfe34f5d",
              "  event output: refused: form: line-1/hello has no check", "  event output: exit 1",
              "  event output: event add 70956292a0e2: added hahij-jabas with H0 build=fbc5e46e3d5b hyp=82e49e52242d",
              "  event output: $ hyp status ", "  event output: refused: no Goal named ", "exit 0"]
         b = ["$ hyp try d sw/s3",
-             "state unchecked draft line-2/form pair=568671e0c93f build=de804d1536c5 judge=ddbdbfe34f5d",
+             "state unchecked draft line-2/form pair=568671e0c93f build=de804d1536c5 hyp=ddbdbfe34f5d",
              "  event output: refused: form: zujag-zihat line-1/hello has no check", "  event output: exit 1",
              "  event output: event add b6e8647a494e: added rotab-vofur with H0 build=fbc5e46e3d5b hyp=5a906f8be01d",
              "  event output: $ hyp status zujag-zihat", "  event output: refused: no Goal named zujag-zihat", "exit 0"]
@@ -203,7 +203,7 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(code, 0, out)
         code, out = self.run_script("try", "--judge", self.judge, "--examples", "p-run", "trial")
         self.assertEqual(code, 0, out)
-        self.assertRegex(out, r"state unchecked draft line-1/probe pair=\w{12} build=\w{12} judge=\w{12}\n"
+        self.assertRegex(out, r"state unchecked draft line-1/probe pair=\w{12} build=\w{12} hyp=\w{12}\n"
                               r"  event output: hi, Bo\n  event output: exit 0\n")
         self.assertEqual(out.split("states of the checks:\n", 1)[1].splitlines()[1].split(), ["line-1/probe", "unchecked"])
         code, out = self.run_script("probe", "p-two", "--look", "sh greet.sh\necho x")
@@ -364,7 +364,7 @@ class Rehearse(unittest.TestCase):
         # A probe fails by design, so its choice has no row of the states of its checks.
         self.assertNotIn('class="verdicts"', sections[0])
         self.assertIn("$ hyp try found trial", a)
-        self.assertRegex(a, r"state unchecked draft line-1/probe pair=\w{12} build=\w{12} judge=\w{12}\n")
+        self.assertRegex(a, r"state unchecked draft line-1/probe pair=\w{12} build=\w{12} hyp=\w{12}\n")
         self.assertIn("  event output: hi, nobody\n", a)
         self.assertIn("  event output: hi, \n", b)
         self.assertNotIn("event output: hi, nobody", b)
