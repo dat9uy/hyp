@@ -2,7 +2,7 @@
 name: hyp-model-thinking
 description: "The model as a design philosophy, for two jobs. Read a design: map each thing of it onto a kind of the model that exists, find the signs that it left the model, and read its loop as prior, evidence, update, miss and stop. Consult the owner: restate the problem in the model's kinds with no mechanism, weigh each tension at full strength, ground the answer in the owner's decisions and fetched sources, turn it into checks, and list the decisions it confirms, sharpens or reverses. Use before a new concept, act, term or list of cases enters a design; when a choice lists things outside the app; when an instruction grows to carry work; when the owner asks for the model lens or the Bayes lens, asks a design question or raises a tension; or inside hyp-rethinking to find breaks and requirements. Not for statistics, and not for three approaches to one concept, which hyp-rethinking owns."
 metadata:
-  version: 3.2.0
+  version: 3.3.0
 ---
 
 # Model thinking
@@ -85,7 +85,7 @@ run.
 | Slot | Question | Healthy when |
 |---|---|---|
 | **Prior** | What is stated before any run, and by whom? | The model and the owner's decisions, in words and examples the owner can read. Small to discover, large to build |
-| **Evidence** | Can each check give both answers? | A baseline shows that the check can fail, and a real candidate shows that it can pass |
+| **Evidence** | Can each check give both answers? | The version before the change shows that the check can fail, and a real version with the change shows that it can pass |
 | **Update** | How does one result change the state? | A state is derived by a rule from the events that the log keeps, never argued by an agent |
 | **Miss** | What does the evidence not test? | A real output that the examples do not decide shows it, as a choice. Only the owner's act adds a want |
 | **Stop** | What ends the loop? | A short list, named before the loop runs: the guards, the offers and the owner's acts |
@@ -99,18 +99,19 @@ Each rule removes a failure that the owner rejected. `references/session-lessons
 gives the event behind each.
 
 - **A check that gives one answer whatever the truth is teaches nothing.**
-- **Use what exists to show both answers.** The baseline shows the fail, and the
-  first real candidate that passes shows the pass. Invent no third thing.
-- **The same check on the same bytes teaches nothing new.** A verdict stays.
-- **One case, one verdict.** Never average an unstable case into a ratio.
+- **Use what exists to show both answers.** The version before the change shows
+  the fail, and the first real version with the change that passes shows the pass.
+  Invent no third thing.
+- **The same check on the same bytes teaches nothing new.** Its answer stays.
+- **One case, one answer.** Never average an unstable case into a ratio.
 - **No ranking between rivals.** Read each one against what the owner asked for.
 - **Evidence never creates the prior.** A case that an agent writes on its own
   idea of "correct" stays the agent's. Only the owner adds a want.
 - **The judge must not share the reasoning it judges.**
-- **Find the hidden translation.** Between the owner's words and a verdict, name
-  who turns words into something that runs, and what makes it trusted. See
+- **Find the hidden translation.** Between the owner's words and the judge's output,
+  name who turns words into something that runs, and what makes it trusted. See
   `references/specification-by-example.md`.
-- **A verdict is a fact; what it means is the owner's.**
+- **The judge's output is a fact; what it means is the owner's.**
 - **One slot, one concept.**
 - **The owner decides better from consequences.** Keep the prior small. Add detail
   as a choice between real outputs, never as approval of an agent's foresight.
@@ -163,7 +164,7 @@ shape is in `references/consult-shape.md`; read it before you write one.
 - A reading: each sign that fires and each empty slot is a break that cites an
   event or is marked foresight. The hidden translation is named.
 - A consult: the problem is stated in kinds with no mechanism; each tension has a
-  plain verdict; each claim cites the model, an owner decision or a fetched
+  plain answer; each claim cites the model, an owner decision or a fetched
   source; each rule has checks for both halves; confirms, sharpens and reverses
   are listed; the lean names its limits and one to three questions with defaults.
 

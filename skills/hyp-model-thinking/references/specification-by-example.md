@@ -12,7 +12,7 @@ Sources: https://www.manning.com/books/specification-by-example and
 https://en.wikipedia.org/wiki/Framework_for_integrated_test
 
 A Bayes reading uses it for one job: to keep the step from the owner's words
-to a verdict honest. That step is a translation. When an agent writes it as
+to the judge's output honest. That step is a translation. When an agent writes it as
 code, part of the prior is a reading the owner never stated and cannot check.
 
 ## How it fills the slots
@@ -20,8 +20,8 @@ code, part of the prior is a reading the owner never stated and cannot check.
 | Slot | What specification by example gives |
 |---|---|
 | **Prior** | The owner's key examples, one per want, in plain data. The owner can read each one and map it to the state or rule of the model it checks, so the translation is now part of the prior. |
-| **Evidence** | An example run on a real candidate. The example states what the pass looks like before any run; the baseline shows the fail. |
-| **Update** | The tool compares the actual output with the expected output by a fixed rule. The code that runs an example records the output and gives no verdict. |
+| **Evidence** | An example run on a real version with the change. The example states what the pass looks like before any run; the version before the change shows the fail. |
+| **Update** | The tool compares the actual output with the expected output by a fixed rule. The code that runs an example records the output and decides no pass or fail. |
 | **Miss** | A real output that no example decides. The owner settles it by choosing between concrete outputs; the choice becomes a new example. |
 | **Stop** | Unchanged. |
 
@@ -46,7 +46,7 @@ code, part of the prior is a reading the owner never stated and cannot check.
 - A want about quality, such as "the explanation is clear", may have no
   observable outcome. Treat that as a sign the want is not ready to measure.
 - Output that varies on every run cannot be an expected output. State a fact
-  about it instead, or the check breaks the rule of one verdict per case.
+  about it instead, or the check breaks the rule of one answer per case.
 - The cost moves to the owner's first examples. Keep them few; a long list of
   examples at the start makes the owner the bottleneck again.
 
