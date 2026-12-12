@@ -35,6 +35,16 @@ item, and name that item in the source of the later want. Show the split in your
 so the owner can undo it. Size alone is no reason to split. A want that is still too big
 shows it as a failed run of its Goal.
 
+## When wants merge
+
+The agent may also merge wants into one Goal, for the same reason. Merge two wants only when
+no part of one rests on what a part of the other makes. Each want that either needs must
+be landed or merged too. One Goal then takes each part of each merged want as one more
+line. Each want keeps its id and its parts, so the land of that Goal counts for each of
+them. Record why in a Proposed item that names each merged want, and show the merge in
+your reply, so the owner can undo it. A merge never joins the parts of two wants into one
+line.
+
 ```json
 {"id": "demo-21", "tag": "Proposed", "date": "2026-12-01", "section": 11,
  "text": "The tool prints the key of each Goal."},

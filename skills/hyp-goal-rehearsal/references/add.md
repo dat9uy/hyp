@@ -54,6 +54,8 @@ patch that makes it from H0.
 
    With a want item, first run `python3
    ~/.claude/skills/hyp-rethinking/scripts/check_chain.py plans/visuals --want WANT-ID`.
+   For merged wants, run it once for each want, and join their texts into the Goal's
+   words, in the order of section 11.
    It shows the want, its parts, and each item they rest on. Under `named by`, it shows
    each other item that names the want, from any page. The want's text gives the Goal's
    words. Write one line for each part, and cite the ids in its `rests_on`. The look of
