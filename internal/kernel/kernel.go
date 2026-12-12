@@ -416,9 +416,9 @@ func runStep(dir string, env []string, line string) ([]byte, int, error) {
 // word added to env. With places, a call row of an example of calls, each
 // word that is a place, such as NAME1, ID1 or FILE1, is the value of that
 // place in places, by rule by-place; a word of a place that places lacks
-// gives a Places block row in place of the call's output, and exit 2. A
-// program that cannot start exits 127, or 126 when it is no program it may
-// run, as sh gives.
+// gives a Places block row in place of the call's output, and the exit of
+// that guard. A program that cannot start exits 127, or 126 when it is no
+// program it may run, as sh gives.
 func runCall(dir string, env []string, call string, places map[string]string) ([]byte, int, error) {
 	vars, argv, err := example.SplitCall(call)
 	if err != nil {
@@ -439,7 +439,7 @@ func runCall(dir string, env []string, call string, places map[string]string) ([
 			}
 		}
 		if miss != nil {
-			return miss, 2, nil
+			return miss, guardOf("Places").Exit, nil
 		}
 	}
 	cmd := exec.Command(argv[0], argv[1:]...)
