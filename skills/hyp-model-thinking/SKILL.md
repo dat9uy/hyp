@@ -2,7 +2,7 @@
 name: hyp-model-thinking
 description: "The model as a design philosophy, for two jobs. Read a design: map each thing of it onto a kind of the model that exists, find the signs that it left the model, and read its loop as prior, evidence, update, miss and stop. Consult the owner: restate the problem in the model's kinds with no mechanism, weigh each tension at full strength, ground the answer in the owner's decisions and fetched sources, turn it into checks, and list the decisions it confirms, sharpens or reverses. Use before a new concept, act, term or list of cases enters a design; when a choice lists things outside the app; when an instruction grows to carry work; when the owner asks for the model lens or the Bayes lens, asks a design question or raises a tension; or inside hyp-rethinking to find breaks and requirements. Not for statistics, and not for three approaches to one concept, which hyp-rethinking owns."
 metadata:
-  version: 3.1.0
+  version: 3.2.0
 ---
 
 # Model thinking
@@ -174,3 +174,6 @@ shape is in `references/consult-shape.md`; read it before you write one.
   when a reason is unclear or disputed.
 - `references/specification-by-example.md`: how examples fill the prior, evidence,
   update and miss slots. Open it when a design turns the owner's words into checks.
+- `references/shape-up.md`: how a fixed stop ends a loop, and how much of the prior
+  the owner states. Open it when a design names what ends a loop, or what the owner
+  says yes to before any work.
