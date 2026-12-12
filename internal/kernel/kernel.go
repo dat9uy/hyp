@@ -1056,13 +1056,8 @@ func cmdShow(k *K, args []string) error {
 			k.println(row("why", e.Why))
 		}
 		if e.Kind == "run" {
-			for i, sp := range e.Steps {
-				k.println(row("step", strconv.Itoa(i+1), strconv.Itoa(sp.Exit)))
-				for _, ln := range strings.SplitAfter(sp.Output, "\n") {
-					if ln != "" {
-						k.println("  " + row("output", strings.TrimSuffix(ln, "\n")))
-					}
-				}
+			for _, ln := range runRows(e)[1:] {
+				k.println(ln)
 			}
 		}
 		return trail
@@ -1406,4 +1401,19 @@ func (k *K) tryOn(exs []exFile, set files.Set, bh string, getStore func() (*Stor
 		}
 	}
 	return nil
+}
+
+// runRows gives the row of a run event and then the rows of its steps:
+// each step with its exit code, and each row that the step wrote.
+func runRows(e *Event) []string {
+	out := []string{lineOf(e)}
+	for i, sp := range e.Steps {
+		out = append(out, row("step", strconv.Itoa(i+1), strconv.Itoa(sp.Exit)))
+		for _, ln := range strings.SplitAfter(sp.Output, "\n") {
+			if ln != "" {
+				out = append(out, "  "+row("output", strings.TrimSuffix(ln, "\n")))
+			}
+		}
+	}
+	return out
 }
