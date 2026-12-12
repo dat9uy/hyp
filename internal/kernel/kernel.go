@@ -347,7 +347,7 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 	env := callEnv()
 	var steps []Step
 	if ex.Build != "" {
-		b, code, err := runCall(w, env, ex.Build)
+		b, code, err := runCall(w, env, ex.Build, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -364,8 +364,9 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 			return nil, err
 		}
 	}
-	for _, c := range ex.Calls {
-		b, code, err := runCall(w, env, c)
+	for i, c := range ex.Calls {
+		places := example.Places(callRows(steps, ex.Calls[:i]))
+		b, code, err := runCall(w, env, c, places)
 		if err != nil {
 			return nil, err
 		}
@@ -412,12 +413,34 @@ func runStep(dir string, env []string, line string) ([]byte, int, error) {
 
 // runCall runs one call with no shell in dir: its words as
 // example.SplitCall splits them, each NAME=VALUE word before the first other
-// word added to env. A program that cannot start exits 127, or 126 when it
-// is no program it may run, as sh gives.
-func runCall(dir string, env []string, call string) ([]byte, int, error) {
+// word added to env. With places, a call row of an example of calls, each
+// word that is a place, such as NAME1, ID1 or FILE1, is the value of that
+// place in places, by rule by-place; a word of a place that places lacks
+// gives a Places block row in place of the call's output, and the exit of
+// that guard. A program that cannot start exits 127, or 126 when it is no
+// program it may run, as sh gives.
+func runCall(dir string, env []string, call string, places map[string]string) ([]byte, int, error) {
 	vars, argv, err := example.SplitCall(call)
 	if err != nil {
 		return []byte(call + ": " + err.Error() + "\n"), 2, nil
+	}
+	if places != nil {
+		var miss []byte
+		seen := map[string]bool{}
+		for i, w := range argv {
+			if !example.IsPlace(w) {
+				continue
+			}
+			if v, ok := places[w]; ok {
+				argv[i] = v
+			} else if !seen[w] {
+				seen[w] = true
+				miss = append(miss, "guard Places: "+w+" is in no earlier reply\n"...)
+			}
+		}
+		if miss != nil {
+			return miss, guardOf("Places").Exit, nil
+		}
 	}
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Path = argv[0]

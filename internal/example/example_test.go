@@ -145,3 +145,21 @@ func TestMask(t *testing.T) {
 		t.Errorf("mask: %q", got)
 	}
 }
+
+func TestPlaces(t *testing.T) {
+	got := Places([]byte("a abcdef012345 b 0123456789ab abcdef012345 rakip-lusip\n"))
+	want := map[string]string{"ID1": "abcdef012345", "ID2": "0123456789ab", "NAME1": "rakip-lusip"}
+	if len(got) != len(want) {
+		t.Fatalf("places: %v", got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("places %s: %q, want %q", k, got[k], v)
+		}
+	}
+	for w, ok := range map[string]bool{"NAME1": true, "ID12": true, "FILE3": true, "NAME0": false, "NAME": false, "xNAME1": false, "ID1x": false} {
+		if IsPlace(w) != ok {
+			t.Errorf("IsPlace(%q) = %v", w, !ok)
+		}
+	}
+}
