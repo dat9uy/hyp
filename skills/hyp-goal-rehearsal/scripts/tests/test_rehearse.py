@@ -205,7 +205,7 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertRegex(out, r"state unchecked draft line-1/probe pair=\w{12} build=\w{12} judge=\w{12}\n"
                               r"  event output: hi, Bo\n  event output: exit 0\n")
-        self.assertEqual(out.split("verdicts:\n", 1)[1].splitlines()[1].split(), ["line-1/probe", "unchecked"])
+        self.assertEqual(out.split("states of the checks:\n", 1)[1].splitlines()[1].split(), ["line-1/probe", "unchecked"])
         code, out = self.run_script("probe", "p-two", "--look", "sh greet.sh\necho x")
         self.assertEqual(code, 2, out)
         self.assertIn("--look must hold text and no newline", out)
@@ -231,13 +231,13 @@ class Rehearse(unittest.TestCase):
         self.assertIn("write line-N/NAME", out)
         self.assertFalse(os.path.exists(os.path.join(self.toy, "p-bad")))
 
-    def test_try_shows_each_verdict_by_build(self):
+    def test_try_shows_the_state_of_each_check_by_build(self):
         code, out = self.run_script("try", "--judge", self.judge, "--examples", "ex",
                                     "h0", "trial", "s-hey", "s-nobody")
         self.assertEqual(code, 0, out)
         self.assertIn("$ hyp try ex s-hey\ncall try: HYP_ACTOR=rehearsal hyp try ex s-hey\n"
                       "move absent-to-absent: none\nstate failed draft line-1/hi ", out)
-        rows = out.split("verdicts:\n", 1)[1].splitlines()
+        rows = out.split("states of the checks:\n", 1)[1].splitlines()
         self.assertEqual(rows[1].split(), ["line-1/hi", "failed", "met", "failed", "met"])
         self.assertEqual(rows[2].split(), ["line-2/quiet", "met", "met", "met", "met"])
 
@@ -361,7 +361,7 @@ class Rehearse(unittest.TestCase):
         # The one word that differs is marked on each side; the build and judge hashes are not.
         self.assertIn("event output: hi, <mark>nobody</mark>", ka)
         self.assertNotIn("<mark>build=", ka + kb)
-        # A probe fails by design, so its choice has no row of verdicts.
+        # A probe fails by design, so its choice has no row of the states of its checks.
         self.assertNotIn('class="verdicts"', sections[0])
         self.assertIn("$ hyp try found trial", a)
         self.assertRegex(a, r"state unchecked draft line-1/probe pair=\w{12} build=\w{12} judge=\w{12}\n")
@@ -518,7 +518,7 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("No check yet.", visible(read(os.path.join(self.toy, "cl-page2.html"))))
 
-    def test_page_verdicts_and_table(self):
+    def test_page_check_states_and_table(self):
         rule = os.path.join(self.toy, "rule", "line-1")
         write(os.path.join(rule, "hi.txtar"), HI)
         write(os.path.join(rule, "ann.txtar"), HI.replace("-- see --\nhi, Ann", "-- see --\nAnn"))
@@ -539,7 +539,7 @@ class Rehearse(unittest.TestCase):
                                  "line-1/hi sh greet.sh see hi, Ann met failed failed"])
         kb = re.search(r'<pre class="kb">(.*?)</pre>', page, flags=re.S).group(1)
         ka = re.search(r'<pre class="ka">([^~]+?)</pre>', page).group(1)
-        # The verdict word that differs is marked on its own, and B's extra output rows are marked whole.
+        # The word of a check's state that differs is marked on its own, and B's extra output rows are marked whole.
         self.assertIn('<span class="met">state <mark>met</mark> draft line-1/hi', ka)
         self.assertIn('<span class="failed">state <mark>failed</mark> draft line-1/hi', kb)
         self.assertIn("<mark>  event output: hey, Ann</mark>", kb)
@@ -766,7 +766,7 @@ class Rehearse(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("line-1: 0 checks\n  line-1/one: no check for $ sh app.sh hi Ann: "
                       "the keeping builds hold no start of it that H0's reply lacks\n", out)
-        self.assertNotIn("welcome", out.split("line-1: 0 checks", 1)[1].split("verdicts of the cut", 1)[0])
+        self.assertNotIn("welcome", out.split("line-1: 0 checks", 1)[1].split("states of the checks of the cut", 1)[0])
         self.assertNotIn("no call of its probes replies otherwise on H0", out)
         self.assertIn("kc/h0 line-1: -, must be failed", out)
 

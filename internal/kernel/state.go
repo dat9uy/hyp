@@ -24,13 +24,13 @@ type Goal struct {
 	Ended     string // "", "landed" or "closed"
 	Runs      []*Event
 
-	verdicts []verdict // computed once, from the runs and the examples held
-	done     bool
+	states []checkState // computed once, from the runs and the examples held
+	done   bool
 }
 
-// verdict is one verdict that the hyp that reads computes: of one check of
+// checkState is one state of a check that the hyp that reads computes: of one check of
 // the example of a key, on one build, from the steps of a run of its pair.
-type verdict struct {
+type checkState struct {
 	Key   string
 	Pair  string
 	Check example.Check
@@ -38,7 +38,7 @@ type verdict struct {
 	Met   bool
 }
 
-func (v verdict) word() string {
+func (v checkState) word() string {
 	if v.Met {
 		return "met"
 	}
@@ -177,22 +177,22 @@ func sortKeys(ks []string) {
 	})
 }
 
-// verdictsOf computes the verdicts of the example of one key from the runs
-// of its pair, once for each check, build and verdict: H0 first, then by
+// statesOf computes the states of the checks of the example of one key from
+// the runs of its pair, once for each check, build and state: H0 first, then by
 // build hash, then in the order of the checks.
-func verdictsOf(key string, ex *example.Example, runs []*Event, h0 string) []verdict {
+func statesOf(key string, ex *example.Example, runs []*Event, h0 string) []checkState {
 	if ex == nil {
 		return nil
 	}
 	pair := ex.Pair()
-	seen := map[verdict]bool{}
-	var out []verdict
+	seen := map[checkState]bool{}
+	var out []checkState
 	for _, r := range runs {
 		if r.Kind != "run" || r.Pair != pair {
 			continue
 		}
 		for _, m := range example.Marks(outputOf(r.Steps, ex), ex) {
-			v := verdict{Key: key, Pair: pair, Check: m.Check, Build: r.Build, Met: m.Holds}
+			v := checkState{Key: key, Pair: pair, Check: m.Check, Build: r.Build, Met: m.Holds}
 			if !seen[v] {
 				seen[v] = true
 				out = append(out, v)
@@ -223,17 +223,17 @@ func verdictsOf(key string, ex *example.Example, runs []*Event, h0 string) []ver
 	return out
 }
 
-// Verdicts gives the verdicts that the hyp that reads computes from the
+// States gives the states of the checks that the hyp that reads computes from the
 // Goal's runs, of each check of each example it holds: H0 first, then by
 // build hash, line number, key and the order of the checks.
-func (g *Goal) Verdicts() []verdict {
+func (g *Goal) States() []checkState {
 	if g.done {
-		return g.verdicts
+		return g.states
 	}
 	g.done = true
-	var all []verdict
+	var all []checkState
 	for _, key := range g.heldKeys() {
-		all = append(all, verdictsOf(key, g.Ex[g.Held[key]], g.Runs, g.H0)...)
+		all = append(all, statesOf(key, g.Ex[g.Held[key]], g.Runs, g.H0)...)
 	}
 	rank := map[string]int{}
 	for i, k := range g.heldKeys() {
@@ -249,15 +249,15 @@ func (g *Goal) Verdicts() []verdict {
 		}
 		return rank[a.Key] < rank[b.Key]
 	})
-	g.verdicts = all
+	g.states = all
 	return all
 }
 
-// verdictsOn gives, for one key held, one of its checks and one build,
+// stateOn gives, for one key held, one of its checks and one build,
 // whether the hyp that reads computes met from a run and whether it
 // computes failed from one.
-func (g *Goal) verdictsOn(key string, c example.Check, build string) (met, failed bool) {
-	for _, v := range g.Verdicts() {
+func (g *Goal) stateOn(key string, c example.Check, build string) (met, failed bool) {
+	for _, v := range g.States() {
 		if v.Key == key && v.Check == c && v.Build == build {
 			if v.Met {
 				met = true
@@ -269,8 +269,8 @@ func (g *Goal) verdictsOn(key string, c example.Check, build string) (met, faile
 	return
 }
 
-// gap gives the first key and check held with no met verdict, or a failed
-// verdict, on a build; failed tells which. ok is true when there is none.
+// gap gives the first key and check held that is not met, or is failed, on
+// a build; failed tells which. ok is true when there is none.
 func (g *Goal) gap(build string) (key string, c example.Check, failed, ok bool) {
 	for _, k := range g.heldKeys() {
 		ex := g.Ex[g.Held[k]]
@@ -278,7 +278,7 @@ func (g *Goal) gap(build string) (key string, c example.Check, failed, ok bool) 
 			return k, example.Check{}, false, false
 		}
 		for _, c := range ex.Checks {
-			met, f := g.verdictsOn(k, c, build)
+			met, f := g.stateOn(k, c, build)
 			if f || !met {
 				return k, c, f, false
 			}
@@ -287,10 +287,10 @@ func (g *Goal) gap(build string) (key string, c example.Check, failed, ok bool) 
 	return "", example.Check{}, false, true
 }
 
-// lastLandCounts gives the met and failed verdicts on the build of the
+// lastLandCounts gives the met and failed states on the build of the
 // last land, of the checks of the examples the Goal holds.
 func (g *Goal) lastLandCounts() (met, failed int) {
-	for _, v := range g.Verdicts() {
+	for _, v := range g.States() {
 		if v.Build != g.LastLand {
 			continue
 		}
@@ -303,8 +303,8 @@ func (g *Goal) lastLandCounts() (met, failed int) {
 	return
 }
 
-// Candidates gives each build other than H0 with a met verdict on every
-// check of every example the Goal holds and no failed verdict on any, by
+// Candidates gives each build other than H0 on which every check of every
+// example the Goal holds is met and none is failed, by
 // build hash.
 func (g *Goal) Candidates() []string {
 	seen := map[string]bool{}

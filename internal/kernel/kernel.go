@@ -774,10 +774,10 @@ func (k *K) whenLine(v *View) string {
 	return row("when", short(v.Head.Act), strconv.Itoa(v.Extra), h)
 }
 
-// verdictRow is the row of one verdict that the hyp that reads computes.
-func (k *K) verdictRow(name string, v verdict) string {
+// checkStateRow is the row of one state of a check that the hyp that reads computes.
+func (k *K) checkStateRow(name string, v checkState) string {
 	n, key := keyRow(v.Key)
-	return row("verdict", v.word(), name, n, key, short(v.Pair), short(v.Check.Hash()), short(v.Build), short(k.Self.Hash), escapeCheck(v.Check.String()))
+	return row("check-state", v.word(), name, n, key, short(v.Pair), short(v.Check.Hash()), short(v.Build), short(k.Self.Hash), escapeCheck(v.Check.String()))
 }
 
 func (k *K) printTail(st *Store, e *Event) {
@@ -861,9 +861,9 @@ func (k *K) printGoal(st *Store, v *View, g *Goal) {
 			k.println("  " + lineOf(r))
 		}
 	}
-	k.println(row("verdicts"))
-	for _, vd := range g.Verdicts() {
-		k.println("  " + k.verdictRow(g.Name, vd))
+	k.println(row("checks"))
+	for _, vd := range g.States() {
+		k.println("  " + k.checkStateRow(g.Name, vd))
 	}
 	if v.Fixed {
 		return
@@ -1071,8 +1071,8 @@ func cmdShow(k *K, args []string) error {
 			n, kk := keyRow(e.Key)
 			k.println(row("example", short(e.Example), e.Name, n, kk))
 			if g := gs[e.Name]; g != nil {
-				for _, vd := range verdictsOf(e.Key, g.Ex[e.Example], g.Runs, g.H0) {
-					k.println(k.verdictRow(e.Name, vd))
+				for _, vd := range statesOf(e.Key, g.Ex[e.Example], g.Runs, g.H0) {
+					k.println(k.checkStateRow(e.Name, vd))
 				}
 			}
 			k.println(row("why", e.Why))
@@ -1411,11 +1411,11 @@ func (k *K) tryOn(exs []exFile, set files.Set, bh string, getStore func() (*Stor
 			continue
 		}
 		for _, m := range example.Marks(b, x.Ex) {
-			verdict := "met"
+			state := "met"
 			if !m.Holds {
-				verdict = "failed"
+				state = "failed"
 			}
-			k.println(row("draft", verdict, n, key, short(pair),
+			k.println(row("draft", state, n, key, short(pair),
 				short(m.Check.Hash()), short(bh), short(k.Self.Hash), escapeCheck(m.Check.String())))
 			if !m.Holds {
 				output()

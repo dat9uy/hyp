@@ -151,7 +151,7 @@ Each rule below is the owner's. Do not drop or weaken one.
   page. It holds the outputs of `build`, of each switched build that answers its question
   otherwise, and of H0. The last land is rule last-land/1 of `hyp spec`, and the `state
   last-land:` row of `status NAME` names its build. "After a land" puts it in `./landed`,
-  and status holds the Goal's verdicts on it. "Pair" means only the do + look pair, as
+  and status holds the states of the Goal's checks on it. "Pair" means only the do + look pair, as
   `pair=H` shows it. Do not use "demo".
 - **The words of a reply.** A call is an act or a read. A row ends at a newline. The form
   of a row is its shape. "Line" means only a Goal's line. Do not write `print` for a

@@ -2,7 +2,7 @@
 
 Write examples of done before the work starts. A change stays a guess until a build meets every one.
 
-hyp is a command-line tool that keeps what you want and what each build did. You add a Goal: what you want, as lines, with examples that test each line. A runner, often an AI coding agent, offers builds. hyp runs your examples on each build and stores every verdict. You land a build only when it meets every example.
+hyp is a command-line tool that keeps what you want and what each build did. You add a Goal: what you want, as lines, with examples that test each line. A runner, often an AI coding agent, offers builds. hyp runs your examples on each build, stores each run, and shows the state of each check. You land a build only when it meets every example.
 
 ## Why hyp exists
 
@@ -10,7 +10,7 @@ When an AI coding agent makes a change, the agent decides alone when the work is
 
 What the work teaches is lost too. You see a wrong result, and then you know what you want. That lesson stays in a chat, and the next session starts without it.
 
-hyp takes the word "done" from the agent and gives it to your examples. It keeps each run of your examples, and each act of yours, in the store, and each read computes the verdicts from those runs.
+hyp takes the word "done" from the agent and gives it to your examples. It keeps each run of your examples, and each act of yours, in the store, and each read computes the state of each check from those runs.
 
 ## The hyp model
 
@@ -93,7 +93,7 @@ Each row of `hyp spec` starts with the kind that it fills, and so does each row 
 
 ### Two implementations of the model
 
-- **hyp-cli** is the app in this repository. It implements the model. It also measures builds: a runner builds an app under its Goals, and hyp-cli measures each build. Its words are Goal, line, example, build, run, verdict, judge and land. They are no words of the model.
+- **hyp-cli** is the app in this repository. It implements the model. It also measures builds: a runner builds an app under its Goals, and hyp-cli measures each build. Its words are Goal, line, example, check, build, run, judge and land. They are no words of the model.
 - **A Goal on any app lives in a hyp-cli store.** "A Goal on X" is a Goal that measures builds of app X. The Goal is events of hyp-cli's log, and the log of app X holds no Goal.
 - **hyp-rethinking** is a second implementation of the model. It helps the owner rethink one concept and decide its items on pages. Its prototype is the skill [skills/hyp-rethinking](skills/hyp-rethinking): pages and Python scripts. It keeps a log of its own. It takes none of hyp-cli's words, and it never writes the hyp-cli store. A Goal on hyp-rethinking lives in a hyp-cli store, as each Goal does.
 - **The rehearsal is in hyp-cli's scope.** It turns an item of a hyp-rethinking page into a Goal. A page is scratch that ends at the rehearsal.
@@ -134,7 +134,7 @@ A Goal is what you want, as lines, with examples that test each line. Rules `goa
 2. You rehearse the add, as "Before the add" says.
 3. You take the `add` offer. hyp runs the examples on H0, and the add row names the Goal.
 4. A runner, often an AI coding agent, takes the `run` offer with a build.
-5. Your `hyp status NAME` shows each verdict. When a build meets every check, it offers its `land`.
+5. Your `hyp status NAME` shows the state of each check. When a build meets every check, it offers its `land`.
 6. You take the `land` offer, or the `close` offer.
 
 When you see a gap in a candidate, you have two ways on:
@@ -161,7 +161,7 @@ hi, Ann
 debug
 ```
 
-Rules `form`, `examples`, `words`, `output` and `hashes` say how hyp reads an example, runs it and names its verdicts.
+Rules `form`, `examples`, `words`, `output` and `hashes` say how hyp reads an example, runs it and gives the state of each check.
 
 An example may hold a `calls` section in place of its `do` and `look`: one call a row, run with no shell. hyp writes the `$` row and the `exit N` of each call itself, and a check names a varying value, such as a hash, by its place in the output, as `ID1`. A later call row may name that place too, and gets its value; guard `Places` blocks a place that no earlier reply holds. Rules `no-shell` and `by-place` say how. An add may give one build call, which makes the program of each build, and rule `build-call` says where it runs. A try shows each check of a draft, and a draft with no check as an `unchecked` row with its whole output.
 
@@ -219,7 +219,7 @@ The two tools use some words with other meanings. This section says "X in Oracle
 - **Variants come from `hyp spec` rows, not from code operators.** Oracles mutates owned code with operators. A hyp variant changes the one place that writes one row of `hyp spec`.
 - **The first result is kept.** In Oracles a test whose result varies judges nothing. In hyp a do + look pair gets one set of steps on one build, by any hyp, and guard `Stable` refuses a second, different one.
 - **H0 is a gate, not only evidence.** Oracles asks for RED as evidence. hyp refuses each add and place whose gap example is met on H0, or on the last land.
-- **No random campaign in a run.** Oracles runs fixed seeds and a random campaign. A random campaign could give two sets of steps for one pair, build and hyp. A seed inside the example bytes is part of the pair hash, so it keeps one verdict.
+- **No random campaign in a run.** Oracles runs fixed seeds and a random campaign. A random campaign could give two sets of steps for one pair, build and hyp. A seed inside the example bytes is part of the pair hash, so each check keeps one state.
 
 ### One word, two meanings
 
@@ -231,7 +231,7 @@ The two tools use some words with other meanings. This section says "X in Oracle
 | judge | in its bug-search benchmark, an LLM that classifies repros | the hyp that runs the examples and compares |
 | trace | the observations of one history | no word; the reply of one call |
 | model | the code that gives the expected result | the hyp model: the specification that each app implements |
-| verdict | `pass` or `violation` of one history | `met` or `failed` of one check |
+| verdict | `pass` or `violation` of one history | no word; the state of one check: `met` or `failed` |
 
 ## Read next
 
@@ -254,4 +254,4 @@ hyp starts from the work of others:
 
 - **[Specification by Example](https://www.manning.com/books/specification-by-example)**, the book by Gojko Adzic (Manning, 2011). The people who want a change agree on concrete examples before the build, and the examples become the tests. hyp keeps the examples as plain text that the owner reads. It adds one rule: each example must fail on H0 before it counts.
 - **[`show-me-your-work`](https://github.com/cursor/plugins/blob/ae5650febf4320793844c12c4adaa937f417f8da/harness/pstack/claude-code/skills/show-me-your-work/SKILL.md)**, a skill of Cursor's pstack. It keeps an append-only decision log. In the hyp store, no file changes after hyp writes it. hyp adds that it calculates every state from the store, so no summary is necessary.
-- **Bayes.** The prior is stated before the evidence, evidence counts only if it could give either answer, and the update follows a rule. In hyp, H0 and the lines are the prior, and H0 shows that each example can fail. A fixed compare gives each verdict. hyp calculates no probability: a verdict is `met` or `failed`.
+- **Bayes.** The prior is stated before the evidence, evidence counts only if it could give either answer, and the update follows a rule. In hyp, H0 and the lines are the prior, and H0 shows that each example can fail. A fixed compare gives the state of each check. hyp calculates no probability: the state of a check is `met` or `failed`.

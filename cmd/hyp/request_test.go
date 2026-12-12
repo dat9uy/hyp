@@ -178,7 +178,7 @@ func TestGoalRequest(t *testing.T) {
 			if err != nil || refused.MatchString(out) {
 				t.Fatalf("the request's command fails: %s\nerr: %v\n%s", line, err, out)
 			}
-			// A try exits 0 when a draft fails, so read its verdicts: b1 meets both examples.
+			// A try exits 0 when a draft fails, so read the states of its checks: b1 meets both examples.
 			if word("try").MatchString(line) && (!metDraft.MatchString(out) || failedDraft.MatchString(out)) {
 				t.Fatalf("the request's try does not print met for every example: %s\n%s", line, out)
 			}

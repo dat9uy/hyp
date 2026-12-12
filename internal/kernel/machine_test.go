@@ -274,7 +274,7 @@ func read(t *testing.T, world string) *snap {
 		}
 		ok := len(s.held) > 0
 		for k := range s.held {
-			// Each check needs a met verdict from a run of its pair on b,
+			// Each check needs a met state from a run of its pair on b,
 			// and no failed one: the output of a run is its one step here.
 			for _, c := range s.ex[k].Checks {
 				met, failed := false, false
@@ -654,9 +654,9 @@ func TestGuardRefusals(t *testing.T) {
 		{"withdrawn placed again", [][]string{add, {"withdraw", "greet", "line-1/t", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ext"}, "guard Adds only: greet line-1/t was withdrawn", 1},
 		{"runner adds", nil, "bot", hyp1, add, "guard Owner acts: only the owner can add\nrule actors/3: ", 2},
 		{"new hyp flag", [][]string{add}, "owner", hyp2, []string{"place", "greet", "--examples", "ex2", "--new-hyp"}, "guard Arguments: --new-hyp is not a flag of this command", 2},
-		{"land with no verdict", [][]string{add}, "owner", hyp1, []string{"land", "greet", "b1"}, "guard Met: greet line-1/a check=", 1},
+		{"land with no state", [][]string{add}, "owner", hyp1, []string{"land", "greet", "b1"}, "guard Met: greet line-1/a check=", 1},
 		{"act after close", [][]string{add, {"close", "greet", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ex2"}, "guard Not ended: greet is closed\nrule ends/2: ", 1},
-		{"second verdict", [][]string{add, {"run", "greet", "b1"}}, "bot", hyp1, []string{"run", "greet", "b1"}, "guard Stable: greet pair=", 1},
+		{"second run", [][]string{add, {"run", "greet", "b1"}}, "bot", hyp1, []string{"run", "greet", "b1"}, "guard Stable: greet pair=", 1},
 		{"try build call that does not split", nil, "bot", hyp1, []string{"try", "ex1", "b1", "--build", "'x"}, "guard Arguments: --build takes a call that splits into words", 2},
 		{"rehearse build call that does not split", nil, "bot", hyp1, []string{"rehearse", "./rr", "--base", "h0", "--words", "w", "--build", "'x", "--line", "gap: x", "--examples", "ex1", "b1"}, "guard Arguments: --build takes a call that splits into words", 2},
 		{"runner closes no Goal", nil, "bot", hyp1, []string{"close", "nobody", "--why", "x"}, "guard Owner acts: only the owner can close\nrule actors/3: only the owner adds, places, withdraws, lands and closes\nguard Name: no Goal named nobody\nrule names/5: ", 2},
@@ -927,7 +927,7 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 }
 
 // TestActPrintsChecksInOrder adds an example of several checks: status
-// prints the verdicts that its hyp computes in the order of the checks.
+// prints the states of the checks that its hyp computes in their order.
 func TestActPrintsChecksInOrder(t *testing.T) {
 	fx := fixture(t)
 	world := t.TempDir()
@@ -945,7 +945,7 @@ func TestActPrintsChecksInOrder(t *testing.T) {
 		}
 	}
 	if strings.Join(got, "|") != "see hi|see there|see hi there|see oh|see yes" {
-		t.Fatalf("status printed the verdicts in the order %q", got)
+		t.Fatalf("status printed the states of the checks in the order %q", got)
 	}
 }
 

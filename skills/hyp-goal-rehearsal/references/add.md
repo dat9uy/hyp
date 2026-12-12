@@ -98,7 +98,7 @@ patch that makes it from H0.
    Then find the open Goals that this Goal touches. The entry call with no NAME names
    each open Goal. Make the entry call with each NAME, and take its `get` offer of each
    example. Take the `try` offer with each one on H0 and on the trial build.
-   Another verdict on the trial build, or another row apart from hashes and Goal names,
+   Another state of a check on the trial build, or another row apart from hashes and Goal names,
    shows a reply that both Goals change. Compare the rows too, because a gap example can
    fail on both builds. Also read each open Goal's lines for a reply that this Goal's
    lines change.
