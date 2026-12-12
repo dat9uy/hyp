@@ -1284,7 +1284,10 @@ func cmdVersion(k *K, args []string) error {
 
 func cmdTry(k *K, args []string) error {
 	var b blocks
-	a, ok := parseUsage(&b, "try", args, nil, 2, 1<<30)
+	a, ok := parseUsage(&b, "try", args, []string{"--build"}, 2, 1<<30)
+	if ok {
+		ok, _ = b.keep(buildFlag(a))
+	}
 	k.actorBlocks(&b)
 	if !ok {
 		return b.err()
@@ -1293,6 +1296,7 @@ func cmdTry(k *K, args []string) error {
 	if _, err := b.keep(err); err != nil {
 		return err
 	}
+	withBuild(exs, a)
 	getStore := k.storeGetter()
 	sides, err := k.buildSides(&b, a.pos[1:], getStore)
 	if err != nil {
@@ -1307,6 +1311,28 @@ func cmdTry(k *K, args []string) error {
 		}
 	}
 	return nil
+}
+
+// buildFlag blocks a --build that does not split into the words of a call.
+func buildFlag(a *argv) error {
+	if _, has := a.vals["--build"]; !has {
+		return nil
+	}
+	if _, _, err := example.SplitCall(a.one("--build")); err != nil {
+		return badArg("--build takes a call that splits into words: %s", err.Error())
+	}
+	return nil
+}
+
+// withBuild gives each draft the --build of a, when a gives one, as the
+// build call that makes the program of each build before its calls.
+func withBuild(exs []exFile, a *argv) {
+	if _, has := a.vals["--build"]; !has {
+		return
+	}
+	for _, x := range exs {
+		x.Ex.Build = a.one("--build")
+	}
 }
 
 // tryOn runs each draft on one build, and prints its rows.

@@ -649,6 +649,8 @@ func TestGuardRefusals(t *testing.T) {
 		{"land with no verdict", [][]string{add}, "owner", hyp1, []string{"land", "greet", "b1"}, "guard Met: greet line-1/a check=", 1},
 		{"act after close", [][]string{add, {"close", "greet", "--why", "x"}}, "owner", hyp1, []string{"place", "greet", "--examples", "ex2"}, "guard Not ended: greet is closed\nrule ends/2: ", 1},
 		{"second verdict", [][]string{add, {"run", "greet", "b1"}}, "bot", hyp1, []string{"run", "greet", "b1"}, "guard Stable: greet pair=", 1},
+		{"try build call that does not split", nil, "bot", hyp1, []string{"try", "ex1", "b1", "--build", "'x"}, "guard Arguments: --build takes a call that splits into words", 2},
+		{"rehearse build call that does not split", nil, "bot", hyp1, []string{"rehearse", "./rr", "--base", "h0", "--words", "w", "--build", "'x", "--line", "gap: x", "--examples", "ex1", "b1"}, "guard Arguments: --build takes a call that splits into words", 2},
 		{"runner closes no Goal", nil, "bot", hyp1, []string{"close", "nobody", "--why", "x"}, "guard Owner acts: only the owner can close\nrule actors/3: only the owner adds, places, withdraws, lands and closes\nguard Name: no Goal named nobody\nrule names/5: ", 2},
 	}
 	for _, c := range cases {
