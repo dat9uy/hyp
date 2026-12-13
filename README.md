@@ -63,6 +63,7 @@ flowchart LR
 ### Actors and their instructions
 
 - **An actor's instructions are no part of the app.** A skill or a prompt tells an actor what to do. What the actor makes enters the app only as the content of a call. The app keeps that content as given.
+- **An instruction has two readers.** An agent reads it when it acts. The owner reads it to know what to do. Both are actors, so an instruction outside the app is normal.
 - **An instruction holds no fact of its app.** Each fact that an actor needs is a row of a reply.
 - **Each call that an actor may make is an offer of the app.** Each call that it may not make is a guard. An instruction names an offer by its act, and the app spells the call.
 - **An instruction keeps the actor's name.** The app cannot prove a name, so the instruction gives it, as "never `owner`" in [AGENTS.md](AGENTS.md).

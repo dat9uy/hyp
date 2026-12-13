@@ -85,7 +85,8 @@ A new choice names its switched build as `references/visualize.md`, "Names", say
     switched build of H0 as one, with its source change. Name each part that is free for
     the builder or not checked. The owner edits or removes checks there. An edited check
     is a new example to place, and the old one is withdrawn.
-12. **Give the owner the commands.** The entry call with NAME offers `place` and
+12. **Give the owner the commands.** When you act for the owner, split them as the
+    paragraph after this list says. The entry call with NAME offers `place` and
     `withdraw` to the owner. Write the `place` offer into `place.sh` in the scratch folder
     as PLACE, with the examples in a folder that stays. Then write each `withdraw` offer
     as WITHDRAW. Each takes `"$D/judge/hyp"` for `hyp`. Name it by its absolute path, as
@@ -103,6 +104,12 @@ A new choice names its switched build as `references/visualize.md`, "Names", say
     exit $s
     ```
 
+When you act for the owner, as "The owner's delegate" of `AGENTS.md` says, split the
+script. Put only the place of the owner's picks into `place.sh`, and run it yourself. Put
+each withdraw and the place of each hit into `withdraw.sh`, for the owner. Until the owner
+runs it, a coarse example that a pick replaces can fail on the new build. The Goal then
+has no candidate.
+
 When a line must change, the owner closes the Goal and adds a new one with `--after` the
 old add. The `scratch` offer has no `--after`: rehearse that add by hand on a copy.
 
@@ -116,4 +123,4 @@ old add. The `scratch` offer has no `--after`: rehearse that add by hand on a co
 - The place on the copy gave no refusal, and so did each withdraw of an example that it
   replaces.
 - Your message gives the checks as step 11 says, and `place.sh` by its absolute path,
-  written as step 12 says.
+  written as step 12 says. When you act for the owner, it gives `withdraw.sh` too.
