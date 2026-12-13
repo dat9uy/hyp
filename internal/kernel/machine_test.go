@@ -33,7 +33,7 @@ const (
 )
 
 func exText(look, see string) string {
-	return "-- words --\nw\n-- look --\n" + look + "\n-- see --\n" + see + "\n"
+	return "-- words --\nw\n-- calls --\n" + look + "\n-- see --\n" + see + "\n"
 }
 
 // fixture writes the builds and the example folders the tests name.
@@ -74,7 +74,7 @@ func fakeRun(world string) Runner {
 			}
 		}
 		out := g
-		if strings.TrimSpace(ex.Look) == "unstable" {
+		if ex.Calls[0] == "unstable" {
 			out = "one\n"
 			if g == gB1 {
 				m := filepath.Join(world, "mark")
@@ -918,7 +918,7 @@ func TestSkippedReadsKeepPastLines(t *testing.T) {
 	if r.code != 0 || !strings.Contains(r.out, "state: open no candidate hyp="+short(hyp1.Hash)+"\n") || strings.Contains(r.out, "land ") {
 		t.Fatalf("status of the new kernel: %d %q %q", r.code, r.out, r.err)
 	}
-	nonl := []byte("-- words --\nw\n-- look --\ncat greeting\n-- see --\nhi")
+	nonl := []byte("-- words --\nw\n-- calls --\ncat greeting\n-- see --\nhi")
 	ex := filepath.Join(world, "nonl", "line-1", "hi.txtar")
 	os.MkdirAll(filepath.Dir(ex), 0o755)
 	os.WriteFile(ex, nonl, 0o644)
@@ -938,7 +938,7 @@ func TestActPrintsChecksInOrder(t *testing.T) {
 	world := t.TempDir()
 	ex := filepath.Join(world, "ex", "line-1", "many.txtar")
 	os.MkdirAll(filepath.Dir(ex), 0o755)
-	os.WriteFile(ex, []byte("-- words --\nw\n-- look --\ncat greeting\n-- see --\nhi\n-- see --\nthere\n-- see --\nhi there\n-- see --\noh\n-- see --\nyes\n"), 0o644)
+	os.WriteFile(ex, []byte("-- words --\nw\n-- calls --\ncat greeting\n-- see --\nhi\n-- see --\nthere\n-- see --\nhi there\n-- see --\noh\n-- see --\nyes\n"), 0o644)
 	r := do(fx, world, "store", "owner", hyp1, "add", "greet", "--base", "h0", "--words", "w", "--line", "gap: hi", "--examples", filepath.Join(world, "ex"))
 	if r.code != 0 {
 		t.Fatal(r.err)

@@ -38,31 +38,32 @@ func TestChecksHold(t *testing.T) {
 }
 
 func TestParseForm(t *testing.T) {
-	good := "\n-- words --\nw\n-- input/a/b --\nx\n-- do --\necho one\n\necho two\n-- look --\ncat a/b\n-- see --\nx\n-- never see --\ny\n-- see only --\nx\nexit 0\n"
+	good := "\n-- words --\nw\n-- input/a/b --\nx\n-- calls --\n./a/b one\n\n./a/b two\n-- see --\nx\n-- never see --\ny\n-- see only --\nx\nexit 0\n"
 	ex, err := Parse([]byte(good))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ex.Words != "w\n" || ex.Look != "cat a/b" || len(ex.Do) != 2 || len(ex.Inputs) != 1 || ex.Inputs[0].Path != "a/b" || len(ex.Checks) != 3 || ex.Checks[2].Text != "x\nexit 0" {
+	if ex.Words != "w\n" || len(ex.Calls) != 2 || len(ex.Inputs) != 1 || ex.Inputs[0].Path != "a/b" || len(ex.Checks) != 3 || ex.Checks[2].Text != "x\nexit 0" {
 		t.Fatalf("parsed %+v", ex)
 	}
-	if _, err := Parse([]byte("-- words --\nw\n-- look --\ntrue\n")); err != nil {
+	if _, err := Parse([]byte("-- words --\nw\n-- calls --\n./x\n")); err != nil {
 		t.Fatalf("an example with no check: %v", err)
 	}
 	bad := map[string]string{
-		"-- words --\nw\n-- run --\nx\n-- floor: contains --\na\n":                  "has an unknown section run",
-		"-- words --\nw\n-- look --\nx\n-- floor: contains --\na\n":                 "has an unknown section floor: contains",
-		"x\n-- words --\nw\n-- look --\nx\n-- see --\na\n":                          "has text before its first section",
-		"-- words --\nw\n-- see --\na\n":                                            "has no look",
-		"-- look --\nx\n-- see --\na\n":                                             "has no words",
-		"-- words --\nw\n-- do --\na\n-- do --\nb\n-- look --\nx\n-- see --\na\n":   "has two do sections",
-		"-- words --\nw\n-- look --\nx\n-- look --\ny\n-- see --\na\n":              "has two look sections",
-		"-- words --\nw\n-- look --\nx\ny\n-- see --\na\n":                          "has a look that is not one row",
-		"-- words --\nw\n-- input/../a --\n-- look --\nx\n-- see --\na\n":           "has a bad input path ../a",
-		"-- words --\nw\n-- look --\nx\n-- see --\na\n-- see --\na\n":               "has the check see a twice",
-		"-- words --\nw\n-- look --\nx\n-- see only --\na\n-- see only --\nb\n":     "has two see only checks that differ",
-		"-- words --\nw\n-- look --\nx\n-- see only --\na\n-- see --\nb\n":          "has a see only that see b does not hold on",
-		"-- words --\nw\n-- look --\nx\n-- see --\nhi, Ann\n-- never see --\nAnn\n": "has see hi, Ann that holds never see Ann",
+		"-- words --\nw\n-- run --\nx\n-- floor: contains --\na\n":                   "has an unknown section run",
+		"-- words --\nw\n-- calls --\nx\n-- floor: contains --\na\n":                 "has an unknown section floor: contains",
+		"x\n-- words --\nw\n-- calls --\nx\n-- see --\na\n":                          "has text before its first section",
+		"-- words --\nw\n-- see --\na\n":                                             "has no calls",
+		"-- calls --\nx\n-- see --\na\n":                                             "has no words",
+		"-- words --\nw\n-- look --\nx\n-- see --\na\n":                              "has a do or a look, the old form",
+		"-- words --\nw\n-- do --\na\n-- calls --\nx\n-- see --\na\n":                "has a do or a look, the old form",
+		"-- look --\nx\n-- words --\nw\n-- words --\nv\n":                            "has a do or a look, the old form",
+		"-- words --\nw\n-- calls --\nx\n-- calls --\ny\n-- see --\na\n":             "has two calls sections",
+		"-- words --\nw\n-- input/../a --\n-- calls --\nx\n-- see --\na\n":           "has a bad input path ../a",
+		"-- words --\nw\n-- calls --\nx\n-- see --\na\n-- see --\na\n":               "has the check see a twice",
+		"-- words --\nw\n-- calls --\nx\n-- see only --\na\n-- see only --\nb\n":     "has two see only checks that differ",
+		"-- words --\nw\n-- calls --\nx\n-- see only --\na\n-- see --\nb\n":          "has a see only that see b does not hold on",
+		"-- words --\nw\n-- calls --\nx\n-- see --\nhi, Ann\n-- never see --\nAnn\n": "has see hi, Ann that holds never see Ann",
 	}
 	for in, want := range bad {
 		if _, err := Parse([]byte(in)); err == nil || err.Error() != want {
@@ -72,17 +73,17 @@ func TestParseForm(t *testing.T) {
 }
 
 func TestPairLeavesOutWordsAndChecks(t *testing.T) {
-	a, _ := Parse([]byte("-- words --\none\n-- do --\nx\n-- look --\ny\n-- see --\nz\n"))
-	b, _ := Parse([]byte("-- words --\ntwo\n-- do --\nx\n-- look --\ny\n-- see --\nq\n"))
-	c, _ := Parse([]byte("-- words --\none\n-- look --\ny\n-- see --\nz\n"))
+	a, _ := Parse([]byte("-- words --\none\n-- calls --\nx\ny\n-- see --\nz\n"))
+	b, _ := Parse([]byte("-- words --\ntwo\n-- calls --\nx\ny\n-- see --\nq\n"))
+	c, _ := Parse([]byte("-- words --\none\n-- calls --\ny\n-- see --\nz\n"))
 	if a.Pair() != b.Pair() || a.Pair() == c.Pair() {
-		t.Fatal("the pair hash reads the words or the checks, or misses the do")
+		t.Fatal("the pair hash reads the words or the checks, or misses a call")
 	}
 	if a.Checks[0].Hash() != c.Checks[0].Hash() || a.Checks[0].Hash() == b.Checks[0].Hash() {
 		t.Fatal("the check hash reads more than the check")
 	}
-	d, _ := Parse([]byte("-- words --\nw\n-- look --\ny\n-- see --\nonly hi\n"))
-	e, _ := Parse([]byte("-- words --\nw\n-- look --\ny\n-- see only --\nhi\n"))
+	d, _ := Parse([]byte("-- words --\nw\n-- calls --\ny\n-- see --\nonly hi\n"))
+	e, _ := Parse([]byte("-- words --\nw\n-- calls --\ny\n-- see only --\nhi\n"))
 	if d.Checks[0].Hash() == e.Checks[0].Hash() {
 		t.Fatal("a see of \"only hi\" and a see only of \"hi\" get one check hash")
 	}
@@ -118,10 +119,10 @@ func TestSplitCall(t *testing.T) {
 
 func TestParseCalls(t *testing.T) {
 	ex, err := Parse([]byte("-- words --\nw\n-- calls --\ncat a\n\necho b\n-- see --\nb\n"))
-	if err != nil || len(ex.Calls) != 2 || ex.Look != "" {
+	if err != nil || len(ex.Calls) != 2 {
 		t.Fatalf("calls: %v %+v", err, ex)
 	}
-	old, _ := Parse([]byte("-- words --\nw\n-- look --\ncat a\n"))
+	old, _ := Parse([]byte("-- words --\nw\n-- calls --\ncat a\n"))
 	p := old.Pair()
 	old.Build = "make"
 	if old.Pair() == p {

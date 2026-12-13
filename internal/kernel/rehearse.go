@@ -396,12 +396,20 @@ func (k *K) programCommands(a *argv, base files.Set) (map[string]bool, error) {
 		}
 		return cmds, nil
 	}
-	ex, err := example.Parse([]byte("-- words --\nhelp\n-- look --\n" + shellQuote("./"+p) + " help\n"))
+	ex, err := example.Parse([]byte("-- words --\nhelp\n-- calls --\n" + shellQuote("./"+p) + " help\n"))
 	if err != nil {
 		return nil, err
 	}
 	if _, has := a.vals["--build"]; has {
 		ex.Build = a.one("--build")
+	} else {
+		// With no build call, PATH of --base is the program as an input,
+		// by rule program.
+		for _, f := range base {
+			if f.Path == filepath.ToSlash(filepath.Clean(p)) {
+				ex.Inputs = append(ex.Inputs, example.Input{Path: f.Path, Data: f.Data})
+			}
+		}
 	}
 	steps, err := k.runOne(base, ex, k.storeGetter())
 	if err != nil {
@@ -417,7 +425,7 @@ func (k *K) programCommands(a *argv, base files.Set) (map[string]bool, error) {
 	return cmds, nil
 }
 
-// shellQuote quotes a word for /bin/sh.
+// shellQuote quotes a word as example.SplitCall reads it.
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

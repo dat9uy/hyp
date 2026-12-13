@@ -151,11 +151,11 @@ An example is one text file. This one tests the line "the greeting says hi". A t
 ```text
 -- words --
 After a name is set, greet says hi to that name.
--- do --
-sh greet set Ann
--- look --
-sh greet
+-- calls --
+./greet set Ann
+./greet
 -- see --
+$ ./greet
 hi, Ann
 -- never see --
 debug
@@ -163,15 +163,15 @@ debug
 
 Rules `form`, `examples`, `words`, `output` and `hashes` say how hyp reads an example, runs it and gives the state of each check.
 
-An example may hold a `calls` section in place of its `do` and `look`: one call a row, run with no shell. hyp writes the `$` row and the `exit N` of each call itself, and a check names a varying value, such as a hash, by its place in the output, as `ID1`. A later call row may name that place too, and gets its value; guard `Places` blocks a place that no earlier reply holds. Rules `no-shell` and `by-place` say how. An add may give one build call, which makes the program of each build, and rule `build-call` says where it runs. A try shows each check of a draft, and a draft with no check as an `unchecked` row with its whole output.
+The `calls` section holds one call a row, run with no shell. Each call runs the one program of the example, `./greet` here: the program of its first call. It is an input of the example or a file that the build call made, and guard `Program` blocks each other call. A `do` or a `look` section is the old form, and rule `form` refuses it. hyp writes the `$` row and the `exit N` of each call itself, and a check names a varying value, such as a hash, by its place in the output, as `ID1`. A later call row may name that place too, and gets its value; guard `Places` blocks a place that no earlier reply holds. Rules `no-shell` and `by-place` say how. An add may give one build call, which makes the program of each build, and rule `build-call` says where it runs. A try shows each check of a draft, and a draft with no check as an `unchecked` row with its whole output.
 
 ### Before the add
 
 When you say yes to a want, an agent drafts a coarse Goal at once. It holds your words, a line for each part you accepted, and an example for each line. A part that H0 already does is a keep line. You add it at once, so the want waits in your store, and `hyp status` lists it.
 
-- **The agent writes only how to look.** It writes the `do` and the `look`, never what to see. One rule cuts each check from real replies, and you may edit any check.
+- **The agent writes only how to look.** It writes the calls, never what to see. One rule cuts each check from real replies, and you may edit any check.
 - **A trial build gives the replies you want first.** When no build gives them yet, the agent writes one.
-- **H0 is the breaking build of each gap line.** A look writes `$ COMMAND` before each call. The cut keeps one check for each call whose reply rows differ on H0.
+- **H0 is the breaking build of each gap line.** hyp writes `$ COMMAND` before the rows of each call. The cut keeps one check for each call whose reply rows differ on H0.
 - **A switched build of H0 shows that a keep check can fail.** A switched build is a copy of a build with one source change. The agent makes one of H0 for each keep line.
 - **A scratch store shows each land row.** The agent adds the Goal there, and runs the trial build and each switched build. The rehearsal shows the name that the add gives the Goal.
 - **A new Goal takes the head of the open landing as its base.** The landing is each Goal that is open in your store, and its branch is `landing`. With no Goal open, the base is `main`.
@@ -210,7 +210,7 @@ The two tools use some words with other meanings. This section says "X in Oracle
 | a calibration: a named wrong answer that a law must reject | a switched build of H0 for each keep line, on which a keep check must fail |
 | GREEN | a candidate: met on every check of every example |
 | `differs`, one exact data compare | a check: `see`, `never see` or `see only` |
-| `crashed`: production threw | a do step that exits other than 0 adds its rows and `exit N` to the output |
+| `crashed`: production threw | a call adds its rows and `exit N` to the output |
 | a survivor that no history reaches (`unreached`, `not-observed`) | a row that no example reaches, which the pull request lists |
 | a distinguishing witness | the first call whose rows differ, with the output of each build |
 | the developer approves each law | only the owner adds, places, withdraws, lands and closes |
@@ -220,7 +220,7 @@ The two tools use some words with other meanings. This section says "X in Oracle
 - **Who writes the model.** In Oracles an agent writes an independent model and the check code, and a review checks that the model is independent. hyp has no separate model file. The agent writes only how to look. One rule cuts each check from real replies, and the owner's add makes it the Goal's.
 - **A survivor is the owner's choice, not a defect.** In Oracles each surviving mutant is a gap that the agent closes. In hyp a variant that meets every example, and moves a call of an example, is a choice for the owner. hyp never calls a build wrong, and the owner picks the output.
 - **Variants come from `hyp spec` rows, not from code operators.** Oracles mutates owned code with operators. A hyp variant changes the one place that writes one row of `hyp spec`.
-- **The first result is kept.** In Oracles a test whose result varies judges nothing. In hyp a do + look pair gets one set of steps on one build, by any hyp, and guard `Stable` refuses a second, different one.
+- **The first result is kept.** In Oracles a test whose result varies judges nothing. In hyp a pair gets one set of steps on one build, by any hyp, and guard `Stable` refuses a second, different one.
 - **H0 is a gate, not only evidence.** Oracles asks for RED as evidence. hyp refuses each add and place whose gap example is met on H0, or on the last land.
 - **No random campaign in a run.** Oracles runs fixed seeds and a random campaign. A random campaign could give two sets of steps for one pair, build and hyp. A seed inside the example bytes is part of the pair hash, so each check keeps one state.
 
@@ -241,7 +241,7 @@ The two tools use some words with other meanings. This section says "X in Oracle
 - `hyp spec`: the machine, as the code acts on it.
 - `hyp status`: each Goal, and each call that hyp offers you now.
 - [AGENTS.md](AGENTS.md): how hyp is changed, how a runner builds a Goal with `/goal`, and how to build and test hyp.
-- [bootstrap/examples](bootstrap/examples): the examples of the first Goal, the kernel. They use the form before `do`, `look` and the checks, so the current hyp cannot read them.
+- [bootstrap/examples](bootstrap/examples): the examples of the first Goal, the kernel. They use a form before the calls and the checks, so the current hyp cannot read them.
 - [skills/hyp-goal-rehearsal](skills/hyp-goal-rehearsal): the rehearsal of an add or a place.
 - [skills/hyp-rethinking](skills/hyp-rethinking): the prototype of the second implementation.
 
