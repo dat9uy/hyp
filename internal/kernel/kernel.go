@@ -886,11 +886,11 @@ func cmdStatus(k *K, args []string) error {
 	}
 	k.println(k.whenLine(v))
 	if len(gs) == 0 {
-		k.println(row("no-goals"))
+		k.println(row("no-goals", short(k.Self.Hash)))
 	}
 	var all []*Goal
 	for _, n := range addOrder(v, gs) {
-		k.println(row("overview", n, gs[n].State()))
+		k.println(row("overview", n, gs[n].State(), short(k.Self.Hash)))
 		all = append(all, gs[n])
 	}
 	if !v.Fixed {
@@ -900,15 +900,16 @@ func cmdStatus(k *K, args []string) error {
 }
 
 func (k *K) printGoal(st *Store, v *View, g *Goal) {
-	k.println(row("goal", g.Name))
-	k.println(row("state", g.State()))
+	h := short(k.Self.Hash)
+	k.println(row("goal", g.Name, h))
+	k.println(row("state", g.State(), h))
 	k.println(row("words", g.Words))
 	k.println(row("h0", short(g.H0)))
 	if g.BuildCall != "" {
 		k.println(row("build-call", g.BuildCall))
 	}
 	met, failed := g.lastLandCounts()
-	k.println(row("last-land", short(g.LastLand), strconv.Itoa(met), strconv.Itoa(failed)))
+	k.println(row("last-land", short(g.LastLand), strconv.Itoa(met), strconv.Itoa(failed), h))
 	for i, l := range g.Lines {
 		k.println(row("line", strconv.Itoa(i+1), l.Kind, l.Text))
 	}
@@ -926,7 +927,7 @@ func (k *K) printGoal(st *Store, v *View, g *Goal) {
 			k.println("  " + lineOf(r))
 		}
 	}
-	k.println(row("checks"))
+	k.println(row("checks", h))
 	for _, vd := range g.States() {
 		k.println("  " + k.checkStateRow(g.Name, vd))
 	}
@@ -968,7 +969,7 @@ func offerArgs(c *command, name string) string {
 func (k *K) printOffers(st *Store, gs []*Goal, name string) {
 	var rows []string
 	for _, c := range commands {
-		if c.Who == "owner" && st.Clone {
+		if c.Who == "owner" && st.Clone != "" {
 			continue
 		}
 		if name == "" && strings.Contains(c.Usage, " NAME ") {
@@ -1288,7 +1289,14 @@ func cmdClone(k *K, args []string) error {
 	if i, why := st.whole(); i >= 0 {
 		return envFail("%s", why)
 	}
-	return stage(a.pos[0], func(tmp string) error {
+	at := ""
+	for _, l := range st.Lists {
+		if !l.Virtual {
+			at = l.Act
+		}
+	}
+	var ev *Event
+	err = stage(a.pos[0], func(tmp string) error {
 		if err := os.Mkdir(filepath.Join(tmp, dirEvents), 0o755); err != nil {
 			return envFail("%s cannot be written", a.pos[0])
 		}
@@ -1323,7 +1331,7 @@ func cmdClone(k *K, args []string) error {
 		}
 		var ids []string
 		for id, e := range st.Events {
-			if !e.owner() {
+			if !e.listed() {
 				ids = append(ids, id)
 			}
 		}
@@ -1333,8 +1341,20 @@ func cmdClone(k *K, args []string) error {
 				return err
 			}
 		}
-		return os.WriteFile(filepath.Join(tmp, fileClone), []byte("hyp clone: this store takes runs only\n"), 0o644)
+		// The clone keeps its first event, with a list of its own: it names
+		// the newest call of the store it copies, so a later clone of the
+		// same store by the same hyp and actor writes the same files.
+		ev = newEvent(&Event{Kind: "clone", At: at, Hyp: k.Self.Hash, Actor: k.Actor})
+		if err := k.writeFile(tmp, ev.path(), ev.encode()); err != nil {
+			return err
+		}
+		return k.writeList(tmp, ev.ID, k.Self.Hash)
 	})
+	if err != nil {
+		return err
+	}
+	k.println(lineOf(ev))
+	return nil
 }
 
 // cmdInit makes a new store: a new folder with an empty events folder.

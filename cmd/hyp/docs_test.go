@@ -42,12 +42,12 @@ func specNames() (map[string]map[string]bool, map[string]string) {
 }
 
 // An instruction names no step of the rehearsal's program that hyp offers as
-// a call. A step is offered when hyp spec holds call X, that call takes each
+// a call. A step is offered when hyp spec holds act X, the form of that act takes each
 // flag that the step names, and it needs no Goal NAME. --judge names the hyp
 // that runs, so the call needs no such flag.
 func TestDocsNameNoProgramStepThatHypOffers(t *testing.T) {
 	usage := map[string]string{}
-	row := regexp.MustCompile(`^call ([a-z-]+): (.*)$`)
+	row := regexp.MustCompile(`^act ([a-z-]+)/\d+: its form is (.*)$`)
 	for l := range strings.SplitSeq(kernel.Spec(), "\n") {
 		if m := row.FindStringSubmatch(l); m != nil {
 			usage[m[1]] = m[2] + " "
@@ -146,8 +146,8 @@ func TestDocsNameWhatHypStates(t *testing.T) {
 		for _, c := range codeOf(text) {
 			for _, m := range call.FindAllStringSubmatch(c, -1) {
 				word, args := m[2], strings.TrimSpace(m[3])
-				if !names["call"][word] {
-					t.Errorf("%s: %q names %s, which no call row of hyp spec names", doc, c, word)
+				if !names["act"][word] {
+					t.Errorf("%s: %q names %s, which no act row of hyp spec names", doc, c, word)
 					continue
 				}
 				if (m[1] != "" || args != "") && !entryCalls[word] {
@@ -161,10 +161,10 @@ func TestDocsNameWhatHypStates(t *testing.T) {
 			}
 		}
 		for _, m := range offer.FindAllStringSubmatch(text, -1) {
-			check("call", m[1], m[0])
+			check("act", m[1], m[0])
 		}
 		for _, m := range calls.FindAllStringSubmatch(text, -1) {
-			check("call", m[1], m[0])
+			check("act", m[1], m[0])
 		}
 		for _, m := range rules.FindAllStringSubmatch(text, -1) {
 			for _, q := range quoted.FindAllStringSubmatch(m[1], -1) {

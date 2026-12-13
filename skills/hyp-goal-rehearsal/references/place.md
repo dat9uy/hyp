@@ -37,8 +37,8 @@ the commands that the owner runs. Get the judge first, as `SKILL.md` says.
 
 A new choice names its switched build as the picks page does:
 
-- by its call, the `$ COMMAND` row of its first call whose rows move;
-- then by its first moved row;
+- by its call, the `$ COMMAND` row of its first call whose rows differ;
+- then by its first row that differs;
 - then by its source change.
 
 For a new choice of step 4, give `choice` the
@@ -60,7 +60,7 @@ its source change.
    for the members that H0 meets. Lines are fixed at the add. Without such a line, name
    those members under "Not covered" in your message, with the calls that hold them.
 7. **Try each example on H0, and on the build of the last land when one follows the add.**
-   A gap example must fail on both, and a guard example must be met on H0. Guard Goal kind
+   A gap example must fail on both, and a guard example must be met on H0. Guard Goal line type
    reads only H0. A gap example met on the build of the last land is met by that land
    already, so stop, as `SKILL.md` says.
 8. **With `#N`, try each one on `build`.** Show the owner each row of the try. When one

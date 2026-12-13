@@ -27,7 +27,6 @@ const (
 	dirHyps   = "hyps"
 	dirTmp    = "tmp"
 	fileLock  = "lock"
-	fileClone = "clone"
 )
 
 var keptDirs = []string{dirEvents, dirLists, dirBuilds, dirHyps}
@@ -67,6 +66,7 @@ type Event struct {
 	Actor     string       `json:"actor,omitempty"`
 	Steps     []Step       `json:"steps,omitempty"`
 	BuildCall string       `json:"buildcall,omitempty"`
+	At        string       `json:"at,omitempty"`
 
 	ID  string `json:"-"`
 	old bool   // a result in the form before one state per check
@@ -132,6 +132,10 @@ func (e *Event) path() string { return dirEvents + "/" + e.ID }
 
 func (e *Event) owner() bool { return isOwnerKind(e.Kind) }
 
+// listed tells whether an event has a list of its own: an owner call, or
+// the clone event that a clone keeps first.
+func (e *Event) listed() bool { return e.owner() || e.Kind == "clone" }
+
 func isOwnerKind(k string) bool {
 	return k == "add" || k == "place" || k == "withdraw" || k == "land" || k == "close"
 }
@@ -174,6 +178,11 @@ func decodeEvent(b []byte) (*Event, bool) {
 				return nil, false
 			}
 		}
+	case "clone":
+		if !isHex64(e.Hyp) || (e.At != "" && !isHex64(e.At)) || e.Name != "" {
+			return nil, false
+		}
+		return &e, true
 	case "run":
 		if !isHex64(e.Build) || !isHex64(e.Pair) || !isHex64(e.Hyp) || len(e.Steps) == 0 {
 			return nil, false
@@ -274,7 +283,7 @@ func goodStorePath(p string) bool {
 type Store struct {
 	Dir    string
 	Exists bool
-	Clone  bool
+	Clone  string // the id of the first clone event in the store's order, or ""
 	Files  map[string]bool // every file in a kept folder
 	Bad    map[string]bool // files that do not decode
 	Events map[string]*Event
@@ -296,9 +305,6 @@ func loadStore(dir string) (*Store, error) {
 		return nil, envFail("%s cannot be read", "HYP_STORE")
 	}
 	s.Exists = true
-	if _, err := os.Stat(filepath.Join(dir, fileClone)); err == nil {
-		s.Clone = true
-	}
 	var lists []*List
 	for _, d := range keptDirs {
 		ents, err := os.ReadDir(filepath.Join(dir, d))
@@ -371,7 +377,7 @@ func loadStore(dir string) (*Store, error) {
 	// Reads see it as the newest act, with a list of every file present.
 	var cut []string
 	for id, e := range s.Events {
-		if e.owner() && s.ListOf[id] == nil {
+		if e.listed() && s.ListOf[id] == nil {
 			cut = append(cut, id)
 		}
 	}
@@ -394,6 +400,12 @@ func loadStore(dir string) (*Store, error) {
 		s.Lists = append(s.Lists[:at], append([]*List{l}, s.Lists[at:]...)...)
 	}
 	s.skip()
+	for _, l := range s.Lists {
+		if e := s.Events[l.Act]; e != nil && e.Kind == "clone" {
+			s.Clone = e.ID
+			break
+		}
+	}
 	return s, nil
 }
 
@@ -422,7 +434,7 @@ func (s *Store) skip() {
 	cur := map[string]*goal{}
 	for _, l := range s.Lists {
 		e := s.Events[l.Act]
-		if e == nil {
+		if e == nil || !e.owner() {
 			continue
 		}
 		g := cur[e.Name]
@@ -611,9 +623,9 @@ func (s *Store) view(upto int, fixed bool) *View {
 		switch {
 		case v.Head != nil && v.Head.set[p]:
 			v.Events = append(v.Events, e)
-		case v.Head != nil && e.owner() && s.ListOf[id] != nil && s.indexOf(id) <= upto:
+		case v.Head != nil && e.listed() && s.ListOf[id] != nil && s.indexOf(id) <= upto:
 			v.Events = append(v.Events, e)
-		case !fixed && !e.owner():
+		case !fixed && !e.listed():
 			named := false
 			for _, l := range s.Lists {
 				if l.set[p] {

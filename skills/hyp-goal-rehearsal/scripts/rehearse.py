@@ -150,7 +150,7 @@ RUN = re.compile(r"^event run \w+: ran \S+ pair=\w+ build=(\w+)", re.M)
 STATUS_STATE = re.compile(r"^ +state (met|failed) \S+ (line-\d+/[a-z0-9-]+) pair=\w+ check=(\w+) build=(\w+) hyp=\w+", re.M)
 CHECK_SECTIONS = ("see", "never see", "see only")
 LAND = re.compile(r"hyp land \S+ \S+ # build=(\w+)")
-STATE = re.compile(r"^state state: (.+)$", re.M)
+STATE = re.compile(r"^state state: (.+?)(?: hyp=\w+)?$", re.M)
 ADDED = re.compile(r"^event add \w+: added (\S+) with H0 build=(\w+)", re.M)
 HEADER = re.compile(r"^-- .* --$", re.M)
 

@@ -22,7 +22,7 @@ func TestChoiceRows(t *testing.T) {
 		"state call: $ hyp a\n" +
 		"state side build: event new ID1 in NAME1\n" +
 		"state side last-land: event old ID1\n" +
-		"state not-run s2: $ hyp b\n" +
+		"state not-tried s2: $ hyp b\n" +
 		"state side s2: exit 127"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
