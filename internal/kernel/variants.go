@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -170,13 +171,21 @@ func parentPath() (string, bool) {
 
 // buildEnv gives the environment of the build of variants and replay,
 // by rule build-settings: the PATH of hyp's caller when it sets one, a HOME
-// and a TMPDIR that are new empty folders in tmp, the folder of the build
-// that hyp removes after it, CGO_ENABLED=0 and GOFLAGS=-modcacherw. So the
-// go build leaves no file under the HOME or the TMPDIR of hyp's caller.
+// and a TMPDIR that are new folders in tmp, the folder of the build that
+// hyp removes after it, CGO_ENABLED=0 and GOFLAGS=-modcacherw. So the go
+// build leaves no file under the HOME or the TMPDIR of hyp's caller. The
+// HOME holds only go's telemetry mode file, set to off: a go that fails
+// otherwise starts a telemetry process that outlives it and writes files
+// into the HOME after hyp removes it, so two runs of one example would
+// give other rows.
 func buildEnv(tmp string) ([]string, error) {
 	home := filepath.Join(tmp, "home")
 	td := filepath.Join(tmp, "tmp")
 	if os.Mkdir(home, 0o755) != nil || os.Mkdir(td, 0o755) != nil {
+		return nil, envFail("a folder for a build cannot be made")
+	}
+	mode := filepath.Join(home, goConfigDir(), "go", "telemetry", "mode")
+	if os.MkdirAll(filepath.Dir(mode), 0o755) != nil || os.WriteFile(mode, []byte("off"), 0o644) != nil {
 		return nil, envFail("a folder for a build cannot be made")
 	}
 	env := []string{}
@@ -184,6 +193,18 @@ func buildEnv(tmp string) ([]string, error) {
 		env = append(env, "PATH="+v)
 	}
 	return append(env, "HOME="+home, "TMPDIR="+td, "CGO_ENABLED=0", "GOFLAGS=-modcacherw"), nil
+}
+
+// goConfigDir gives the folder under a HOME where go reads its settings,
+// as os.UserConfigDir gives it with no XDG_CONFIG_HOME and no AppData set.
+func goConfigDir() string {
+	switch runtime.GOOS {
+	case "darwin", "ios":
+		return filepath.Join("Library", "Application Support")
+	case "plan9":
+		return "lib"
+	}
+	return ".config"
 }
 
 // hypEnv gives the environment of a hyp that hyp runs, by rule
