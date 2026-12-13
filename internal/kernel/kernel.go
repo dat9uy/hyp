@@ -1083,6 +1083,9 @@ func (k *K) printOffers(st *Store, gs []*Goal, name string) {
 			}
 			continue
 		}
+		if c.Name == "try" && name != "" && gs[0].BuildCall != "" {
+			args += " --build " + quoteValue(gs[0].BuildCall)
+		}
 		if c.Name == "land" {
 			for _, b := range gs[0].Candidates() {
 				rows = append(rows, "  "+row("ready-land", c.Name, k.Store, actor, args, short(b), strings.Join(tos, ", ")))
