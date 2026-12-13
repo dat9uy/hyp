@@ -96,9 +96,9 @@ shows. A ready-made example always has one thing to see.
 
 ## Recording each answer
 
-- Under **Owner said** goes only the owner's words, quoted exactly where a quote
-  matters. The option they chose keeps its tag, and a Fact quotes the pick. Your
-  reasons for an option are not the owner's, even when the owner picked it: "nothing reads the split"
+- Under **Owner said** goes only the owner's words, quoted exactly where a quote matters.
+  The option they chose keeps its tag, and a Fact quotes the pick. Your reasons for an
+  option are not the owner's, even when the owner picked it: "nothing reads the split"
   is your argument. Keep it out of the tagged item, or tag it **Proposed**.
 - An answer that replaces an Owner said item writes the new words and date into
   that item, which keeps its id, as `living-page.md` says. No "replaced" marker

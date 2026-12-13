@@ -35,8 +35,9 @@ no repair of the old mechanism as a new idea.
 The owner decides. This skill proposes. It records the owner's words only on its own
 page, as "Owner said" tags. A builder may change the choice that any item states, of any
 tag. What binds a build is what the owner adds to the system's own record. This skill
-never edits the system or writes to the project's own records. The page stays marked "Proposal, not decided" until the owner records the
-decision elsewhere. Write only the page and its files.
+never edits the system or writes to the project's own records. The page stays marked
+"Proposal, not decided" until the owner records the decision elsewhere. Write only the
+page and its files.
 
 The page is scratch: no record cites it. When the owner wants its items built, the
 owner says where they go. Point that record at the data file and its item ids. For a
@@ -133,10 +134,10 @@ below only when a slot has no home, or when the owner asks for it.
   that breaks in place.
 - **Tag every claim's source.** "Owner said" marks what the owner stated in this
   conversation, in the owner's words. A yes to a Proposed item is a Fact that quotes it,
-  and the item stays Proposed. "Proposed" marks yours. "Open" marks an undecided point. "Fact"
-  marks a "today" claim with its source. "Hypothetical" marks an example that no event
-  produced. These five are the only tags, and the checker refuses any other. Never move
-  the owner's words into "Proposed" or the reverse.
+  and the item stays Proposed. "Proposed" marks yours. "Open" marks an undecided point.
+  "Fact" marks a "today" claim with its source. "Hypothetical" marks an example that no
+  event produced. These five are the only tags, and the checker refuses any other. Never
+  move the owner's words into "Proposed" or the reverse.
 - **Mark foresight.** A requirement, approach or example that no event supports is
   marked as foresight. Run the event under each approach; if it shows nothing, say so.
 - **Define loose words into slots.** Rewrite a definition that rests on a vague verb

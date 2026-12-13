@@ -64,8 +64,8 @@ patch that makes it from H0.
    want of section 11. No line may take an output that a later want owns. Each item that
    a part rests on, of any tag, is a reading that the builder may change. When another
    reading gives another output, that output is a choice at step 5, with `build` under
-   the item's reading. A case that no part names goes under "Not covered" in your message, not
-   into a new line.
+   the item's reading. A case that no part names goes under "Not covered" in your
+   message, not into a new line.
 
    "Not covered" is a claim that a run decides. It holds only two kinds of output. One
    kind is an output whose keeping build has no row that differs from `build`'s on the

@@ -36,9 +36,10 @@ Read another flow's file only for a step that the first file names.
   such as `s2`, or the owner's own words in quotes. Keep each pick as the owner typed it.
   H0 and the last land are never a pick, because a check of a gap line must fail on them.
 - `WANT-ID` names a want item in section 11 of a rethink page's data file, under
-  `plans/visuals/`, of any tag, that the owner said yes to. Read it, its parts, each item they
-  rest on and each item that names it from the data files, never from a drawn page.
-  With several ids, each is a want item, and the scratch folder takes the first id.
+  `plans/visuals/`, of any tag, that the owner said yes to. Read it, its parts, each
+  item they rest on and each item that names it from the data files, never from a drawn
+  page. With several ids, each is a want item, and the scratch folder takes the first
+  id.
 - `add` with no want in this conversation: ask the owner which want, in plain text.
 - Any other request: take the flow that ends where the owner wants. A rehearsal of an add
   is `add`, and a question on what the examples do not separate is `visualize`.
