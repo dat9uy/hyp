@@ -128,7 +128,7 @@ func cmdRehearse(k *K, args []string) error {
 		}
 		data := withoutChecks(x.Data)
 		for _, c := range cs {
-			data = append(data, "-- see --\n"+c.Text+"\n"...)
+			data = append(data, "-- "+c.Kind.Section()+" --\n"+c.Text+"\n"...)
 			rows = append(rows, row("cut-check", nn, key, short(c.Hash()), escapeCheck(c.String())))
 		}
 		if _, err := example.Parse(data); err != nil {
