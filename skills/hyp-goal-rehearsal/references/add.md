@@ -169,12 +169,20 @@ patch that makes it from H0.
    Its `state page:` rows are the checks page and the picks page. Rehearse again into a
    new folder after each change.
 5. **Show the picks that the checks hold.** A check can hold rows that the owner picks,
-   such as the words of a row or the name of a command. It can also hold the rows that a
-   line covers. Show such rows on the picks page before the add. Make one keeping build
-   for each other output that the words leave open, or that a decision item or the owner
-   names. Give it to the rehearse as SWITCHED. The picks page shows each draft on
-   BUILD, on each SWITCHED that keeps, and on H0, by rule row-page/4. The owner picks as
-   `KEY-N=build`, `KEY-N=s2` or `KEY-N="words"`.
+   such as the words, the name or the shape of a row. It can also
+   hold the rows that a line covers. The checks page shows each check as the cut wrote
+   it. The picks page shows each draft on BUILD, on each SWITCHED that keeps, and on H0,
+   by rule row-page/4. Make one keeping build for each other output that the words leave
+   open, or that a decision item or the owner names. Give it to the rehearse as SWITCHED.
+   Its `state part` row then says which kind of output it gives:
+   - `breaks line-N`: a check of that line holds the rows that it changes. The trial's
+     output is then the check, and the picks page does not show this build. Name the
+     build in your message, with the check that it fails. The owner picks `build`, or
+     gives own words for that call.
+   - `keeps`, with a `stop keep` row: no check holds the rows that it changes. The picks
+     page shows it beside `build` and H0, and the owner picks among them.
+
+   The owner picks as `KEY-N=build`, `KEY-N=s2` or `KEY-N="words"`.
 
    Fold each pick into the patch of the trial build, and make it again from H0. In the
    list file, take out the entry of a picked switched build. Move each build of the

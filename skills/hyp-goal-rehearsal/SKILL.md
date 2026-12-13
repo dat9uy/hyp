@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add with hyp's own offers, so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. A keep line takes its checks from a switched build. The rehearse offer adds the Goal in a scratch store, names the line that each build breaks, and writes the checks page and the picks page. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N line-1/KEY-1=build line-2/KEY-1=s2 line-3/KEY-2=\"words\"]"
 metadata:
-  version: 1.0.0
+  version: 1.0.1
 ---
 
 # Goal rehearsal
@@ -90,8 +90,10 @@ Each rule below is the owner's. Do not drop or weaken one.
 - **The owner decides what an output shows.** Never pick between two outputs. A question
   whose options differ in a reply goes on the picks page, never into chat. Its choice
   shows the output of `build`, of a switched build for each other option, and of H0 or
-  the last land. So such a question waits until the trial build exists. In chat, ask
-  only which want to rehearse, and show only a stop of "When to stop and show the owner".
+  the last land. Before the add, a check of the trial can already hold one option's
+  rows. The checks page then shows that option, as step 5 of `references/add.md` says.
+  So such a question waits until the trial build exists. In chat, ask only which want
+  to rehearse, and show only a stop of "When to stop and show the owner".
 - **The trial grows toward the words.** At the add, each thing that a line names has a
   check of that line. That check fails on a build that lacks the thing. Never narrow the
   words of a line alone. Where the trial stops short, one shown fact decides:
