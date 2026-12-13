@@ -34,6 +34,7 @@ This text states the hyp model: its kinds, and the rules that make other things 
 - A **representation** is a form in which an actor makes calls and gets replies, such as a command line.
 - An **app** is a machine and its representations, with the logs that its calls keep.
 - A **subject** is a thing that events name. The fold calculates one state for each subject. A move joins two states of one subject.
+- An accepted call changes the state of one subject only: the subject of its move. Its events can name other subjects, and their states stay the same.
 
 ## Logs
 
