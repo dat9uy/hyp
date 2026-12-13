@@ -56,7 +56,7 @@ func cmdVariants(k *K, args []string) error {
 	k.moves = []moveRow{{path: Move{From: g.State(), To: g.State()}.path(), goal: g.Name}}
 	k.println(k.whenLine(v))
 	k.println(row("variants", short(bh), short(g.LastLand)))
-	diff := specDiff(buildSpec, landSpec)
+	diff := specDiff(buildSpec, landSpec, g.Lines)
 	if len(diff) == 0 {
 		k.println(row("variants-none"))
 	}
@@ -147,10 +147,12 @@ func specRows(b []byte) []specRow {
 
 // specDiff gives the variants rows of two specs. It walks the build's
 // rows in order: a row that the last land lacks or words otherwise gives
-// its build row, and then the last land's row of the same KIND NAME. A row
-// that only the last land has comes before the next row that both sides
-// have and that follows it in the last land's order, or last.
-func specDiff(build, land []byte) []string {
+// its build row, and then the last land's row of the same KIND NAME, and
+// then an unnamed row when no line of lines names it, by rule rehearse/5,
+// whether or not a check pins it. A row that only the last land has comes
+// before the next row that both sides have and that follows it in the last
+// land's order, or last.
+func specDiff(build, land []byte, lines []LineDef) []string {
 	bs, ls := specRows(build), specRows(land)
 	inB := map[string]bool{}
 	for _, r := range bs {
@@ -165,6 +167,15 @@ func specDiff(build, land []byte) []string {
 		return row(name, kind, n, r.text)
 	}
 	var out []string
+	unnamed := func(r specRow) {
+		for _, l := range lines {
+			if textWords(l.Text)[rowWord(r.key)] {
+				return
+			}
+		}
+		kind, n, _ := strings.Cut(r.key, " ")
+		out = append(out, row("unnamed", kind, n))
+	}
 	j := 0
 	flush := func(to int) {
 		for ; j < to; j++ {
@@ -177,11 +188,13 @@ func specDiff(build, land []byte) []string {
 		i, ok := at[r.key]
 		if !ok {
 			out = append(out, side("spec-build", r))
+			unnamed(r)
 			continue
 		}
 		flush(i)
 		if ls[i].text != r.text {
 			out = append(out, side("spec-build", r), side("spec-last-land", ls[i]))
+			unnamed(r)
 		}
 		if j < i+1 {
 			j = i + 1
