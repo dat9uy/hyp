@@ -52,7 +52,7 @@ These are the owner's steps, not the builder's. The owner's delegate takes them 
 
 ## The owner's delegate
 
-The owner can say that you act as the owner. You are then the owner's delegate, and you take calls as `owner`. The owner keeps what only the owner states: each want, the words of each line, each pick, and how far a word reaches. An owner decision is the owner's own words, quoted on a rethink page under `plans/visuals/`. An item of a page, of any tag, states a choice that the builder may change.
+The owner can say that you act as the owner. You are then the owner's delegate, and you take calls as `owner`. The owner keeps what only the owner states: each want, each pick, and how far a word reaches. The agent who rehearses a Goal writes its words and lines, and the owner reviews them on the checks page and the picks page of the rehearsal. An owner decision is the owner's own words, quoted on a rethink page under `plans/visuals/`. An item of a page, of any tag, states a choice that the builder may change.
 
 Stop for the owner at six things only:
 
