@@ -1,6 +1,6 @@
 # The hyp model
 
-This text states the hyp model: its kinds, and the rules that make other things from them. No app owns this text. Each app makes its words from it.
+This text states the hyp model: its kinds, and the sentences that make other things from them. No app owns this text. Each app makes its words from it.
 
 ## How to read it
 
