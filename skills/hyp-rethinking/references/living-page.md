@@ -175,9 +175,9 @@ Markdown, in this order. It has no data file. The page checks do not run on it.
    never call a want a build.
    - Before you write this page, write each want and its parts as items of section 11
      of the top page's data file. `references/wants.md` gives their form. Each item is
-     Proposed until the owner accepts it.
-   - `needs` holds the order of the wants. The order is Proposed until the owner rules
-     on it.
+     Proposed, and the owner's yes goes in a Fact item.
+   - `needs` holds the order of the wants. The order is Proposed, and the owner's
+     ruling goes in a Fact item.
    - This page shows the want items and their parts by id. It holds no want of its own.
    - Run `scripts/check_chain.py`. It lists the Owner said items that are "not under a
      want". Name each of them in the `rests_on` of a part. Or show it to the owner on

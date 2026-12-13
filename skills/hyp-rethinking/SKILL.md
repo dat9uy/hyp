@@ -34,8 +34,8 @@ no repair of the old mechanism as a new idea.
 
 The owner decides. This skill proposes. It records the owner's words only on its own
 page, as "Owner said" tags. A builder may change the choice that any item states, of any
-tag. What binds a build is what the owner adds to the system's own record. It never edits the system or writes to the project's own
-records. The page stays marked "Proposal, not decided" until the owner records the
+tag. What binds a build is what the owner adds to the system's own record. This skill
+never edits the system or writes to the project's own records. The page stays marked "Proposal, not decided" until the owner records the
 decision elsewhere. Write only the page and its files.
 
 The page is scratch: no record cites it. When the owner wants its items built, the
