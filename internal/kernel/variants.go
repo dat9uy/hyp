@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"sort"
 	"strconv"
@@ -222,9 +221,9 @@ func named(lines []LineDef, key string) bool {
 
 // hypOf makes the hyp of a build, in a new folder that holds the build's
 // files, and gives the path of that hyp and a function that removes the
-// folder. It runs the Goal's build call in that folder, with no shell, and
-// takes the file hyp that the call leaves there, as every other act makes
-// the program of a build. A Goal with no build call runs nothing, and its
+// folder. It runs the Goal's build call in that folder, with no shell, with
+// the settings of rule build-settings, and takes the file hyp that the call
+// leaves there, as every other act makes the program of a build. A Goal with no build call runs nothing, and its
 // hyp is the file hyp of the build's files, as an example of such a Goal
 // runs the build's files as they are. A build that makes no hyp gives a
 // block of guard Spec, by the rule of the act.
@@ -239,11 +238,6 @@ func hypOf(set files.Set, h, call, rule string) (string, func(), error) {
 		done()
 		return "", nil, envFail("build=%s cannot be written", short(h))
 	}
-	env, err := buildEnv(tmp)
-	if err != nil {
-		done()
-		return "", nil, err
-	}
 	none := blocked("Spec", rule, "build=%s builds no hyp", short(h))
 	bin := filepath.Join(src, "hyp")
 	if call != "" {
@@ -254,7 +248,7 @@ func hypOf(set files.Set, h, call, rule string) (string, func(), error) {
 		}
 		prog := argv[0]
 		if !strings.Contains(prog, "/") {
-			prog = findProg(prog)
+			prog = lookProg(prog, os.Getenv("PATH"))
 		}
 		if prog == "" {
 			done()
@@ -262,7 +256,7 @@ func hypOf(set files.Set, h, call, rule string) (string, func(), error) {
 		}
 		gb := exec.Command(prog, argv[1:]...)
 		gb.Dir = src
-		gb.Env = append(env, vars...)
+		gb.Env = append(callerEnv(), vars...)
 		if gb.Run() != nil {
 			done()
 			return "", nil, none
@@ -273,22 +267,6 @@ func hypOf(set files.Set, h, call, rule string) (string, func(), error) {
 		return "", nil, none
 	}
 	return bin, done, nil
-}
-
-// findProg gives the program of a build call that hyp finds, by rule
-// build-settings: the program on the PATH of hyp's caller, or else the
-// program on the PATH of the process that started hyp, when hyp can read
-// the settings of that process, as an absolute path. A call of an example
-// runs with PATH=/usr/bin:/bin, so a hyp in that call finds the go on the
-// PATH of the hyp that runs the example. It gives "" when hyp finds none.
-func findProg(name string) string {
-	if g := lookProg(name, os.Getenv("PATH")); g != "" {
-		return g
-	}
-	if p, ok := parentPath(); ok {
-		return lookProg(name, p)
-	}
-	return ""
 }
 
 // lookProg gives the absolute path of the first file name in the folders
@@ -304,59 +282,6 @@ func lookProg(name, path string) string {
 		}
 	}
 	return ""
-}
-
-// parentPath gives the PATH of the process that started hyp, read from
-// envOf, and whether that process sets one that hyp can read.
-func parentPath() (string, bool) {
-	env, ok := envOf(os.Getppid())
-	if !ok {
-		return "", false
-	}
-	for _, kv := range env {
-		if v, found := strings.CutPrefix(kv, "PATH="); found {
-			return v, true
-		}
-	}
-	return "", false
-}
-
-// buildEnv gives the environment of the build of variants and replay,
-// by rule build-settings: the PATH of hyp's caller when it sets one, a HOME
-// and a TMPDIR that are new folders in tmp, the folder of the build that
-// hyp removes after it, CGO_ENABLED=0 and GOFLAGS=-modcacherw. So the go
-// build leaves no file under the HOME or the TMPDIR of hyp's caller. The
-// HOME holds only go's telemetry mode file, set to off: a go that fails
-// otherwise starts a telemetry process that outlives it and writes files
-// into the HOME after hyp removes it, so two runs of one example would
-// give other rows.
-func buildEnv(tmp string) ([]string, error) {
-	home := filepath.Join(tmp, "home")
-	td := filepath.Join(tmp, "tmp")
-	if os.Mkdir(home, 0o755) != nil || os.Mkdir(td, 0o755) != nil {
-		return nil, envFail("a folder for a build cannot be made")
-	}
-	mode := filepath.Join(home, goConfigDir(), "go", "telemetry", "mode")
-	if os.MkdirAll(filepath.Dir(mode), 0o755) != nil || os.WriteFile(mode, []byte("off"), 0o644) != nil {
-		return nil, envFail("a folder for a build cannot be made")
-	}
-	env := []string{}
-	if v, ok := os.LookupEnv("PATH"); ok {
-		env = append(env, "PATH="+v)
-	}
-	return append(env, "HOME="+home, "TMPDIR="+td, "CGO_ENABLED=0", "GOFLAGS=-modcacherw"), nil
-}
-
-// goConfigDir gives the folder under a HOME where go reads its settings,
-// as os.UserConfigDir gives it with no XDG_CONFIG_HOME and no AppData set.
-func goConfigDir() string {
-	switch runtime.GOOS {
-	case "darwin", "ios":
-		return filepath.Join("Library", "Application Support")
-	case "plan9":
-		return "lib"
-	}
-	return ".config"
 }
 
 // hypEnv gives the environment of a hyp that hyp runs, by rule
