@@ -363,7 +363,7 @@ var prints = [][2]string{
 	{"scratch-land", "state lands build=H; in scratch and rehearse, once for each BUILD, in order, that a land would take"},
 	{"scratch-failed", "state failed build=H: line-N/KEY; in scratch and rehearse, once for each key that another BUILD does not meet, in the order of the BUILDs and of the keys"},
 	{"check-state", "state STATE NAME line-N/KEY pair=H check=H build=H hyp=H: CHECK; once for each check and build, with the state that the hyp that reads computes from the runs; hyp names the hyp that reads; indented under checks in status, and in show of a withdraw; STATE is met or failed"},
-	{"ready", "offer ACT: HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # -> STATES; indented under allowed, once for each act but land that status offers, a read too, with each state its act can lead to from the state; a read names the actor of the status call; in the view of one Goal, show and get come once for each example, with its id"},
+	{"ready", "offer ACT: HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # -> STATES; indented under allowed, once for each act but land that status offers, a read too, with each state its act can lead to from the state; a read names the actor of the status call; in the view of one Goal, show and get come once for each example, with its id; in the view of one Goal that has a build call, try names that call as --build CALL"},
 	{"ready-land", "offer ACT: HYP_STORE=S HYP_ACTOR=ACTOR hyp ARGS # build=H -> STATES; indented under allowed, once for each candidate when status offers land, with each state land can lead to from the state"},
 	{"when", "state when: ID + N runs, hyp=H; N counts the runs that the list of ID does not name"},
 	{"when-at", "state when: ID, hyp=H; with --when"},
