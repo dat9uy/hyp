@@ -97,6 +97,26 @@ func cmdRehearse(k *K, args []string) error {
 		}
 	}
 
+	// The landed examples: each example of each landed Goal of HYP_STORE,
+	// tried with no check on BUILD and on --base, as variants tries them.
+	var landed []string
+	if k.StoreSet {
+		st, err := getStore()
+		if err != nil {
+			return err
+		}
+		v, _, err := k.readView(st, "")
+		if err != nil {
+			return err
+		}
+		if v != nil {
+			landed, err = k.landedDiff(v, st, sides[1].set, sides[0].set, lines)
+			if err != nil {
+				return err
+			}
+		}
+	}
+
 	// Cut: a gap line from --base, a keep line from each SWITCHED whose rows
 	// differ, keeping a check that holds on --base.
 	type cut struct {
@@ -104,7 +124,7 @@ func cmdRehearse(k *K, args []string) error {
 		data []byte
 	}
 	var cuts []cut
-	var rows []string
+	rows := append([]string(nil), landed...)
 	checks := make([][]example.Check, len(exs))
 	var baseRefuses []string
 	for i, x := range exs {
@@ -293,7 +313,7 @@ func cmdRehearse(k *K, args []string) error {
 		if goal == "" {
 			goal = "the Goal"
 		}
-		page := checksPage(goal, lines, exs, checks, sides, outs)
+		page := checksPage(goal, lines, exs, checks, sides, outs, landed)
 		// The picks page: BUILD, each SWITCHED that keeps every line, and --base.
 		pick := []side{{"build", sides[1].set, sides[1].hash}}
 		at := []int{1}
@@ -326,8 +346,9 @@ func cmdRehearse(k *K, args []string) error {
 
 // checksPage gives the rows of the checks page: under each line, each
 // draft of that line with each check that the rehearsal cut, and each
-// build that the call names that fails it.
-func checksPage(goal string, lines []LineDef, exs []exFile, checks [][]example.Check, sides []side, outs [][][]byte) []string {
+// build that the call names that fails it; then the rows of each landed
+// example whose rows differ, when there is one.
+func checksPage(goal string, lines []LineDef, exs []exFile, checks [][]example.Check, sides []side, outs [][][]byte, landed []string) []string {
 	e := html.EscapeString
 	out := []string{
 		"<!DOCTYPE html>",
@@ -364,6 +385,10 @@ func checksPage(goal string, lines []LineDef, exs []exFile, checks [][]example.C
 				out = append(out, "<p>Fails on: "+strings.Join(fails, ", ")+"</p>")
 			}
 		}
+	}
+	if len(landed) > 0 {
+		out = append(out, "<h2>Landed examples whose rows differ</h2>")
+		out = append(out, preRows(landed)...)
 	}
 	return append(out, "</body></html>")
 }
