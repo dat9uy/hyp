@@ -24,15 +24,16 @@ type side struct {
 // the picks page of those rows.
 func cmdChoice(k *K, args []string) error {
 	var b blocks
-	a, err := parseArgs(args, nil, []string{"--page"})
+	a, err := parseArgs(args, []string{"--build"}, []string{"--page"})
 	if err != nil {
 		b.add(err)
 		return b.err()
 	}
+	good, _ := b.keep(buildFlag(a))
 	if len(a.pos) < 3 {
 		b.add(usage("choice"))
 	}
-	if !k.storeBlocks(&b, false) || len(a.pos) < 3 {
+	if !k.storeBlocks(&b, false) || len(a.pos) < 3 || !good {
 		return b.err()
 	}
 	exs, err := readExamples(a.pos[1], "", false)
@@ -78,6 +79,7 @@ func cmdChoice(k *K, args []string) error {
 	for _, x := range exs {
 		x.Ex.Build = g.BuildCall
 	}
+	withBuild(exs, a)
 	getStore := func() (*Store, error) { return st, nil }
 	var drafts []draftChoice
 	for _, x := range exs {
