@@ -863,7 +863,7 @@ func TestSkipUnreadableActs(t *testing.T) {
 	}
 	r := do(fx, world, "store", "bot", hyp1, "status")
 	want := "state past " + short(ev.ID) + ": hyp=" + short(hyp2.Hash) + ": events/" + ev.ID + " does not decode\n"
-	if r.code != 0 || !strings.Contains(r.out, nameOf(world, "greet")+": open no candidate hyp="+short(hyp1.Hash)+"\n") || strings.Contains(r.out, kernel+":") || !strings.HasSuffix(r.out, want) {
+	if r.code != 0 || !strings.Contains(r.out, nameOf(world, "greet")+": open no candidate hyp="+short(hyp1.Hash)+": ") || strings.Contains(r.out, kernel+":") || !strings.HasSuffix(r.out, want) {
 		t.Fatalf("status: %d %q %q, want it to end %q", r.code, r.out, r.err, want)
 	}
 	if g := do(fx, world, "store", "bot", hyp1, "get", hyp2.Hash, filepath.Join(world, "g")); g.code != 1 {
@@ -873,7 +873,7 @@ func TestSkipUnreadableActs(t *testing.T) {
 		t.Fatalf("add of a skipped name: %d %q", a.code, a.err)
 	}
 	r = do(fx, world, "store", "bot", hyp1, "status")
-	if r.code != 0 || !strings.Contains(r.out, kernel+": open no candidate hyp="+short(hyp1.Hash)+"\n") || !strings.HasSuffix(r.out, want) {
+	if r.code != 0 || !strings.Contains(r.out, kernel+": open no candidate hyp="+short(hyp1.Hash)+": ") || !strings.HasSuffix(r.out, want) {
 		t.Fatalf("status after the add: %d %q %q", r.code, r.out, r.err)
 	}
 }
