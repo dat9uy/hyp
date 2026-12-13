@@ -69,6 +69,7 @@ Each of these waits until the end of the landing, and stops only the act that ne
 2. **Start the builder** of each Goal with the request of "Run a Goal with `/goal`". Start it from the root of a checkout of this repository, as a background session: `claude --bg 'REQUEST' --permission-mode auto --name NAME`. The session's own report does not say whether the Goal is met. Wait until `claude agents --json --all` no longer shows it as `busy`, then make the entry call with NAME.
 3. **End the landing** by "The end of a landing". Place each pick that the owner made. The place of a hit, each withdraw and each close stay the owner's.
 4. **Land on an empty picks page only when the page could hold a choice.** Before the land, take the `variants` offer of each Goal with the build. List each `unnamed` row of the reply. Land when that list and the picks page are both empty. Otherwise the land waits for the owner's read of the list.
+5. **Merge a plain pull request** whose content the owner said yes to. Merge it only after the commands under "Build and test" pass on its commit, and GitHub shows it up to date with `main`.
 
 Record each owner call that you take as a Fact item on the rethink page of its want. The log names `owner` for both of you. Stop when no act is left whose whole content a reply or an owner decision gives. Then show what waits.
 
