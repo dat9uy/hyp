@@ -216,12 +216,29 @@ func cmdRehearse(k *K, args []string) error {
 			rows = append(rows, row("stop-keep", short(sides[j].hash)))
 		}
 	}
+	// A switched build of H0 breaks each gap line that --base breaks, as
+	// --base does; those lines are no stop of its own.
+	baseGap := map[int]bool{}
+	for _, n := range breaks[0] {
+		if lines[n-1].Kind == "gap" {
+			baseGap[n] = true
+		}
+	}
 	for j := 2; j < len(sides); j++ {
-		if len(breaks[j]) > 1 {
-			var ls []string
-			for _, n := range breaks[j] {
+		met := 0
+		for _, n := range breaks[j] {
+			if baseGap[n] {
+				met++
+			}
+		}
+		ofBase := met == len(baseGap)
+		var ls []string
+		for _, n := range breaks[j] {
+			if !(ofBase && baseGap[n]) {
 				ls = append(ls, "line-"+strconv.Itoa(n))
 			}
+		}
+		if len(ls) > 1 {
 			rows = append(rows, row("stop-lines", short(sides[j].hash), strings.Join(ls, ", ")))
 		}
 	}
