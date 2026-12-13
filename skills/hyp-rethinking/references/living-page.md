@@ -16,8 +16,11 @@ Each rule below guards against a defect of such a page.
 
 ## Tags change only with the owner's words
 
-- **Proposed → Owner said** only when the owner accepts that item in this conversation.
-  "Agree all" accepts what the reply in front of it listed, nothing more.
+- **A yes leaves Proposed as it is.** When the owner accepts a Proposed item, add a Fact
+  item that quotes the yes and names each item it accepts. "Agree all" accepts what the
+  reply in front of it listed, nothing more.
+- **Proposed → Owner said** only when the owner gives the item's content in their own
+  words in this conversation.
 - **Open → decided** only by the owner's answer to that question. When a decision on
   another item seems to imply an answer, keep the question Open and show the
   implication as Proposed, beside it.

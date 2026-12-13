@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.25.1
+  version: 2.26.0
 ---
 
 # Rethinking
@@ -32,8 +32,9 @@ no repair of the old mechanism as a new idea.
 
 ## Authority
 
-The owner decides. This skill proposes. It records the owner's decisions only on its own
-page, as "Owner said" tags. It never edits the system or writes to the project's own
+The owner decides. This skill proposes. It records the owner's words only on its own
+page, as "Owner said" tags. A builder may change the choice that any item states, of any
+tag. What binds a build is what the owner adds to the system's own record. It never edits the system or writes to the project's own
 records. The page stays marked "Proposal, not decided" until the owner records the
 decision elsewhere. Write only the page and its files.
 
@@ -130,8 +131,9 @@ below only when a slot has no home, or when the owner asks for it.
 - **Clear before you propose.** An answer that patches the current mechanism ("add a
   field to X", "change the trigger of Y") is not a rethink. A patch leaves the concept
   that breaks in place.
-- **Tag every claim's source.** "Owner said" marks what the owner stated or accepted in
-  this conversation. "Proposed" marks yours. "Open" marks an undecided point. "Fact"
+- **Tag every claim's source.** "Owner said" marks what the owner stated in this
+  conversation, in the owner's words. A yes to a Proposed item is a Fact that quotes it,
+  and the item stays Proposed. "Proposed" marks yours. "Open" marks an undecided point. "Fact"
   marks a "today" claim with its source. "Hypothetical" marks an example that no event
   produced. These five are the only tags, and the checker refuses any other. Never move
   the owner's words into "Proposed" or the reverse.

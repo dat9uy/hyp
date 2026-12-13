@@ -61,9 +61,10 @@ patch that makes it from H0.
    each other item that names the want, from any page. The want's text gives the Goal's
    words. Write one line for each part, and cite the ids in its `rests_on`. The calls of
    its draft make the call that the part names. Read each `named by` item and each later
-   want of section 11. No line may take an output that a later want owns. A part that
-   rests on an item not tagged Owner said becomes a choice at step 5, with `build` under
-   that reading. A case that no part names goes under "Not covered" in your message, not
+   want of section 11. No line may take an output that a later want owns. Each item that
+   a part rests on, of any tag, is a reading that the builder may change. When another
+   reading gives another output, that output is a choice at step 5, with `build` under
+   the item's reading. A case that no part names goes under "Not covered" in your message, not
    into a new line.
 
    "Not covered" is a claim that a run decides. It holds only two kinds of output. One
@@ -126,7 +127,7 @@ patch that makes it from H0.
      decision item or the owner names. Make the variants after the add, as `references/visualize.md`
      says. Make the other outputs before the add, as step 5 says. Before its choice, read
      each row that it changes against the words of each line and the items they rest on.
-     A row that an Owner said item or a reply excludes makes it a breaking build: move it
+     A row that a reply or the words of a line exclude makes it a breaking build: move it
      to `break`. A row that only your reading of a word excludes stays a choice. For
      example, a line says that each move goes from a state to a state. A move row that
      names no state then breaks that line.

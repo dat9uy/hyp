@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add with hyp's own offers, so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps a see for each call whose reply rows differ on H0, and a never see of the rows of H0 that the trial build does not write. A keep line takes its checks from a switched build. The rehearse offer adds the Goal in a scratch store, names the line that each build breaks, and writes the checks page and the picks page. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N line-1/KEY-1=build line-2/KEY-1=s2 line-3/KEY-2=\"words\"]"
 metadata:
-  version: 1.1.0
+  version: 1.2.0
 ---
 
 # Goal rehearsal
@@ -36,7 +36,7 @@ Read another flow's file only for a step that the first file names.
   such as `s2`, or the owner's own words in quotes. Keep each pick as the owner typed it.
   H0 and the last land are never a pick, because a check of a gap line must fail on them.
 - `WANT-ID` names a want item in section 11 of a rethink page's data file, under
-  `plans/visuals/`. That item is the owner's yes. Read it, its parts, each item they
+  `plans/visuals/`, of any tag, that the owner said yes to. Read it, its parts, each item they
   rest on and each item that names it from the data files, never from a drawn page.
   With several ids, each is a want item, and the scratch folder takes the first id.
 - `add` with no want in this conversation: ask the owner which want, in plain text.
@@ -98,9 +98,10 @@ Each rule below is the owner's. Do not drop or weaken one.
   words of a line alone. Where the trial stops short, one shown fact decides:
   - A later want owns the output, as `named by` of the chain read shows. Leave it there.
   - No reply of the app can show the word. The word leaves the line, for the builder.
-  - No Owner said item or reply fixes how far a word reaches, such as what counts as a
-    mask. The part may also rest on an item that is not Owner said. Its reach is then a
-    choice at step 5 of `references/add.md`, never your reading.
+  - No reply and no word of the owner fixes how far a word reaches, such as what counts
+    as a mask. An item that the part rests on, of any tag, is a reading and fixes
+    nothing. The reach is then a choice at step 5 of `references/add.md`, never your
+    reading.
   - Otherwise, grow the trial. When growth does not end, the rest goes to a later Goal of
     the want, as the next rule says.
 - **You split a want into Goals, or merge wants, not the owner.** A want is not a Goal,
