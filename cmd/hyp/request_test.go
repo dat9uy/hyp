@@ -88,8 +88,8 @@ func TestGoalRequest(t *testing.T) {
 	}
 	write("h0/greeting", "hello\n")
 	write("b1/greeting", "hi there\n")
-	write("ex/line-1/hi.txtar", "-- words --\nThe greeting says hi.\n-- look --\ncat greeting\n-- see --\nhi\n")
-	write("ex/line-1/there.txtar", "-- words --\nThe greeting greets there.\n-- look --\ncat greeting\n-- see --\nthere\n")
+	write("ex/line-1/hi.txtar", "-- words --\nThe greeting says hi.\n-- calls --\ncat greeting\n-- see --\nhi\n")
+	write("ex/line-1/there.txtar", "-- words --\nThe greeting greets there.\n-- calls --\ncat greeting\n-- see --\nthere\n")
 
 	build := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-o", filepath.Join(bin, "hyp"), "./cmd/hyp")
 	build.Dir = "../.."

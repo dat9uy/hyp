@@ -46,8 +46,8 @@ func TestRefusedCalls(t *testing.T) {
 }
 
 func TestWithoutChecks(t *testing.T) {
-	in := "-- words --\nw\n-- look --\ncat x\n-- see --\na\n-- never see --\nb\n"
-	if got := string(withoutChecks([]byte(in))); got != "-- words --\nw\n-- look --\ncat x\n" {
+	in := "-- words --\nw\n-- calls --\ncat x\n-- see --\na\n-- never see --\nb\n"
+	if got := string(withoutChecks([]byte(in))); got != "-- words --\nw\n-- calls --\ncat x\n" {
 		t.Fatalf("got %q", got)
 	}
 }
