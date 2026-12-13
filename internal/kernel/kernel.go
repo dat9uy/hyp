@@ -539,20 +539,15 @@ func callerEnv() []string {
 const callPath = "/usr/bin:/bin"
 
 // callEnv gives the environment of each call of an example, by rule
-// call-settings: callPath, a HOME and a TMPDIR that are new empty folders
-// in t, and HYP_GO, the go that hyp finds, when hyp finds one; no setting
-// of hyp's caller.
+// call-settings: callPath, and a HOME and a TMPDIR that are new empty
+// folders in t, and no setting of hyp's caller.
 func callEnv(t string) ([]string, error) {
 	home := filepath.Join(t, "home")
 	tmp := filepath.Join(t, "tmp")
 	if os.Mkdir(home, 0o755) != nil || os.Mkdir(tmp, 0o755) != nil {
 		return nil, envFail("a temporary folder cannot be made")
 	}
-	env := []string{"PATH=" + callPath, "HOME=" + home, "TMPDIR=" + tmp}
-	if g := goPath(); g != "" {
-		env = append(env, "HYP_GO="+g)
-	}
-	return env, nil
+	return []string{"PATH=" + callPath, "HOME=" + home, "TMPDIR=" + tmp}, nil
 }
 
 // runCall runs one call with no shell in dir: its words as

@@ -1,8 +1,11 @@
 package kernel
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -16,7 +19,6 @@ func TestCallEnvHoldsNoCallerSetting(t *testing.T) {
 	t.Setenv("HOME", "/caller/home")
 	t.Setenv("TMPDIR", "/caller/tmp")
 	t.Setenv("GOFLAGS", "-mod=bogus")
-	t.Setenv("HYP_GO", "")
 	env, err := callEnv(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -92,43 +94,62 @@ func TestOutsideRowsNameEachWrite(t *testing.T) {
 	}
 }
 
-// TestCallEnvGivesTheGoThatHypFinds checks rule call-settings: a call of an
-// example gets HYP_GO, the path of the go on hyp's caller's PATH, and no
-// folder of that PATH.
-func TestCallEnvGivesTheGoThatHypFinds(t *testing.T) {
+// TestGoPathFindsGoOnPath checks rule build-settings: hyp runs the go on
+// the PATH of hyp's caller, as an absolute path, and skips a folder that is
+// not absolute and a go that may not be run.
+func TestGoPathFindsGoOnPath(t *testing.T) {
+	bin, cold := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(cold, "go"), []byte("#!/bin/sh\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := lookGo("rel:" + cold + ":" + bin); got != filepath.Join(bin, "go") {
+		t.Fatalf("lookGo = %q, want %s", got, filepath.Join(bin, "go"))
+	}
+	if got := lookGo(cold); got != "" {
+		t.Fatalf("lookGo = %q, want no go", got)
+	}
+}
+
+// goPathStep names the setting by which TestGoPathReadsTheStarter runs
+// this test program as a starter and as the hyp that it starts.
+const goPathStep = "HYP_TEST_GO_PATH_STEP"
+
+// TestGoPathReadsTheStarter checks rule build-settings: a hyp whose caller
+// sets PATH=/usr/bin:/bin finds the go on the PATH of the process that
+// started it, as a call of an example finds the go of the hyp that runs it.
+func TestGoPathReadsTheStarter(t *testing.T) {
+	switch os.Getenv(goPathStep) {
+	case "starter":
+		c := exec.Command(os.Args[0], "-test.run=^TestGoPathReadsTheStarter$")
+		c.Env = []string{"PATH=" + callPath, goPathStep + "=hyp"}
+		c.Stdout, c.Stderr = os.Stdout, os.Stderr
+		if err := c.Run(); err != nil {
+			os.Exit(1)
+		}
+		return
+	case "hyp":
+		fmt.Print("go=" + goPath() + "\n")
+		return
+	}
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
+		t.Skip("hyp reads the settings of another process only on macOS and Linux")
+	}
 	bin := t.TempDir()
 	goBin := filepath.Join(bin, "go")
 	if err := os.WriteFile(goBin, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", bin+":/usr/bin:/bin")
-	t.Setenv("HYP_GO", "")
-	env, err := callEnv(t.TempDir())
+	c := exec.Command(os.Args[0], "-test.run=^TestGoPathReadsTheStarter$")
+	c.Env = []string{"PATH=" + bin, goPathStep + "=starter"}
+	out, err := c.CombinedOutput()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("starter: %v\n%s", err, out)
 	}
-	if env[0] != "PATH="+callPath || env[len(env)-1] != "HYP_GO="+goBin {
-		t.Fatalf("callEnv = %q, want PATH=%s first and HYP_GO=%s last", env, callPath, goBin)
-	}
-}
-
-// TestGoPathTakesHypGoFirst checks rule build-settings: hyp runs the HYP_GO
-// that its caller sets before a go on its caller's PATH, and finds no go
-// when neither names one.
-func TestGoPathTakesHypGoFirst(t *testing.T) {
-	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "go"), []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin)
-	t.Setenv("HYP_GO", "/set/by/caller/go")
-	if got := goPath(); got != "/set/by/caller/go" {
-		t.Fatalf("goPath = %q, want the HYP_GO of the caller", got)
-	}
-	t.Setenv("HYP_GO", "")
-	t.Setenv("PATH", t.TempDir())
-	if got := goPath(); got != "" {
-		t.Fatalf("goPath = %q, want no go", got)
+	if !strings.Contains(string(out), "go="+goBin+"\n") {
+		t.Fatalf("the started hyp found %q, want go=%s", out, goBin)
 	}
 }
 

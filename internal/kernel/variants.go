@@ -102,24 +102,50 @@ func hypOf(set files.Set, h, rule string) (string, func(), error) {
 	return bin, done, nil
 }
 
-// goPath gives the go that hyp finds, by rule build-settings: the HYP_GO
-// that hyp's caller sets, or else the go on the PATH of hyp's caller, as an
-// absolute path. It gives "" when hyp finds no go.
+// goPath gives the go that hyp finds, by rule build-settings: the go on the
+// PATH of hyp's caller, or else the go on the PATH of the process that
+// started hyp, when hyp can read the settings of that process, as an
+// absolute path. A call of an example runs with PATH=/usr/bin:/bin, so a hyp
+// in that call finds the go on the PATH of the hyp that runs the example.
+// It gives "" when hyp finds no go.
 func goPath() string {
-	if g := os.Getenv("HYP_GO"); g != "" {
-		if a, err := filepath.Abs(g); err == nil {
-			return a
-		}
+	if g := lookGo(os.Getenv("PATH")); g != "" {
 		return g
 	}
-	g, err := exec.LookPath("go")
-	if err != nil {
-		return ""
+	if p, ok := parentPath(); ok {
+		return lookGo(p)
 	}
-	if a, err := filepath.Abs(g); err == nil {
-		return a
+	return ""
+}
+
+// lookGo gives the absolute path of the first go in the folders of path
+// that is a file that may be run, or "" when there is none.
+func lookGo(path string) string {
+	for _, d := range filepath.SplitList(path) {
+		if d == "" || !filepath.IsAbs(d) {
+			continue
+		}
+		g := filepath.Join(d, "go")
+		if fi, err := os.Stat(g); err == nil && fi.Mode().IsRegular() && fi.Mode().Perm()&0o111 != 0 {
+			return g
+		}
 	}
-	return g
+	return ""
+}
+
+// parentPath gives the PATH of the process that started hyp, read from
+// envOf, and whether that process sets one that hyp can read.
+func parentPath() (string, bool) {
+	env, ok := envOf(os.Getppid())
+	if !ok {
+		return "", false
+	}
+	for _, kv := range env {
+		if v, found := strings.CutPrefix(kv, "PATH="); found {
+			return v, true
+		}
+	}
+	return "", false
 }
 
 // buildEnv gives the environment of the go build of variants and replay,
