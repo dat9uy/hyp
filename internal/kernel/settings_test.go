@@ -105,11 +105,11 @@ func TestGoPathFindsGoOnPath(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "go"), []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got := lookGo("rel:" + cold + ":" + bin); got != filepath.Join(bin, "go") {
-		t.Fatalf("lookGo = %q, want %s", got, filepath.Join(bin, "go"))
+	if got := lookProg("go", "rel:"+cold+":"+bin); got != filepath.Join(bin, "go") {
+		t.Fatalf("lookProg = %q, want %s", got, filepath.Join(bin, "go"))
 	}
-	if got := lookGo(cold); got != "" {
-		t.Fatalf("lookGo = %q, want no go", got)
+	if got := lookProg("go", cold); got != "" {
+		t.Fatalf("lookProg = %q, want no go", got)
 	}
 }
 
@@ -131,7 +131,7 @@ func TestGoPathReadsTheStarter(t *testing.T) {
 		}
 		return
 	case "hyp":
-		fmt.Print("go=" + goPath() + "\n")
+		fmt.Print("go=" + findProg("go") + "\n")
 		return
 	}
 	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
