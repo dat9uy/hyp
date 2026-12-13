@@ -79,9 +79,11 @@ patch that makes it from H0.
    this want left it. Keep its probes, its list file, its patch and its saved tries.
    Change only what the want, the owner or this skill changed since that rehearsal.
 
-   When the want item has `needs`, first write one probe for each want it needs. Its look
-   makes a call whose reply holds a row that only that want made. Try it on H0. When the
-   reply of H0 lacks that row, stop and show the try: that want has not landed.
+   When the want item has `needs`, first write one guard line for each want it needs, as
+   `SKILL.md`, "A need is a guard line", says. Its probe's look makes a call whose reply
+   holds only the rows of that want that this Goal uses. Try it on H0. When H0 lacks those
+   rows, its base does not hold that want yet. Stop and show the try: the add waits until
+   the head of `landing` holds them.
 2. **Write a trial build** when no build replies as the Goal wants yet. Try each probe on
    it and on H0 with the `try` offer. Save the reply of each try in the scratch folder,
    such as with `| tee try1.out`. Keep the trial build so that one saved file makes it
@@ -279,8 +281,8 @@ picks, hits and finer examples to `references/place.md`.
   names each such check and says why no one source change breaks it.
 - Each row of "Not covered" gives the count of its keeping build, or says that no one
   source change gives its output.
-- With a want item: each line cites its part's ids, and each probe of a needed want was
-  met on H0.
+- With a want item: each line cites its part's ids, and each want it needs has a guard
+  line whose probe was met on H0.
 - Each pick that the checks hold reached the owner on the picks page before the scratch
   add. No question whose options differ in a reply reached the owner in chat.
 - Your message names `add.sh` by its absolute path.

@@ -174,6 +174,8 @@ When you say yes to a want, an agent drafts a coarse Goal at once. It holds your
 - **H0 is the breaking build of each gap line.** A look writes `$ COMMAND` before each call. The cut keeps one check for each call whose reply rows differ on H0.
 - **A switched build of H0 shows that a keep check can fail.** A switched build is a copy of a build with one source change. The agent makes one of H0 for each keep line.
 - **A scratch store shows each land row.** The agent adds the Goal there, and runs the trial build and each switched build. The rehearsal shows the name that the add gives the Goal.
+- **A new Goal takes the head of the open landing as its base.** The landing is each Goal that is open in your store, and its branch is `landing`. With no Goal open, the base is `main`.
+- **A need is a keep line.** When a Goal rests on what another Goal makes, a keep line holds the rows that it uses. Guard `Kind` refuses the add on a base that lacks them.
 
 ### Before the land
 
@@ -185,7 +187,7 @@ The drafting goes on in your store, by place and withdraw. A rehearsal shows wha
 - **A row that no call moves is no choice.** No example reaches that row. The pull request lists it.
 - **You pick the reply you want.** A check cut from it becomes an example. You place it, and withdraw each coarse example that it replaces.
 - **A line that must change needs a new Goal.** Close the Goal, and add the new one after the old add.
-- **The picks of a want wait for its end.** Each Goal of a want stays open until each of them has a build. You then pick on one page, place each pick on its Goal, and land each Goal on one build.
+- **The picks of a landing wait for its end.** The landing closes when each open Goal has a candidate, and no Goal is added until the land. You then pick on one page, place each pick on its Goal, and land each Goal on one build.
 
 Switched builds run only at a try or in a scratch store, never in your store. The app's own tests never count for a Goal line: they are the runner's check before any run. The skill [skills/hyp-goal-rehearsal](skills/hyp-goal-rehearsal) makes these calls, and writes a page of the choices that you pick from.
 

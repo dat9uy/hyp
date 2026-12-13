@@ -10,8 +10,9 @@ combined page", says.
 Section 11 holds two kinds of item, and nothing else. It holds no diagram.
 
 - **A want item** has no `want` field. Its text says the want in one or two sentences.
-  Its `needs` is optional. It lists the want items of this page that must land before
-  this want. It can be empty.
+  Its `needs` is optional. It lists the want items of this page whose rows the Goal of
+  this want rests on. The rehearsal makes each one a guard line, so hyp-cli refuses the
+  add on a base that lacks them. It can be empty.
 - **A part** has a `want` field. The field holds the id of a want item of this page. A
   part becomes one Goal line at the rehearsal. Its `rests_on` lists the ids of the items
   it rests on. Each id names an item of this page or of another page of the chain.
@@ -33,17 +34,19 @@ removes a rule that is needless only after another part lands. Make one also whe
 trial stops short of a word. The later Goal takes the parts that rest on the others.
 
 Record the Goals of a want in one Proposed item outside section 11. It names the want,
-each Goal in order with its parts, and why each later Goal waits. A Goal that the owner
+each Goal with its parts, and the rows that each later Goal rests on. A Goal that the owner
 adds then gets a Fact item with its name. Show the split in your reply, so the owner can
 undo it. Size alone is no reason to split. A want that is still too big shows it as a
 failed run of its Goal.
 
-The Goals of one want stay open until the want ends, and its picks wait for that end.
+In hyp-cli, a Goal stays open until its landing ends, and its picks wait for that end.
+A landing is each Goal that is open in the store, of any want. The want stays on the
+rethink pages only.
 A fault in what a want built comes back as a new Goal of that want, with a new part.
 
 One change splits the want itself: a change that breaks what the store holds. A new store
 then starts. The parts after that change go to a new want, and its `needs` names the
-earlier want.
+earlier want. The Goal of that change is the last Goal of its landing.
 
 A want that an earlier split made joins the want whose rule it serves. Each of its parts
 then names that want in its `want` field. Its want item leaves section 11 and keeps its
@@ -53,10 +56,11 @@ tag and its text. The Proposed item of the Goals names it.
 
 The agent may also merge wants into one Goal, because one trial build serves them all.
 Merge wants only when no merged want needs another, and no part of one rests on what a
-part of another makes. Each want that a merged want needs must have landed. One Goal then
-takes each part of each merged want as one line. Each want keeps its id and its parts.
-Record why in a Proposed item that names each merged want. Show the merge in your reply,
-so the owner can undo it. A merge never joins the parts of two wants into one line.
+part of another makes. The base of the Goal must hold each want that a merged want needs.
+One Goal then takes each part of each merged want as one line. Each want keeps its id
+and its parts. Record why in a Proposed item that names each merged want. Show the merge
+in your reply, so the owner can undo it. A merge never joins the parts of two wants into
+one line.
 
 ```json
 {"id": "demo-21", "tag": "Proposed", "date": "2026-12-01", "section": 11,

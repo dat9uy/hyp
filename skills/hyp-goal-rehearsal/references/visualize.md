@@ -1,9 +1,9 @@
 # The picks page
 
 Read this for `visualize #N`, for `place #N` with no picks, or when the owner asks for
-output choices to pick from. At the end of a want, one page holds the choices of each Goal
-of the want: take each step below for each Goal, and give each choice file to one page.
-`build` is then the head of `want/WANT`, which holds the build of each Goal. The page shows each choice, and the owner picks there. Get
+output choices to pick from. At the end of a landing, one page holds the choices of each
+Goal of the landing: take each step below for each Goal, and give each choice file to one
+page. `build` is then the head of `landing`, which holds the build of each Goal. The page shows each choice, and the owner picks there. Get
 the judge first, as `SKILL.md` says. Its section "What a check is, and what reaches the
 owner" decides what a choice shows. The page holds no pick and no lean.
 

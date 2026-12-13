@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. Members of a relation that H0 meets become guard checks. A switched build of H0 shows that each guard check can fail. A scratch store shows each land row. Pages show the owner each choice, with its consequence, and each line's checks to edit. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N 1=build 2=s2 3=\"words\"]"
 metadata:
-  version: 0.38.0
+  version: 0.39.0
 ---
 
 # Goal rehearsal
@@ -54,13 +54,16 @@ Read another flow's file only for a step that the first file names.
 - **The entry call** is `HYP_STORE=~/.hyp HYP_ACTOR=rehearsal hyp status`, or with NAME
   after `status`. It is the one call that this skill spells. Each other call is an offer
   under `offer allowed:` in its reply, after the act's name. Take the offer, and put your
-  own values where it holds a word in capitals. You are the actor `rehearsal`, never
-  `owner`. So take only the offers of reads in `~/.hyp`, and never an act of the owner.
-- **Get the judge first.** Build a hyp from the head of `want/WANT`, the branch of the want
-  in `AGENTS.md`, or from `main` when that branch does not exist yet. Use the first command
-  under "Build and test", and copy it to `./judge/hyp`. That head is also the base of a
-  later Goal of the want. Every step runs `./judge/hyp`, and the
-  owner's acts use that same binary.
+  own values where it holds a word in capitals. You are the actor `rehearsal`, and you
+  take only the offers of reads in `~/.hyp`. When the owner lets you act for them, take
+  two owner calls as `owner` too, because a reply gives their whole content: an add whose
+  rehearsal shows no stop, and a land whose picks page is empty. A place, a withdraw and a
+  close stay the owner's. Record each owner call that you take as a Fact item on the
+  rethink page, because the log names `owner` for both of you.
+- **Get the judge first.** Build a hyp from the head of the branch `landing` of
+  `AGENTS.md`, or from `main` when that branch does not exist yet. Use the first command
+  under "Build and test", and copy it to `./judge/hyp`. That head is also the base of the
+  new Goal. Every step runs `./judge/hyp`, and the owner's acts use that same binary.
 - **After a land, in a Goal on hyp.** The landed build can make a new hyp. Take the `log`
   offer, and find the last land among its owner calls, apart from the reply rows
   `past-absent` and `past-bad`. A later act, such as a close, does not hide it. Call `get`
@@ -74,9 +77,16 @@ Each rule below is the owner's. Do not drop or weaken one.
 
 - **At the owner's yes, a coarse add.** A want that the owner accepts enters the store at
   once, as an ordinary Goal with few lines. A want that waits in a page, a memory or a
-  folder gets lost. A want item of a rethink page is the one exception: it waits until
-  each want it needs has landed. Drafting then refines the Goal by place and withdraw.
-  Lines are fixed at the add, so a line that must change needs a new Goal.
+  folder gets lost. Drafting then refines the Goal by place and withdraw. Lines are fixed
+  at the add, so a line that must change needs a new Goal.
+- **An add joins the open landing.** The landing is each Goal that is open in the store,
+  and its base is the head of `landing`. With no Goal open, the base is `main`. The
+  landing closes when each open Goal has a candidate, and no add is made until its land.
+  A Goal that breaks what the store holds is the last add of its landing.
+- **A need is a guard line.** Each want that a want item needs becomes a guard line of its
+  Goal. Its check holds only the rows of the needed want that the Goal uses. Guard `Kind`
+  then refuses the add on a base that lacks them, so the add waits until the head of
+  `landing` holds them.
 - **The owner decides what an output shows.** Never pick between two outputs. A question
   whose options differ in a reply goes on the picks page, never into chat. Its choice
   shows the output of `build`, of a switched build for each other option, and of H0. So
@@ -142,8 +152,8 @@ Each rule below is the owner's. Do not drop or weaken one.
   output that the words leave open. So is a row that lists only the old members of a
   set that a line widens. Show each as step 1 of `references/add.md` says.
 - **Each pick and each hit becomes a placed example before the land.** A hit is an input
-  where a relation breaks on a build. The Goals of a want stay open until the want ends,
-  and its picks wait for that end, on one picks page. Rehearse the place when the owner
+  where a relation breaks on a build. The Goals of a landing stay open until the landing
+  ends, and its picks wait for that end, on one picks page. Rehearse the place when the owner
   picks, so the owner places each pick on its Goal then. No reviewer reads the code in a normal Goal run: a defect that no
   example catches comes back as a new Goal.
 - **A page names a variant by its row, then by its call**, as `references/visualize.md`,
