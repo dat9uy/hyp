@@ -3,7 +3,7 @@ name: hyp-goal-rehearsal
 description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add with hyp's own offers, so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. A keep line takes its checks from a switched build. The rehearse offer adds the Goal in a scratch store, names the line that each build breaks, and writes the checks page and the picks page. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N line-1/KEY-1=build line-2/KEY-1=s2 line-3/KEY-2=\"words\"]"
 metadata:
-  version: 1.0.1
+  version: 1.1.0
 ---
 
 # Goal rehearsal
@@ -55,11 +55,10 @@ Read another flow's file only for a step that the first file names.
   after `status`. It is the one call that this skill spells. Each other call is an offer
   under `offer allowed:` in its reply, after the act's name. Take the offer, and put your
   own values where it holds a word in capitals. You are the actor `rehearsal`, and you
-  take only the offers of reads in `~/.hyp`. When the owner lets you act for them, take
-  two owner calls as `owner` too. A reply gives the whole content of each: an add whose
-  rehearsal shows no stop, and a land whose picks page is empty. A place, a withdraw and a
-  close stay the owner's. Record each owner call that you take as a Fact item on the
-  rethink page, because the log names `owner` for both of you.
+  take only the offers of reads in `~/.hyp`. When the owner lets you act for them, you
+  take owner calls as `owner`, as "The owner's delegate" of `AGENTS.md` says. In this
+  skill, you add when no stop under "It blocks the add" holds, and you place each pick
+  that the owner made. The place of a hit, each withdraw and each close stay the owner's.
 - **Get the judge first.** Build a hyp from the head of the branch `landing` of
   `AGENTS.md`, or from `main` when that branch does not exist yet. Use the first command
   under "Build and test", and copy it to `./judge/hyp`. That head is also the base of the
@@ -223,24 +222,41 @@ Each rule below is the owner's. Do not drop or weaken one.
 
 ## When to stop and show the owner
 
+When the owner watches, show each stop below at once. When you act for the owner, the
+name in brackets is its kind among the six of "The owner's delegate" in `AGENTS.md`. It
+waits until the end of the landing, and stops only the act of its group. A stop with no
+name is your own work. Change the drafts until the rehearse reply no longer holds it.
+When no change removes it, the add waits, and you show the stop at the end of the landing.
+
+**It blocks the add:**
+
 - The rehearse reply holds a `state stop refused:` row: hyp refused the scratch add. Show
   the row as it stands.
-- The read of the want marks a part with `names no call`. Show the part, and ask the
-  owner which call shows it, before any draft.
+- (The reach of a word.) The read of the want marks a part with `names no call`. Show the
+  part, and ask the owner which call shows it, before any draft.
 - H0 fails a command under "Build and test" in `AGENTS.md`. The `/goal` builder must show
   that they pass, so the Goal cannot end. Show the failure before the add.
-- The rehearse reply holds a `state stop lands` row: a land would take a switched build.
-  Show its choice on the picks page.
-- A switched build of H0 fails no keep check. Try that draft on H0 and on the switched
-  build, and show both outputs.
-- A choice has a consequence, or a pick reaches an output that no choice showed. Show it.
 - A new gap example is met on the build of the last land. That land already meets it. Show
   its try on H0 and on that build.
 - The rehearse reply holds a `state stop lines` row. A build that breaks one line then
   fails a check of another line. Show the row as it stands, and the checks that the build
-  fails on the checks page. Ask the owner before the add.
-- A relation example has members that H0 already meets, and the owner has not read
-  their keep checks. Show the checks page before the add.
+  fails on the checks page. A switched build of H0 fails each check of a gap line, as H0
+  does. So the row of a switched build of H0 is no stop when each line that it names,
+  apart from one keep line, is a gap line.
+
+**It blocks the land, and the add goes on:**
+
+- (A choice.) The rehearse reply holds a `state stop lands` row: a land would take a
+  switched build. Show its choice on the picks page.
+- (A choice.) A switched build of H0 fails no keep check. Try that draft on H0 and on the
+  switched build, and show both outputs.
+- (A choice.) A choice has a consequence, or a pick reaches an output that no choice
+  showed. Show it.
+- (The reach of a word.) A relation example has members that H0 already meets, and the
+  owner has not read their keep checks. Show the checks page.
+
+**Only when the owner watches:**
+
 - The owner says the page does not show what you said it shows. That is a fault in the
   drafts. Fix it: add a call that shows it, or one draft for each output. Do not answer
   with more words.

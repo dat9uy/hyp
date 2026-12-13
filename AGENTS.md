@@ -43,12 +43,34 @@ Your work is done when you ran your last commit, and one pull request holds that
 
 ## The end of a landing
 
-These are the owner's steps, not the builder's. A delegate of the owner may take each step whose whole content a reply gives: a merge, a run, and a land with an empty picks page. A place, a withdraw and a close stay the owner's.
+These are the owner's steps, not the builder's. The owner's delegate takes them as "The owner's delegate" says.
 
 - The owner merges the pull request of each Goal into `landing`, when GitHub shows it up to date with `landing`. The Goal stays open: no Goal of a landing lands before the landing ends.
 - The landing closes when each open Goal has a candidate. No Goal is added after that, until the land. The owner then takes the `run` offer of each open Goal with the head of `landing`, so the last build runs on each Goal.
 - The picks of the landing wait for its end, on one picks page. The owner places each pick and each hit as an example under its line, on its Goal. After a place, the owner starts the request of that Goal again. That second round keeps the branch and the pull request.
-- The owner then opens one pull request from `landing` to `main`, and merges it only when GitHub shows it up to date with `main`. Then the merge commit holds the files of the head of `landing`, so it is the build that ran (rule `builds`). When `main` moved, merge it into `landing` first, and take the `run` offer of each Goal with the new head again. Then the owner takes the `land` offer of each Goal of the landing with the merge commit's hash, because a merge on GitHub does not move local `main`. The owner takes it with the hyp-cli program that replied the offer, and builds the merged hyp-cli program only after the lands, so a build of hyp-cli never judges its own land. After the lands, the owner deletes the branch with `git push origin --delete landing`, so the next landing starts from `main`.
+- The owner then opens one pull request from `landing` to `main`, and merges it only when GitHub shows it up to date with `main`. Then the merge commit holds the files of the head of `landing`, so it is the build that ran (rule `builds`). When `main` moved, merge it into `landing` first, and take the `run` offer of each Goal with the new head again. Then the owner takes the `land` offer of each Goal of the landing with the merge commit's hash, because a merge on GitHub does not move local `main`. The owner takes it with the hyp-cli program that replied the offer, and builds the merged hyp-cli program only after the lands, so a build of hyp-cli never judges its own land. The land refuses a merge commit that is another build than the head of `landing` that ran. Show that refusal to the owner as a new want: a read of whether `main` gives the last land. After the lands, the owner deletes the branch with `git push origin --delete landing`, so the next landing starts from `main`.
+
+## The owner's delegate
+
+The owner can say that you act as the owner. You are then the owner's delegate, and you take calls as `owner`. The owner keeps what only the owner states: each want, the words of each line, each pick, and how far a word reaches. An owner decision is an item tagged Owner said on a rethink page under `plans/visuals/`.
+
+Stop for the owner at six things only:
+
+- **A choice.** Two builds give other replies, and the examples do not decide between them.
+- **The reach of a word.** No owner decision and no reply says how far a word of a line reaches.
+- **A hit.** A relation breaks on a build, at one input.
+- **A Goal that no build meets.** The entry call shows a check that failed on the build that the builder ran.
+- **A reversal.** A step would undo an owner decision.
+- **A new want.** A step needs a want that the owner did not accept.
+
+Each of these waits until the end of the landing, and stops only the act that needs its answer. Then show them all at once: each choice on the picks page, and each other one with the reply rows that show it. Take each other act whose whole content a reply or an owner decision gives:
+
+1. **Rehearse and add** each want that the owner accepted, by `skills/hyp-goal-rehearsal`. Rehearse the next want while a landing waits, and add it as "The end of a landing" lets you.
+2. **Start the builder** of each Goal with the request of "Run a Goal with `/goal`". Start it from the root of a checkout of this repository, as a background session: `claude --bg 'REQUEST' --permission-mode auto --name NAME`. The session's own report does not say whether the Goal is met. Wait until `claude agents --json --all` no longer shows it as `busy`, then make the entry call with NAME.
+3. **End the landing** by "The end of a landing". Place each pick that the owner made. The place of a hit, each withdraw and each close stay the owner's.
+4. **Land on an empty picks page only when the page could hold a choice.** Before the land, take the `variants` offer of each Goal with the build. List each row of the reply that no line of the Goal names, by rule `rehearse`. Land when that list and the picks page are both empty. Otherwise the land waits for the owner's read of the list.
+
+Record each owner call that you take as a Fact item on the rethink page of its want. The log names `owner` for both of you. Stop when no act is left whose whole content a reply or an owner decision gives. Then show what waits.
 
 ## What this repository holds
 
@@ -74,7 +96,7 @@ The gate also checks this file and `README.md`: each written-out `hyp` call must
 ## Rules
 
 - The owner decides product questions: what an output shows. A choice that no output shows is the builder's: make it, and log it in the pull request.
-- Take no fact from a memory, a page or a plan, such as a file under `plans/`. Each fact comes from a reply of hyp, this file or the code. A choice that no reply of hyp decides is yours: make it, and log it in the pull request.
+- Take no fact from a memory, a page or a plan, such as a file under `plans/`. Each fact comes from a reply of hyp, this file or the code. The owner's delegate also takes each owner decision from the rethink pages, as its section says. A choice that no reply of hyp decides is yours: make it, and log it in the pull request.
 - hyp writes no git state in any repository. It may read the bytes of a commit.
 - Commits use the conventional format (`feat:`, `fix:`, `docs:` and so on). Commits and pull request bodies carry no AI trailers, such as a `Co-Authored-By` line or a "Generated with" line.
 - Write "Part of #N", never a closing keyword, next to an issue that stays open.
