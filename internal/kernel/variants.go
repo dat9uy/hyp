@@ -71,9 +71,10 @@ func cmdVariants(k *K, args []string) error {
 // files, and gives the path of that hyp and a function that removes the
 // folder. It runs the Goal's build call in that folder, with no shell, and
 // takes the file hyp that the call leaves there, as every other act makes
-// the program of a build. A Goal with no build call builds it with go build
-// ./cmd/hyp. A build that makes no hyp gives a block of guard Spec, by the
-// rule of the act.
+// the program of a build. A Goal with no build call runs nothing, and its
+// hyp is the file hyp of the build's files, as an example of such a Goal
+// runs the build's files as they are. A build that makes no hyp gives a
+// block of guard Spec, by the rule of the act.
 func hypOf(set files.Set, h, call, rule string) (string, func(), error) {
 	tmp, err := os.MkdirTemp("", "hyp-build-")
 	if err != nil {
@@ -91,31 +92,28 @@ func hypOf(set files.Set, h, call, rule string) (string, func(), error) {
 		return "", nil, err
 	}
 	none := blocked("Spec", rule, "build=%s builds no hyp", short(h))
-	bin := filepath.Join(tmp, "hyp")
-	var vars, argv []string
-	if call == "" {
-		argv = []string{"go", "build", "-o", bin, "./cmd/hyp"}
-	} else {
-		bin = filepath.Join(src, "hyp")
-		if vars, argv, err = example.SplitCall(call); err != nil || len(argv) == 0 {
+	bin := filepath.Join(src, "hyp")
+	if call != "" {
+		vars, argv, err := example.SplitCall(call)
+		if err != nil || len(argv) == 0 {
 			done()
 			return "", nil, none
 		}
-	}
-	prog := argv[0]
-	if !strings.Contains(prog, "/") {
-		prog = findProg(prog)
-	}
-	if prog == "" {
-		done()
-		return "", nil, none
-	}
-	gb := exec.Command(prog, argv[1:]...)
-	gb.Dir = src
-	gb.Env = append(env, vars...)
-	if gb.Run() != nil {
-		done()
-		return "", nil, none
+		prog := argv[0]
+		if !strings.Contains(prog, "/") {
+			prog = findProg(prog)
+		}
+		if prog == "" {
+			done()
+			return "", nil, none
+		}
+		gb := exec.Command(prog, argv[1:]...)
+		gb.Dir = src
+		gb.Env = append(env, vars...)
+		if gb.Run() != nil {
+			done()
+			return "", nil, none
+		}
 	}
 	if fi, err := os.Stat(bin); err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0o111 == 0 {
 		done()
