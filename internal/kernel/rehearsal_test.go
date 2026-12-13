@@ -9,13 +9,15 @@ import (
 )
 
 // A cut keeps one see for each call whose rows differ on H0: its $ row,
-// then its rows up to its last row that H0's rows of that call lack.
+// then its rows up to its last row that H0's rows of that call lack. A never
+// see follows it: the $ row of H0, then its rows up to its last row that the
+// trial does not write.
 func TestCutChecks(t *testing.T) {
 	trial := []byte("$ cat same\ns\n$ cat mark\nb\nend\nexit 0\n")
 	h0 := []byte("$ cat same\ns\n$ cat mark\na\nend\nexit 0\n")
 	got := cutChecks(trial, h0)
-	if len(got) != 1 || got[0].Text != "$ cat mark\nb" {
-		t.Fatalf("cut %q, want one see of $ cat mark\\nb", got)
+	if len(got) != 2 || got[0].String() != "see $ cat mark\nb" || got[1].String() != "never see $ cat mark\na" {
+		t.Fatalf("cut %q, want a see of $ cat mark\\nb and a never see of $ cat mark\\na", got)
 	}
 	if got := cutChecks(h0, h0); len(got) != 0 {
 		t.Fatalf("cut %q on two alike outputs, want none", got)
@@ -23,6 +25,18 @@ func TestCutChecks(t *testing.T) {
 	// A call that H0 lacks keeps each of its rows.
 	if got := cutChecks([]byte("$ new\nx\nexit 0\n"), []byte("exit 0\n")); len(got) != 1 || got[0].Text != "$ new\nx\nexit 0" {
 		t.Fatalf("cut %q of a call that H0 lacks", got)
+	}
+	// A trial that only removes rows gets a never see alone.
+	if got := cutChecks([]byte("$ s\ng\nexit 0\n"), []byte("$ s\ng\nw\nn\nexit 0\n")); len(got) != 1 || got[0].String() != "never see $ s\ng\nw\nn" {
+		t.Fatalf("cut %q of a removed row, want one never see", got)
+	}
+	// A call that only H0 writes gets its never see after the calls of the trial.
+	if got := cutChecks([]byte("$ a\nb\n"), []byte("$ a\nc\n$ old\nx\n")); len(got) != 3 || got[2].String() != "never see $ old\nx" {
+		t.Fatalf("cut %q of a call that the trial lacks", got)
+	}
+	// A keep line gets no never see.
+	if got := keepChecks([]byte("$ a\ng\n"), []byte("$ a\ng\nw\n"), []byte("$ a\ng\nw\n"), nil); len(got) != 0 {
+		t.Fatalf("keep %q, want no never see", got)
 	}
 }
 
@@ -34,7 +48,7 @@ func TestRefusedCalls(t *testing.T) {
 	h0 := []byte("$ ./t x\n" + refuse)
 	trial := []byte("$ ./t x\ncall x: t x\nstate x: 1\nstate y: 2\nstate z: 3\nexit 0\n")
 	got := gapChecks(trial, h0, textWords("x says z"))
-	if len(got) != 2 || got[0].Text != "$ ./t x\ncall x: t x\nstate x: 1" || got[1].Text != "state z: 3" {
+	if len(got) != 3 || got[0].Text != "$ ./t x\ncall x: t x\nstate x: 1" || got[1].Text != "state z: 3" || !strings.HasPrefix(got[2].String(), "never see $ ./t x\ncall x: t x\nguard Arguments:") {
 		t.Fatalf("cut %q of a refused call", got)
 	}
 	if got := refusedCalls(h0); len(got) != 0 {
