@@ -6,7 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -59,6 +60,13 @@ func cmdVariants(k *K, args []string) error {
 	k.println(k.whenLine(v))
 	k.println(row("variants", short(bh), short(g.LastLand)))
 	diff := specDiff(buildSpec, landSpec, g.Lines)
+	if bh != g.LastLand {
+		rows, err := k.landedDiff(v, st, set, land, g.Lines)
+		if err != nil {
+			return err
+		}
+		diff = append(diff, rows...)
+	}
 	if len(diff) == 0 {
 		k.println(row("variants-none"))
 	}
@@ -68,11 +76,154 @@ func cmdVariants(k *K, args []string) error {
 	return trail
 }
 
+// landedDiff tries the calls of each example that each landed Goal holds,
+// with no check, on the build and on the last land, in the order of the
+// lands and of the keys. For each example whose rows differ it gives its
+// landed row, then each call whose rows differ, as choice gives it, with
+// each id in place by its order in that row, and then an unnamed row for
+// each row that differs and that no line of lines names, by rule
+// rehearse/5.
+func (k *K) landedDiff(v *View, st *Store, build, land files.Set, lines []LineDef) ([]string, error) {
+	gs := goals(v)
+	sides := []files.Set{build, land}
+	getStore := func() (*Store, error) { return st, nil }
+	var out []string
+	for _, lg := range landOrder(v, gs) {
+		keys := make([]string, 0, len(lg.Held))
+		for key := range lg.Held {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			x := lg.Ex[lg.Held[key]]
+			if x == nil {
+				continue
+			}
+			var rows [][]string
+			for _, s := range sides {
+				steps, err := k.runOne(s, x, getStore)
+				if err != nil {
+					return nil, err
+				}
+				rows = append(rows, rowMasks(callRows(steps, x.Calls)))
+			}
+			calls := diffCalls(rows[0], rows[1])
+			if len(calls) == 0 {
+				continue
+			}
+			n, kk := keyRow(key)
+			out = append(out, row("variants-landed", lg.Name, n, kk))
+			var marks []string
+			seen := map[string]bool{}
+			for _, r := range calls {
+				out = append(out, r.out)
+				if r.mark == "" || seen[r.mark] || named(lines, r.mark) {
+					continue
+				}
+				seen[r.mark] = true
+				kind, rest, _ := strings.Cut(r.mark, " ")
+				marks = append(marks, row("unnamed", kind, rest))
+			}
+			out = append(out, marks...)
+		}
+	}
+	return out, nil
+}
+
+// diffRow is one reply row of a landed example, and the KIND NAME of the
+// row of the example that it gives when that row differs, or "".
+type diffRow struct{ out, mark string }
+
+// diffCalls compares, call by call, the rows of a landed example on the
+// build with its rows on the last land, as choice compares them, and gives
+// a call row for each call whose rows differ, then each row of the build
+// that differs, then each row of the last land that differs.
+func diffCalls(build, land []string) []diffRow {
+	type id struct {
+		call string
+		nth  int
+	}
+	lb := map[id][]string{}
+	for _, c := range callBlocks(land) {
+		lb[id{c.call, c.nth}] = c.rows
+	}
+	var out []diffRow
+	side := func(name string, rows []string, marks []bool) {
+		for j, r := range rows {
+			if !marks[j] {
+				key, _, _ := strings.Cut(r, ": ")
+				out = append(out, diffRow{row("choice-row", name, r), key})
+			}
+		}
+	}
+	done := map[id]bool{}
+	for _, c := range callBlocks(build) {
+		k := id{c.call, c.nth}
+		done[k] = true
+		bm, lm := lcsMarks(c.rows, lb[k])
+		if !slices.Contains(bm, false) && !slices.Contains(lm, false) {
+			continue
+		}
+		if c.call != "" {
+			out = append(out, diffRow{row("choice-call", c.call), ""})
+		}
+		side("build", c.rows, bm)
+		side("last-land", lb[k], lm)
+	}
+	for _, c := range callBlocks(land) {
+		if k := (id{c.call, c.nth}); !done[k] {
+			if c.call != "" {
+				out = append(out, diffRow{row("choice-call", c.call), ""})
+			}
+			side("last-land", c.rows, make([]bool, len(c.rows)))
+		}
+	}
+	return out
+}
+
+// landOrder gives each landed Goal of gs in the order of its land.
+func landOrder(v *View, gs map[string]*Goal) []*Goal {
+	var out []*Goal
+	for _, l := range v.Acts {
+		for _, g := range gs {
+			if g.Ended == stLanded && len(g.Acts) > 0 && g.Acts[len(g.Acts)-1].ID == l.Act {
+				out = append(out, g)
+			}
+		}
+	}
+	return out
+}
+
+// rowMasks gives the rows of an output with each hash, id and Goal name of
+// each row put in place by its order in that row.
+func rowMasks(b []byte) []string {
+	s := strings.TrimSuffix(string(b), "\n")
+	if s == "" {
+		return nil
+	}
+	rows := strings.Split(s, "\n")
+	for i, r := range rows {
+		rows[i] = string(example.Mask([]byte(r)))
+	}
+	return rows
+}
+
+// named tells whether a line of lines names the row of KIND NAME key, by
+// rule rehearse/5.
+func named(lines []LineDef, key string) bool {
+	for _, l := range lines {
+		if textWords(l.Text)[rowWord(key)] {
+			return true
+		}
+	}
+	return false
+}
+
 // hypOf makes the hyp of a build, in a new folder that holds the build's
 // files, and gives the path of that hyp and a function that removes the
-// folder. It runs the Goal's build call in that folder, with no shell, and
-// takes the file hyp that the call leaves there, as every other act makes
-// the program of a build. A Goal with no build call runs nothing, and its
+// folder. It runs the Goal's build call in that folder, with no shell, with
+// the settings of rule build-settings, and takes the file hyp that the call
+// leaves there, as every other act makes the program of a build. A Goal with no build call runs nothing, and its
 // hyp is the file hyp of the build's files, as an example of such a Goal
 // runs the build's files as they are. A build that makes no hyp gives a
 // block of guard Spec, by the rule of the act.
@@ -87,11 +238,6 @@ func hypOf(set files.Set, h, call, rule string) (string, func(), error) {
 		done()
 		return "", nil, envFail("build=%s cannot be written", short(h))
 	}
-	env, err := buildEnv(tmp)
-	if err != nil {
-		done()
-		return "", nil, err
-	}
 	none := blocked("Spec", rule, "build=%s builds no hyp", short(h))
 	bin := filepath.Join(src, "hyp")
 	if call != "" {
@@ -102,7 +248,7 @@ func hypOf(set files.Set, h, call, rule string) (string, func(), error) {
 		}
 		prog := argv[0]
 		if !strings.Contains(prog, "/") {
-			prog = findProg(prog)
+			prog = lookProg(prog, os.Getenv("PATH"))
 		}
 		if prog == "" {
 			done()
@@ -110,7 +256,7 @@ func hypOf(set files.Set, h, call, rule string) (string, func(), error) {
 		}
 		gb := exec.Command(prog, argv[1:]...)
 		gb.Dir = src
-		gb.Env = append(env, vars...)
+		gb.Env = append(callerEnv(), vars...)
 		if gb.Run() != nil {
 			done()
 			return "", nil, none
@@ -121,22 +267,6 @@ func hypOf(set files.Set, h, call, rule string) (string, func(), error) {
 		return "", nil, none
 	}
 	return bin, done, nil
-}
-
-// findProg gives the program of a build call that hyp finds, by rule
-// build-settings: the program on the PATH of hyp's caller, or else the
-// program on the PATH of the process that started hyp, when hyp can read
-// the settings of that process, as an absolute path. A call of an example
-// runs with PATH=/usr/bin:/bin, so a hyp in that call finds the go on the
-// PATH of the hyp that runs the example. It gives "" when hyp finds none.
-func findProg(name string) string {
-	if g := lookProg(name, os.Getenv("PATH")); g != "" {
-		return g
-	}
-	if p, ok := parentPath(); ok {
-		return lookProg(name, p)
-	}
-	return ""
 }
 
 // lookProg gives the absolute path of the first file name in the folders
@@ -152,59 +282,6 @@ func lookProg(name, path string) string {
 		}
 	}
 	return ""
-}
-
-// parentPath gives the PATH of the process that started hyp, read from
-// envOf, and whether that process sets one that hyp can read.
-func parentPath() (string, bool) {
-	env, ok := envOf(os.Getppid())
-	if !ok {
-		return "", false
-	}
-	for _, kv := range env {
-		if v, found := strings.CutPrefix(kv, "PATH="); found {
-			return v, true
-		}
-	}
-	return "", false
-}
-
-// buildEnv gives the environment of the build of variants and replay,
-// by rule build-settings: the PATH of hyp's caller when it sets one, a HOME
-// and a TMPDIR that are new folders in tmp, the folder of the build that
-// hyp removes after it, CGO_ENABLED=0 and GOFLAGS=-modcacherw. So the go
-// build leaves no file under the HOME or the TMPDIR of hyp's caller. The
-// HOME holds only go's telemetry mode file, set to off: a go that fails
-// otherwise starts a telemetry process that outlives it and writes files
-// into the HOME after hyp removes it, so two runs of one example would
-// give other rows.
-func buildEnv(tmp string) ([]string, error) {
-	home := filepath.Join(tmp, "home")
-	td := filepath.Join(tmp, "tmp")
-	if os.Mkdir(home, 0o755) != nil || os.Mkdir(td, 0o755) != nil {
-		return nil, envFail("a folder for a build cannot be made")
-	}
-	mode := filepath.Join(home, goConfigDir(), "go", "telemetry", "mode")
-	if os.MkdirAll(filepath.Dir(mode), 0o755) != nil || os.WriteFile(mode, []byte("off"), 0o644) != nil {
-		return nil, envFail("a folder for a build cannot be made")
-	}
-	env := []string{}
-	if v, ok := os.LookupEnv("PATH"); ok {
-		env = append(env, "PATH="+v)
-	}
-	return append(env, "HOME="+home, "TMPDIR="+td, "CGO_ENABLED=0", "GOFLAGS=-modcacherw"), nil
-}
-
-// goConfigDir gives the folder under a HOME where go reads its settings,
-// as os.UserConfigDir gives it with no XDG_CONFIG_HOME and no AppData set.
-func goConfigDir() string {
-	switch runtime.GOOS {
-	case "darwin", "ios":
-		return filepath.Join("Library", "Application Support")
-	case "plan9":
-		return "lib"
-	}
-	return ".config"
 }
 
 // hypEnv gives the environment of a hyp that hyp runs, by rule
@@ -283,10 +360,8 @@ func specDiff(build, land []byte, lines []LineDef) []string {
 	}
 	var out []string
 	unnamed := func(r specRow) {
-		for _, l := range lines {
-			if textWords(l.Text)[rowWord(r.key)] {
-				return
-			}
+		if named(lines, r.key) {
+			return
 		}
 		kind, n, _ := strings.Cut(r.key, " ")
 		out = append(out, row("unnamed", kind, n))

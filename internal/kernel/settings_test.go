@@ -1,13 +1,12 @@
 package kernel
 
 import (
-	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/dat9uy/hyp/internal/files"
 )
 
 // TestCallEnvHoldsNoCallerSetting checks rule call-settings: a call of an
@@ -113,67 +112,36 @@ func TestGoPathFindsGoOnPath(t *testing.T) {
 	}
 }
 
-// goPathStep names the setting by which TestGoPathReadsTheStarter runs
-// this test program as a starter and as the hyp that it starts.
-const goPathStep = "HYP_TEST_GO_PATH_STEP"
-
-// TestGoPathReadsTheStarter checks rule build-settings: a hyp whose caller
-// sets PATH=/usr/bin:/bin finds the go on the PATH of the process that
-// started it, as a call of an example finds the go of the hyp that runs it.
-func TestGoPathReadsTheStarter(t *testing.T) {
-	switch os.Getenv(goPathStep) {
-	case "starter":
-		c := exec.Command(os.Args[0], "-test.run=^TestGoPathReadsTheStarter$")
-		c.Env = []string{"PATH=" + callPath, goPathStep + "=hyp"}
-		c.Stdout, c.Stderr = os.Stdout, os.Stderr
-		if err := c.Run(); err != nil {
-			os.Exit(1)
-		}
-		return
-	case "hyp":
-		fmt.Print("go=" + findProg("go") + "\n")
-		return
-	}
-	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
-		t.Skip("hyp reads the settings of another process only on macOS and Linux")
-	}
-	bin := t.TempDir()
-	goBin := filepath.Join(bin, "go")
-	if err := os.WriteFile(goBin, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	c := exec.Command(os.Args[0], "-test.run=^TestGoPathReadsTheStarter$")
-	c.Env = []string{"PATH=" + bin, goPathStep + "=starter"}
-	out, err := c.CombinedOutput()
-	if err != nil {
-		t.Fatalf("starter: %v\n%s", err, out)
-	}
-	if !strings.Contains(string(out), "go="+goBin+"\n") {
-		t.Fatalf("the started hyp found %q, want go=%s", out, goBin)
-	}
-}
-
-// TestBuildEnvKeepsNoHomeOfCaller checks rule build-settings: the go build
-// gets the PATH of hyp's caller, a HOME and a TMPDIR of its own in the
-// build's folder, CGO_ENABLED=0 and GOFLAGS=-modcacherw, and no other
-// setting; the HOME sets go's telemetry off.
-func TestBuildEnvKeepsNoHomeOfCaller(t *testing.T) {
-	tmp := t.TempDir()
-	t.Setenv("PATH", "/p")
-	t.Setenv("HOME", "/h")
-	t.Setenv("TMPDIR", "/t")
+// TestBuildCallGetsTheCallersSettings checks rule build-settings: the build
+// call of variants and replay finds its program only on the PATH of hyp's
+// caller, and gets the HOME and the TMPDIR of hyp's caller and no other
+// setting, so a file that it writes there stays there.
+func TestBuildCallGetsTheCallersSettings(t *testing.T) {
+	home, tmp := t.TempDir(), t.TempDir()
+	t.Setenv("PATH", "/usr/bin:/bin")
+	t.Setenv("HOME", home)
+	t.Setenv("TMPDIR", tmp)
 	t.Setenv("GOFLAGS", "-mod=bogus")
-	env, err := buildEnv(tmp)
+	script := "printf '%s' \"$GOFLAGS\" > \"$HOME/built\"\nprintf built > \"$TMPDIR/built\"\nprintf '#!/bin/sh\\n' > hyp\nchmod 755 hyp\n"
+	set := files.Set{{Path: "build.sh", Data: []byte(script)}}
+	bin, done, err := hypOf(set, "b", "sh build.sh", "variants/1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := strings.Join(env, " ")
-	want := "PATH=/p HOME=" + tmp + "/home TMPDIR=" + tmp + "/tmp CGO_ENABLED=0 GOFLAGS=-modcacherw"
-	if got != want {
-		t.Fatalf("buildEnv = %q, want %q", got, want)
+	done()
+	if filepath.Base(bin) != "hyp" {
+		t.Fatalf("hypOf = %q, want a hyp", bin)
 	}
-	mode, err := os.ReadFile(filepath.Join(tmp, "home", goConfigDir(), "go", "telemetry", "mode"))
-	if err != nil || string(mode) != "off" {
-		t.Fatalf("go telemetry mode = %q, %v, want off", mode, err)
+	if b, err := os.ReadFile(filepath.Join(home, "built")); err != nil || len(b) != 0 {
+		t.Fatalf("HOME/built = %q, %v, want an empty file: no GOFLAGS", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(tmp, "built")); err != nil {
+		t.Fatalf("TMPDIR/built: %v", err)
+	}
+	if lookProg("go", "/usr/bin:/bin") != "" {
+		return
+	}
+	if _, _, err := hypOf(set, "b", "go build -o hyp .", "variants/1"); err == nil {
+		t.Fatal("hypOf found a go that is not on the PATH of its caller")
 	}
 }
