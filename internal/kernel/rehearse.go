@@ -76,7 +76,10 @@ func cmdRehearse(k *K, args []string) error {
 	}
 
 	// Try each draft on each build: --base, BUILD, then each SWITCHED.
+	// A draft of a gap line runs on --base a second time, so that its never
+	// see ends before the first word that the two runs write otherwise.
 	outs := make([][][]byte, len(exs))
+	again := make([][]byte, len(exs))
 	for i, x := range exs {
 		for _, s := range sides {
 			steps, err := k.runOne(s.set, x.Ex, getStore)
@@ -84,6 +87,13 @@ func cmdRehearse(k *K, args []string) error {
 				return err
 			}
 			outs[i] = append(outs[i], outputOf(steps, x.Ex))
+		}
+		if n := lineNum(x.Key); n >= 1 && n <= len(lines) && lines[n-1].Kind == "gap" {
+			steps, err := k.runOne(sides[0].set, x.Ex, getStore)
+			if err != nil {
+				return err
+			}
+			again[i] = outputOf(steps, x.Ex)
 		}
 	}
 
@@ -108,7 +118,7 @@ func cmdRehearse(k *K, args []string) error {
 		} else if n >= 1 && n <= len(lines) {
 			words := textWords(lines[n-1].Text)
 			if lines[n-1].Kind == "gap" {
-				cs = gapChecks(outs[i][1], outs[i][0], words)
+				cs = gapChecks(outs[i][1], outs[i][0], again[i], words)
 			} else {
 				seen := map[string]bool{}
 				for j := 2; j < len(sides); j++ {
