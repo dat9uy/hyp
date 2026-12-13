@@ -281,8 +281,8 @@ class Rehearse(unittest.TestCase):
                                     "--words", "greet says hi.", "--line", "gap: hi", "--line", "gap: quiet",
                                     "--examples", "ex", "--trial", "trial")
         self.assertEqual(code, 2, out)
-        self.assertIn("guard Kind:", out)
-        self.assertIn("rule kinds/1:", out)
+        self.assertIn("guard Line type:", out)
+        self.assertIn("rule types/1:", out)
         self.assertNotIn("$ hyp run", out)
 
     def test_scratch_never_keeps_its_store_at_the_owner_store(self):

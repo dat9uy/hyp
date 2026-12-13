@@ -416,6 +416,12 @@ func lineOf(e *Event) string {
 		return row("land", id, e.Name, short(e.Build), short(e.Hyp), actor)
 	case "close":
 		return row("close", id, e.Name, short(e.Hyp), actor)
+	case "clone":
+		at := "none"
+		if e.At != "" {
+			at = short(e.At)
+		}
+		return row("clone", id, at, short(e.Hyp), actor)
 	}
 	return ""
 }

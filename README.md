@@ -123,12 +123,12 @@ These are the only calls that this page spells. The reply of `hyp status` ends w
 
 - The `actor` rows say who takes which act. The `act` rows give each act's checks, what it writes and its moves. The `call` rows give each usage.
 - The `offer` rows give the acts of each state. The `state` and `move` rows give each state and each path between states.
-- The `guard` rows give each block, with its exit code. The `rule` rows are the rules that hyp keeps true, such as rule `kinds`: each check of a gap example fails on H0.
+- The `guard` rows give each block, with its exit code. The `rule` rows are the rules that hyp keeps true, such as rule `types`: each check of a gap example fails on H0.
 - The `event` and `log` rows say what the store keeps. The last `rule` rows give each exit code and the shape of each reply row. `hyp spec --exact` gives each shape exactly.
 
 ### A Goal
 
-A Goal is what you want, as lines, with examples that test each line. Rules `goals`, `kinds`, `candidates` and `stable` say what a Goal holds and when a build is a candidate. A Goal moves through its states by acts:
+A Goal is what you want, as lines, with examples that test each line. Rules `goals`, `types`, `candidates` and `stable` say what a Goal holds and when a build is a candidate. A Goal moves through its states by acts:
 
 1. You write examples, and take the `try` offer on H0. A try writes nothing.
 2. You rehearse the add, as "Before the add" says.
@@ -175,7 +175,7 @@ When you say yes to a want, an agent drafts a coarse Goal at once. It holds your
 - **A switched build of H0 shows that a keep check can fail.** A switched build is a copy of a build with one source change. The agent makes one of H0 for each keep line.
 - **A scratch store shows each land row.** The agent adds the Goal there, and runs the trial build and each switched build. The rehearsal shows the name that the add gives the Goal.
 - **A new Goal takes the head of the open landing as its base.** The landing is each Goal that is open in your store, and its branch is `landing`. With no Goal open, the base is `main`.
-- **A need is a keep line.** When a Goal rests on what another Goal makes, a keep line holds the rows that it uses. Guard `Kind` refuses the add on a base that lacks them.
+- **A need is a keep line.** When a Goal rests on what another Goal makes, a keep line holds the rows that it uses. Guard `Line type` refuses the add on a base that lacks them.
 
 ### Before the land
 
@@ -183,7 +183,7 @@ The drafting goes on in your store, by place and withdraw. A rehearsal shows wha
 
 - **A variant changes one row of `hyp spec`.** It is a switched build whose `hyp spec` differs from the trial build's in one row. The agent makes one for each row that the trial build adds or words otherwise than the last land. With no land after the add, H0 takes its place.
 - **A variant can keep every line and give another reply.** Its land row names a build that your examples do not separate. The agent then compares the replies of your examples on both builds.
-- **A choice starts at its row.** A page names each variant by its row, as both builds reply it. Then it gives the first call whose rows move, the first moved row, and the source change.
+- **A choice starts at its row.** A page names each variant by its row, as both builds reply it. Then it gives the first call whose rows differ, the first row that differs, and the source change.
 - **A row that no call moves is no choice.** No example reaches that row. The pull request lists it.
 - **You pick the reply you want.** A check cut from it becomes an example. You place it, and withdraw each coarse example that it replaces.
 - **A line that must change needs a new Goal.** Close the Goal, and add the new one after the old add.
@@ -206,13 +206,13 @@ The two tools use some words with other meanings. This section says "X in Oracle
 | In Oracles | Corresponds in hyp to |
 |---|---|
 | a law, with its statement | a Goal line, `gap` or `keep` |
-| RED: the oracle fails on unchanged production | guard `Kind`: each check of a gap example fails on H0 |
+| RED: the oracle fails on unchanged production | guard `Line type`: each check of a gap example fails on H0 |
 | a calibration: a named wrong answer that a law must reject | a switched build of H0 for each keep line, on which a keep check must fail |
 | GREEN | a candidate: met on every check of every example |
 | `differs`, one exact data compare | a check: `see`, `never see` or `see only` |
 | `crashed`: production threw | a do step that exits other than 0 adds its rows and `exit N` to the output |
 | a survivor that no history reaches (`unreached`, `not-observed`) | a row that no example reaches, which the pull request lists |
-| a distinguishing witness | the first call whose rows move, with the output of each build |
+| a distinguishing witness | the first call whose rows differ, with the output of each build |
 | the developer approves each law | only the owner adds, places, withdraws, lands and closes |
 
 ### Deliberate differences

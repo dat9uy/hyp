@@ -33,7 +33,7 @@ func cmdChoice(k *K, args []string) error {
 	if len(a.pos) < 3 {
 		b.add(usage("choice"))
 	}
-	if !k.storeBlocks(&b, false) || len(a.pos) < 3 || !good {
+	if !k.storeBlocks(&b, true) || len(a.pos) < 3 || !good {
 		return b.err()
 	}
 	exs, err := readExamples(a.pos[1], "", false)
@@ -312,7 +312,7 @@ func choiceRows(when string, sides []side, drafts []draftChoice) []string {
 		}
 		for _, c := range d.calls {
 			for _, s := range c.notRun {
-				out = append(out, row("choice-not-run", s.name, c.call))
+				out = append(out, row("choice-not-tried", s.name, c.call))
 				for _, r := range s.rows {
 					out = append(out, row("choice-row", s.name, r))
 				}

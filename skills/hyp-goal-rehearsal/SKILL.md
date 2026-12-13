@@ -84,7 +84,7 @@ Each rule below is the owner's. Do not drop or weaken one.
   landing closes when each open Goal has a candidate, and no add is made until its land.
   A Goal that breaks what the store holds is the last add of its landing.
 - **A need is a guard line.** Each want that a want item needs becomes a guard line of its
-  Goal. Its check holds only the rows of the needed want that the Goal uses. Guard `Kind`
+  Goal. Its check holds only the rows of the needed want that the Goal uses. Guard `Line type`
   then refuses the add on a base that lacks them, so the add waits until the head of
   `landing` holds them.
 - **The owner decides what an output shows.** Never pick between two outputs. A question
