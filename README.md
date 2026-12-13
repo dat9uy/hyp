@@ -172,7 +172,7 @@ When you say yes to a want, an agent drafts a coarse Goal at once. It holds your
 
 - **The agent writes only how to look.** It writes the calls, never what to see. One rule cuts each check from real replies, and you may edit any check.
 - **A trial build gives the replies you want first.** When no build gives them yet, the agent writes one.
-- **H0 is the breaking build of each gap line.** hyp writes `$ COMMAND` before the rows of each call. The cut keeps one check for each call whose reply rows differ on H0.
+- **H0 is the breaking build of each gap line.** hyp writes `$ COMMAND` before the rows of each call. The cut keeps a `see` for each call whose reply rows differ on H0, and a `never see` of the rows of H0 that the trial build does not write.
 - **A switched build of H0 shows that a keep check can fail.** A switched build is a copy of a build with one source change. The agent makes one of H0 for each keep line.
 - **A scratch store shows each land row.** The agent adds the Goal there, and runs the trial build and each switched build. The rehearsal shows the name that the add gives the Goal.
 - **A new Goal takes the head of the open landing as its base.** The landing is each Goal that is open in your store, and its branch is `landing`. With no Goal open, the base is `main`.

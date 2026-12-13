@@ -1,6 +1,6 @@
 ---
 name: hyp-goal-rehearsal
-description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add with hyp's own offers, so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps one check for each call whose reply rows differ on H0. A keep line takes its checks from a switched build. The rehearse offer adds the Goal in a scratch store, names the line that each build breaks, and writes the checks page and the picks page. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
+description: "Draft a coarse hyp Goal at the owner's yes to a want, and rehearse its add with hyp's own offers, so the owner adds it at once; then rehearse each place of more examples before its land. A trial build gives the wanted replies first. H0 is the breaking build of each gap line: the cut keeps a see for each call whose reply rows differ on H0, and a never see of the rows of H0 that the trial build does not write. A keep line takes its checks from a switched build. The rehearse offer adds the Goal in a scratch store, names the line that each build breaks, and writes the checks page and the picks page. Use when the owner says yes to a want or gives a want item's id from a rethink page, when an agent drafts a hyp Goal's words, lines and examples before the add, drafts examples to place on an open Goal before its land, or when the owner asks to rehearse an add, to find what the examples do not separate, or for output choices to pick from. Not for the /goal builder, which AGENTS.md guides. Not for rethinking a concept, which hyp-rethinking owns."
 argument-hint: "[add [WANT-ID] | visualize #N | place #N line-1/KEY-1=build line-2/KEY-1=s2 line-3/KEY-2=\"words\"]"
 metadata:
   version: 1.1.0
@@ -116,7 +116,7 @@ Each rule below is the owner's. Do not drop or weaken one.
 - **One rule cuts each check, and the owner may edit it.** You write only the calls of a
   draft, never what to see. The cut cuts each check from real replies. The owner reads
   the checks and may edit or remove any of them.
-- **H0 is the breaking build of each gap line**, as rule cut/3 of `hyp spec` cuts it.
+- **H0 is the breaking build of each gap line**, as rules cut/3 and cut/5 of `hyp spec` cut it.
   Breaking builds of the trial build are optional there. A keep line takes its checks
   from a switched build whose rows differ, as rule rehearse/1 says. That build is a breaking
   build of the trial build, or a switched build of H0.

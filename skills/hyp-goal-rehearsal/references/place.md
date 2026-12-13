@@ -49,8 +49,8 @@ A new choice names its switched build as `references/visualize.md`, "Names", say
    as `SKILL.md`, "What a draft is", says.
 6. **Cut its checks** with the `cut` offer. Give it the folder of the drafts, the folded
    trial build as BUILD, and a breaking build in the place of H0. Give it a new folder too,
-   and the Goal's build call as `--build`. It keeps one check for each call whose rows differ on that breaking
-   build, by rule cut/3. On a gap line, the breaking build is H0. On a keep line, it is a
+   and the Goal's build call as `--build`. It keeps a see for each call whose rows differ on that breaking
+   build, by rule cut/3, and a never see of the rows of that build that BUILD does not write, by rule cut/5. On a gap line, the breaking build is H0. On a keep line, it is a
    switched build of H0, and each check must then be met on H0.
 
    Then take the `try` offer with the cut folder on each other breaking build of its line.

@@ -386,7 +386,8 @@ func rawRows(b []byte) []string {
 // build and of H0: one see for each call whose rows differ on H0, with its
 // $ row, then its rows up to its last row that the rows of H0 for that call
 // lack. Calls pair by their $ row and its count, apart from hashes and Goal
-// names. A check that holds on the output of H0 is dropped.
+// names. A check that holds on the output of H0 is dropped. A call whose
+// rows of H0 the trial does not all write also gets a never see of them.
 func cutChecks(trial, h0 []byte) []example.Check {
 	return cutChecksOn(trial, h0, nil, nil)
 }
@@ -410,48 +411,96 @@ func keepChecks(trial, switched, base []byte, words map[string]bool) []example.C
 
 // cutChecksOn cuts the checks of the trial against other. With words, a
 // call that other refuses as a whole command takes the refused form of
-// gapChecks.
+// gapChecks. With no base, other is H0, and each call whose rows of H0 the
+// trial does not all write also gets a never see after its see: the $ row
+// of H0 for that call, then its rows up to its last row that the trial does
+// not write. A call that only H0 writes comes after the calls of the trial.
 func cutChecksOn(trial, other, base []byte, words map[string]bool) []example.Check {
 	type id struct {
 		call string
 		nth  int
 	}
-	otherRows := map[id]map[string]bool{}
-	otherRefused := map[id]bool{}
-	for _, c := range callBlocks(normalRows(other)) {
-		set := map[string]bool{}
-		for _, r := range c.rows {
-			set[r] = true
-			if strings.HasPrefix(r, "rule calls/1:") {
-				otherRefused[id{c.call, c.nth}] = true
-			}
-		}
-		otherRows[id{c.call, c.nth}] = set
+	type block struct {
+		rows        []string
+		start, body int
 	}
-	norm, raw := normalRows(trial), rawRows(trial)
+	// blocksOf gives each call block of an output by its id, in order, with
+	// the index of its first row and of its first row after the $ row.
+	blocksOf := func(out []byte) ([]id, map[id]block) {
+		var ids []id
+		m := map[id]block{}
+		at := 0
+		for _, c := range callBlocks(normalRows(out)) {
+			start := at
+			at += len(c.rows)
+			body := start
+			if c.call != "" {
+				at++
+				body++
+			}
+			ids = append(ids, id{c.call, c.nth})
+			m[id{c.call, c.nth}] = block{c.rows, start, body}
+		}
+		return ids, m
+	}
+	setOf := func(rows []string) map[string]bool {
+		set := map[string]bool{}
+		for _, r := range rows {
+			set[r] = true
+		}
+		return set
+	}
+	otherIDs, otherBlocks := blocksOf(other)
+	trialIDs, trialBlocks := blocksOf(trial)
+	raw, otherRaw := rawRows(trial), rawRows(other)
 	var out []example.Check
 	seen := map[string]bool{}
-	at := 0
-	for _, c := range callBlocks(norm) {
-		start := at // the index of the block's first row, its $ row when it has one
-		at += len(c.rows)
-		if c.call != "" {
-			at++
+	add := func(ch example.Check) {
+		if seen[ch.Hash()] || !strings.ContainsFunc(ch.Text, isWordRune) {
+			return
 		}
-		body := start
-		if c.call != "" {
-			body++
+		seen[ch.Hash()] = true
+		out = append(out, ch)
+	}
+	// never gives the never see of the rows of other for the call x.
+	never := func(x id, writes map[string]bool) {
+		if base != nil {
+			return
 		}
-		lacks := otherRows[id{c.call, c.nth}]
+		ob, ok := otherBlocks[x]
+		if !ok {
+			return
+		}
+		last := -1
+		for i, r := range ob.rows {
+			if !writes[r] {
+				last = i
+			}
+		}
+		if last < 0 {
+			return
+		}
+		ch := example.Check{Kind: example.NeverSee, Text: strings.Join(otherRaw[ob.start:ob.body+last+1], "\n")}
+		if ch.Holds(trial) && !ch.Holds(other) {
+			add(ch)
+		}
+	}
+	// see gives the see of the rows of the trial for the call x.
+	see := func(x id, c block) {
+		lacks := setOf(otherBlocks[x].rows)
+		start, body := c.start, c.body
 		keep := func(text string) {
 			ch := example.Check{Kind: example.See, Text: text}
-			if seen[text] || !strings.ContainsFunc(text, isWordRune) || ch.Holds(other) || (base != nil && !ch.Holds(base)) {
+			if ch.Holds(other) || (base != nil && !ch.Holds(base)) {
 				return
 			}
-			seen[text] = true
-			out = append(out, ch)
+			add(ch)
 		}
-		if words != nil && otherRefused[id{c.call, c.nth}] {
+		refused := false
+		for _, r := range otherBlocks[x].rows {
+			refused = refused || strings.HasPrefix(r, "rule calls/1:")
+		}
+		if words != nil && refused {
 			first := -1
 			for i, r := range c.rows {
 				if !lacks[r] {
@@ -460,7 +509,7 @@ func cutChecksOn(trial, other, base []byte, words map[string]bool) []example.Che
 				}
 			}
 			if first < 0 {
-				continue
+				return
 			}
 			keep(strings.Join(raw[start:body+first+1], "\n"))
 			for i := first + 1; i < len(c.rows); i++ {
@@ -468,7 +517,7 @@ func cutChecksOn(trial, other, base []byte, words map[string]bool) []example.Che
 					keep(raw[body+i])
 				}
 			}
-			continue
+			return
 		}
 		first, last := -1, -1
 		for i, r := range c.rows {
@@ -480,21 +529,28 @@ func cutChecksOn(trial, other, base []byte, words map[string]bool) []example.Che
 			}
 		}
 		if last < 0 {
-			continue
+			return
 		}
-		check := func(text string) example.Check { return example.Check{Kind: example.See, Text: text} }
-		ch := check(strings.Join(raw[start:body+last+1], "\n"))
+		ch := example.Check{Kind: example.See, Text: strings.Join(raw[start:body+last+1], "\n")}
 		if base != nil && !ch.Holds(base) {
-			ch = check(strings.Join(raw[body+first:body+last+1], "\n"))
+			ch = example.Check{Kind: example.See, Text: strings.Join(raw[body+first:body+last+1], "\n")}
 			if !ch.Holds(base) {
-				continue
+				return
 			}
 		}
-		if seen[ch.Text] || !strings.ContainsFunc(ch.Text, isWordRune) || ch.Holds(other) {
-			continue
+		if !ch.Holds(other) {
+			add(ch)
 		}
-		seen[ch.Text] = true
-		out = append(out, ch)
+	}
+	for _, x := range trialIDs {
+		c := trialBlocks[x]
+		see(x, c)
+		never(x, setOf(c.rows))
+	}
+	for _, x := range otherIDs {
+		if _, ok := trialBlocks[x]; !ok {
+			never(x, nil)
+		}
 	}
 	return out
 }
@@ -597,7 +653,7 @@ func cmdCut(k *K, args []string) error {
 		}
 		data := withoutChecks(x.Data)
 		for _, c := range checks {
-			data = append(data, "-- see --\n"+c.Text+"\n"...)
+			data = append(data, "-- "+c.Kind.Section()+" --\n"+c.Text+"\n"...)
 			rows = append(rows, row("cut-check", n, key, short(c.Hash()), escapeCheck(c.String())))
 		}
 		if _, err := example.Parse(data); err != nil {
