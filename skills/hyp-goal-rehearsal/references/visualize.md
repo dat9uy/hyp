@@ -146,7 +146,7 @@ question's choice, and write the page again. Show the owner its rows only on the
 - Each choice shows a consequence that a run shows, or went to the builder.
 - Each choice names a variant by its row first, with the examples that `choice --checks`
   found beside it. Each choice names its switched build by its
-  call, its first moved row and its source change, as `choice` found them.
+  call, its first row that differs and its source change, as `choice` found them.
 - When the app has a spec look, each choice holds the result of `choice --spec`.
 - The page holds no pick and no lean, and your message gives the pick form with no pick
   in it. With no choice, your message says so, and lists each row that no example reaches.

@@ -25,9 +25,9 @@ func replayRuns() string {
 		calls = append(calls, "hyp "+strings.Join(r, " "))
 	}
 	if len(calls) == 1 {
-		return "runs " + calls[0]
+		return "calls " + calls[0]
 	}
-	return "runs " + strings.Join(calls[:len(calls)-1], ", ") + " and " + calls[len(calls)-1]
+	return "calls " + strings.Join(calls[:len(calls)-1], ", ") + " and " + calls[len(calls)-1]
 }
 
 // cmdReplay runs a fixed list of reads with the hyp of BUILD and with the

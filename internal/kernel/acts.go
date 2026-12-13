@@ -76,11 +76,11 @@ func (a *actx) load() error {
 func (a *actx) check(b *blocks) error {
 	k, st, c := a.k, a.st, a.cmd.Name
 	if a.owner() && k.Actor != "" && k.Actor != "owner" {
-		b.add(blocked("Owner acts", "actors/3", "only the owner can %s", c))
+		b.add(blocked("Owner calls", "actors/3", "only the owner can %s", c))
 	}
 	if st != nil {
-		if a.owner() && st.Clone {
-			b.add(blocked("Clone", "clones", "this store is a clone; it takes runs only"))
+		if a.owner() && st.Clone != "" {
+			b.add(blocked("Clone", "clones", "this store holds the clone event %s; it takes runs only", short(st.Clone)))
 		}
 		a.tail = nil
 		var ids []string
@@ -142,7 +142,7 @@ func (a *actx) check(b *blocks) error {
 			}
 		}
 		a.addLines(b, exsOK)
-	case "take":
+	case "carry":
 	default:
 		if st != nil {
 			if a.g == nil {
@@ -183,7 +183,7 @@ func (a *actx) check(b *blocks) error {
 		produce = goalOK && exsOK
 	case "run":
 		produce = goalOK && buildOK
-	case "take":
+	case "carry":
 		produce = st != nil && a.from != nil
 	}
 	if produce {
@@ -205,7 +205,7 @@ func (a *actx) check(b *blocks) error {
 		return nil
 	}
 	switch c {
-	case "add", "place", "run", "take":
+	case "add", "place", "run", "carry":
 		if !produce {
 			return nil
 		}
@@ -235,8 +235,8 @@ func (a *actx) nothingNew() error {
 		return blocked("Nothing new", "writes/2", "place %s places only examples the Goal holds", a.name)
 	case "run":
 		return blocked("Nothing new", "writes/2", "run %s on build=%s gives only runs the store holds", a.name, short(a.build))
-	case "take":
-		return blocked("Nothing new", "writes/2", "take %s copies no run that this store lacks", a.fromDir)
+	case "carry":
+		return blocked("Nothing new", "writes/2", "carry %s copies no run that this store lacks", a.fromDir)
 	}
 	return blocked("Nothing new", "writes/2", "%s %s writes no event", a.cmd.Name, a.name)
 }
@@ -329,7 +329,7 @@ func (a *actx) useBuild() error {
 
 // produce gives the states of the act's checks: on H0 for an add, on the Goal's last
 // land for a place, on BUILD
-// for a run, and the results a take copies.
+// for a run, and the results a carry copies.
 func (a *actx) produce() error {
 	a.gave = nil
 	switch a.cmd.Name {
@@ -376,7 +376,7 @@ func (a *actx) produce() error {
 			}
 			a.give(r)
 		}
-	case "take":
+	case "carry":
 		var ids []string
 		for id, e := range a.from.Events {
 			if e.Kind == "run" {
@@ -390,12 +390,12 @@ func (a *actx) produce() error {
 			if g == nil || g.Ended != "" || !g.holds(r) {
 				continue
 			}
-			// The copy names the actor of the take, who wrote it here.
+			// The copy names the actor of the carry, who wrote it here.
 			c := *r
 			c.Actor = a.k.Actor
 			a.gave = append(a.gave, newEvent(&c))
 		}
-		// A take copies runs in no order; the other acts give them in the
+		// A carry copies runs in no order; the other acts give them in the
 		// order of the keys.
 		sortRuns(a.gave, a.gs)
 	}
@@ -526,7 +526,7 @@ func (k *K) runAct(a *actx, b *blocks, argsOK bool) error {
 	if !argsOK {
 		return b.err()
 	}
-	if a.cmd.Name == "take" {
+	if a.cmd.Name == "carry" {
 		if !isStore(a.fromDir) {
 			b.add(blocked("Store", "store/2", "%s holds no store", a.fromDir))
 		} else {
@@ -698,12 +698,12 @@ func (a *actx) kindBlocks(b *blocks) {
 	if a.cmd.Name != "add" && a.cmd.Name != "place" {
 		return
 	}
-	guard, lines := "Kind", a.lines
-	gapRule, keepRule, on := "kinds/1", "kinds/2", "H0"
+	guard, lines := "Line type", a.lines
+	gapRule, keepRule, on := "types/1", "types/2", "H0"
 	if a.cmd.Name == "place" {
-		guard, lines = "Goal kind", a.g.Lines
+		guard, lines = "Goal line type", a.g.Lines
 		if a.g.LastLand != a.g.H0 {
-			gapRule, keepRule, on = "kinds/3", "kinds/3", "the last land build="+short(a.g.LastLand)
+			gapRule, keepRule, on = "types/3", "types/3", "the last land build="+short(a.g.LastLand)
 		}
 	}
 	for _, x := range a.fresh {
@@ -723,12 +723,12 @@ func (a *actx) kindBlocks(b *blocks) {
 	}
 }
 
-// stableBlocks gives a Stable block for each run of a run or a take whose
+// stableBlocks gives a Stable block for each run of a run or a carry whose
 // pair and build have a run with other steps, in the store or earlier in
 // the act. The block holds the run with the other steps and then the run
 // that the act gives, each with its steps.
 func (a *actx) stableBlocks(b *blocks) {
-	if a.cmd.Name != "run" && a.cmd.Name != "take" {
+	if a.cmd.Name != "run" && a.cmd.Name != "carry" {
 		return
 	}
 	for i, r := range a.gave {
@@ -794,7 +794,7 @@ func (k *K) newAct(b *blocks, name string, args []string, valued []string, npos 
 		return a, av, false
 	}
 	a.after = av.vals["--after"]
-	if name != "take" && name != "add" {
+	if name != "carry" && name != "add" {
 		a.name = av.pos[0]
 		if !goodName(a.name) {
 			b.add(badArg("%s is not a Goal name", a.name))
@@ -878,9 +878,9 @@ func cmdRun(k *K, args []string) error {
 	return k.runAct(a, &b, ok)
 }
 
-func cmdTake(k *K, args []string) error {
+func cmdCarry(k *K, args []string) error {
 	var b blocks
-	a, av, ok := k.newAct(&b, "take", args, nil, 1)
+	a, av, ok := k.newAct(&b, "carry", args, nil, 1)
 	if ok {
 		a.fromDir = av.pos[0]
 	}
