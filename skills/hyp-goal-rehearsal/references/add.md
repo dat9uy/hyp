@@ -201,7 +201,9 @@ patch that makes it from H0.
 
    Show the owner the checks page of the `state page:` rows. It shows each check under
    its line and its draft, and each build that the check fails on. The owner reads each
-   one, and may edit or remove it, before the add.
+   one, and may edit or remove it, before the add. Under the lines, it shows each
+   landed example whose rows the trial changes, with each row that no line names. The
+   owner reads those rows too: each one is a change to a landed Goal.
 
    The script keeps the whole reply in `add-reply.txt`, shows it, and exits with
    hyp's code:
