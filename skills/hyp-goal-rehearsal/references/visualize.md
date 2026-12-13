@@ -22,10 +22,9 @@ Get them first.
 1. **`build`.** Run `gh pr view N` in the app's repository. The body gives the actor, the
    build and each variant, and the Goal NAME is the end of the branch `feat/goal-NAME`.
    `git archive` its head commit into a new folder, such as `./cand`, with no binary in
-   it. Make the entry call with NAME, and take the `get` offer of each example. Its
-   `event build call:` row gives the Goal's build call. Take the `try` offer with each
-   `./ex-ID` and `./cand`, with that build call as `--build`. Its reply must name the
-   build that the body names.
+   it. Make the entry call with NAME, and take the `get` offer of each example. Take the
+   `try` offer with each `./ex-ID` and `./cand`. Its reply must name the build that the
+   body names.
 2. **Each variant.** The body names each variant s1, s2 and so on, with its source change.
    Make each one from `build`, in a folder with its name. Make a change of one place with
    the `switch` offer, and a larger change by hand. The `variants` offer with NAME and `build`

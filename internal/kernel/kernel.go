@@ -518,9 +518,8 @@ func outsideRows(before, after map[string]string) []byte {
 }
 
 // callerSettings names the only settings of hyp's caller that a build call
-// of an example gets, by rule settings, and that a
-// program that variants or replay builds or runs gets, by rule
-// build-settings.
+// of an example gets, by rule settings, and that a hyp that variants or
+// replay runs gets, by rule build-settings.
 var callerSettings = []string{"PATH", "HOME", "TMPDIR"}
 
 // callerEnv gives each of callerSettings that hyp's caller sets, and no
@@ -1082,6 +1081,9 @@ func (k *K) printOffers(st *Store, gs []*Goal, name string) {
 				rows = append(rows, "  "+row("ready", c.Name, k.Store, actor, a, strings.Join(tos, ", ")))
 			}
 			continue
+		}
+		if c.Name == "try" && name != "" && gs[0].BuildCall != "" {
+			args += " --build " + quoteValue(gs[0].BuildCall)
 		}
 		if c.Name == "land" {
 			for _, b := range gs[0].Candidates() {
