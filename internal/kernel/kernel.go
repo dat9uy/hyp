@@ -941,7 +941,8 @@ func (k *K) printGoal(st *Store, v *View, g *Goal) {
 // Goal's name when the offer names a Goal.
 func offerArgs(c *command, name string) string {
 	var out []string
-	for _, w := range strings.Fields(c.Usage) {
+	first, _, _ := strings.Cut(c.Usage, " | ")
+	for _, w := range strings.Fields(first) {
 		if w == "[NAME]" && name != "" {
 			w = "NAME"
 		}

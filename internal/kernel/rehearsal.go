@@ -2,8 +2,10 @@ package kernel
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/dat9uy/hyp/internal/example"
@@ -57,6 +59,16 @@ func (k *K) buildSides(b *blocks, args []string, getStore func() (*Store, error)
 // one place of --old in --file becomes --new.
 func cmdSwitch(k *K, args []string) error {
 	var b blocks
+	if a, err := parseArgs(args, []string{"--file", "--old", "--new", "--list"}, nil); err == nil && len(a.vals["--list"]) > 0 {
+		if len(a.pos) > 0 || len(a.vals["--file"])+len(a.vals["--old"])+len(a.vals["--new"]) > 0 {
+			b.add(badArg("switch takes --list FILE alone"))
+		}
+		k.actorBlocks(&b)
+		if err := b.err(); err != nil {
+			return err
+		}
+		return k.switchList(a.one("--list"))
+	}
 	a, ok := parseUsage(&b, "switch", args, []string{"--file", "--old", "--new"}, 2, 2)
 	if ok {
 		ok, _ = b.keep(need(a, "switch", "--file", "--old", "--new"))
@@ -107,12 +119,154 @@ func cmdSwitch(k *K, args []string) error {
 	return nil
 }
 
+// listEntry is one entry of the list file of switch --list.
+type listEntry struct {
+	Name string  `json:"name"`
+	Line string  `json:"line"`
+	File *string `json:"file"`
+	Old  *string `json:"old"`
+	New  *string `json:"new"`
+}
+
+var listNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+
+// switchList makes each switched build of a list file: each keep and break
+// entry from its trial, then each h0_break entry from its h0, into the
+// folder dir/NAME of each entry. Its paths are relative to the list file's
+// own folder. It makes no build when an entry is stale.
+func (k *K) switchList(path string) error {
+	var b blocks
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return badArg("--list %s is not a file", path)
+	}
+	var raw struct {
+		Trial   string      `json:"trial"`
+		H0      string      `json:"h0"`
+		Dir     string      `json:"dir"`
+		Keep    []listEntry `json:"keep"`
+		Break   []listEntry `json:"break"`
+		H0Break []listEntry `json:"h0_break"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return badArg("--list %s is not a list: %s", path, err.Error())
+	}
+	for _, f := range []struct{ key, val string }{{"trial", raw.Trial}, {"h0", raw.H0}, {"dir", raw.Dir}} {
+		if f.val == "" {
+			b.add(badArg("--list %s: %s must name a folder", path, f.key))
+		}
+	}
+	at := func(p string) string {
+		if strings.HasPrefix(p, keptForm) {
+			return p
+		}
+		return filepath.Join(filepath.Dir(path), p)
+	}
+	type entry struct {
+		kind, src string
+		e         listEntry
+	}
+	var entries []entry
+	names := map[string]bool{}
+	for _, g := range []struct {
+		kind, src string
+		list      []listEntry
+	}{{"keep", raw.Trial, raw.Keep}, {"break", raw.Trial, raw.Break}, {"h0_break", raw.H0, raw.H0Break}} {
+		for _, e := range g.list {
+			switch {
+			case !listNameRe.MatchString(e.Name) || names[e.Name]:
+				b.add(badArg("--list %s: %s entry %q needs a name of its own, of a-z, 0-9, '.', '_' and '-'", path, g.kind, e.Name))
+			case g.kind != "keep" && !regexp.MustCompile(`^line-[1-9][0-9]*$`).MatchString(e.Line):
+				b.add(badArg("--list %s: %s entry %s needs \"line\": \"line-N\"", path, g.kind, e.Name))
+			case e.File == nil || e.Old == nil || e.New == nil:
+				b.add(badArg("--list %s: %s entry %s needs file, old and new", path, g.kind, e.Name))
+			default:
+				entries = append(entries, entry{g.kind, g.src, e})
+			}
+			names[e.Name] = true
+		}
+	}
+	if err := b.err(); err != nil {
+		return err
+	}
+	dir := at(raw.Dir)
+	newFolder(&b, dir)
+	getStore := k.storeGetter()
+	srcs := map[string]side{}
+	for _, src := range []string{raw.Trial, raw.H0} {
+		if _, done := srcs[src]; done {
+			continue
+		}
+		sides, err := k.buildSides(&b, []string{at(src)}, getStore)
+		if err != nil {
+			return err
+		}
+		if len(sides) == 1 {
+			srcs[src] = sides[0]
+		}
+	}
+	if err := b.err(); err != nil {
+		return err
+	}
+	type made struct {
+		name string
+		set  files.Set
+		from string
+	}
+	var builds []made
+	for _, en := range entries {
+		src := srcs[en.src]
+		file, old, nw := *en.e.File, *en.e.Old, *en.e.New
+		at := -1
+		for i, f := range src.set {
+			if f.Path == file {
+				at = i
+			}
+		}
+		switch {
+		case old == "" || old == nw:
+			b.add(blocked("Switch", "switch/2", "%s entry %s: old must hold text and differ from new", en.kind, en.e.Name))
+		case at < 0:
+			b.add(blocked("Switch", "switch/2", "%s entry %s is stale: %s is not a file of %s", en.kind, en.e.Name, file, en.src))
+		case bytes.Count(src.set[at].Data, []byte(old)) != 1:
+			b.add(blocked("Switch", "switch/2", "%s entry %s is stale: %s of %s lacks its old text in one place", en.kind, en.e.Name, file, en.src))
+		default:
+			set := append(files.Set{}, src.set...)
+			f := set[at]
+			f.Data = bytes.Replace(f.Data, []byte(old), []byte(nw), 1)
+			set[at] = f
+			builds = append(builds, made{en.e.Name, set, src.hash})
+		}
+	}
+	if err := b.err(); err != nil {
+		return err
+	}
+	if err := stage(dir, func(tmp string) error {
+		for _, m := range builds {
+			d := filepath.Join(tmp, m.name)
+			if os.Mkdir(d, 0o755) != nil {
+				return envFail("%s cannot be written", m.name)
+			}
+			if err := m.set.WriteTo(d); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	for _, m := range builds {
+		k.println(row("switch-list", m.name, short(m.set.Hash()), short(m.from)))
+	}
+	return nil
+}
+
 // cmdProbe writes a draft of the list form with no check into a new
 // folder, one row of its calls for each --call, so that a try replies with
 // its whole output.
 func cmdProbe(k *K, args []string) error {
 	var b blocks
-	a, ok := parseUsage(&b, "probe", args, []string{"--call", "--words", "--key"}, 1, 1)
+	a, ok := parseUsage(&b, "probe", args, []string{"--call", "--input", "--words", "--key"}, 1, 1)
 	if ok {
 		ok, _ = b.keep(need(a, "probe", "--call"))
 	}
@@ -135,7 +289,28 @@ func cmdProbe(k *K, args []string) error {
 	if words == "" {
 		words = "probe"
 	}
-	text := "-- words --\n" + words + "\n-- calls --\n" + strings.Join(a.vals["--call"], "\n") + "\n"
+	text := "-- words --\n" + words + "\n"
+	for _, in := range a.vals["--input"] {
+		path, src, good := strings.Cut(in, "=")
+		if !good || path == "" || src == "" {
+			b.add(badArg("--input takes PATH=FILE: %s", in))
+			continue
+		}
+		data, err := os.ReadFile(src)
+		if err != nil {
+			b.add(formBlock("form/1", "%s is not a file", src))
+			continue
+		}
+		if len(data) > 0 && !bytes.HasSuffix(data, []byte("\n")) {
+			data = append(data, '\n') // a section ends at a newline
+		}
+		if sectionRow(data) {
+			b.add(formBlock("form/2", "%s holds a section row", src))
+			continue
+		}
+		text += "-- input/" + path + " --\n" + string(data)
+	}
+	text += "-- calls --\n" + strings.Join(a.vals["--call"], "\n") + "\n"
 	ex, err := example.Parse([]byte(text))
 	if err != nil {
 		b.add(formBlock("form/2", "%s %s", key, err.Error()))
@@ -151,6 +326,17 @@ func cmdProbe(k *K, args []string) error {
 	n, kk := keyRow(key)
 	k.println(row("probe", n, kk, short(ex.Pair())))
 	return nil
+}
+
+// sectionRow tells whether data holds a row of the form -- NAME --, which
+// would start a section of a draft.
+func sectionRow(data []byte) bool {
+	for _, ln := range strings.Split(string(data), "\n") {
+		if len(ln) >= 6 && strings.HasPrefix(ln, "-- ") && strings.HasSuffix(ln, " --") {
+			return true
+		}
+	}
+	return false
 }
 
 // writeDraft writes the draft KEY into folder dir.
@@ -202,30 +388,45 @@ func rawRows(b []byte) []string {
 // lack. Calls pair by their $ row and its count, apart from hashes and Goal
 // names. A check that holds on the output of H0 is dropped.
 func cutChecks(trial, h0 []byte) []example.Check {
-	return cutChecksBy(trial, h0, false, nil)
+	return cutChecksOn(trial, h0, nil, nil)
 }
 
-// cutChecksBy cuts as cutChecks does. With refused, a call that the other
-// build refuses as a whole command, by rule calls/1, gets a check of its $
-// row and its rows up to the first row that the other build lacks, and a
-// check of its own for each later row that the other build lacks and that
-// words names.
-func cutChecksBy(trial, h0 []byte, refused bool, words map[string]bool) []example.Check {
+// gapChecks cuts as cutChecks does. A call that H0 refuses as a whole
+// command, by rule calls/1, gets a check of its $ row and its rows up to the
+// first row that H0 lacks, and a check of its own for each later row that
+// H0 lacks and that words names.
+func gapChecks(trial, h0 []byte, words map[string]bool) []example.Check {
+	return cutChecksOn(trial, h0, nil, words)
+}
+
+// keepChecks cuts as cutChecks does, from the trial and a switched build,
+// and keeps a check that holds on the base. When the check of a call fails
+// on the base, it takes in its place a check of the rows of that call that
+// the switched build changes alone, from the first to the last, when that
+// check holds on the base.
+func keepChecks(trial, switched, base []byte, words map[string]bool) []example.Check {
+	return cutChecksOn(trial, switched, base, words)
+}
+
+// cutChecksOn cuts the checks of the trial against other. With words, a
+// call that other refuses as a whole command takes the refused form of
+// gapChecks.
+func cutChecksOn(trial, other, base []byte, words map[string]bool) []example.Check {
 	type id struct {
 		call string
 		nth  int
 	}
-	h0rows := map[id]map[string]bool{}
-	h0refused := map[id]bool{}
-	for _, c := range callBlocks(normalRows(h0)) {
+	otherRows := map[id]map[string]bool{}
+	otherRefused := map[id]bool{}
+	for _, c := range callBlocks(normalRows(other)) {
 		set := map[string]bool{}
 		for _, r := range c.rows {
 			set[r] = true
 			if strings.HasPrefix(r, "rule calls/1:") {
-				h0refused[id{c.call, c.nth}] = true
+				otherRefused[id{c.call, c.nth}] = true
 			}
 		}
-		h0rows[id{c.call, c.nth}] = set
+		otherRows[id{c.call, c.nth}] = set
 	}
 	norm, raw := normalRows(trial), rawRows(trial)
 	var out []example.Check
@@ -241,19 +442,19 @@ func cutChecksBy(trial, h0 []byte, refused bool, words map[string]bool) []exampl
 		if c.call != "" {
 			body++
 		}
-		other := h0rows[id{c.call, c.nth}]
+		lacks := otherRows[id{c.call, c.nth}]
 		keep := func(text string) {
 			ch := example.Check{Kind: example.See, Text: text}
-			if seen[text] || !strings.ContainsFunc(text, func(r rune) bool { return isWordRune(r) }) || ch.Holds(h0) {
+			if seen[text] || !strings.ContainsFunc(text, isWordRune) || ch.Holds(other) || (base != nil && !ch.Holds(base)) {
 				return
 			}
 			seen[text] = true
 			out = append(out, ch)
 		}
-		if refused && h0refused[id{c.call, c.nth}] {
+		if words != nil && otherRefused[id{c.call, c.nth}] {
 			first := -1
 			for i, r := range c.rows {
-				if !other[r] {
+				if !lacks[r] {
 					first = i
 					break
 				}
@@ -263,22 +464,37 @@ func cutChecksBy(trial, h0 []byte, refused bool, words map[string]bool) []exampl
 			}
 			keep(strings.Join(raw[start:body+first+1], "\n"))
 			for i := first + 1; i < len(c.rows); i++ {
-				if !other[c.rows[i]] && words[rowWord(c.rows[i])] {
+				if !lacks[c.rows[i]] && words[rowWord(c.rows[i])] {
 					keep(raw[body+i])
 				}
 			}
 			continue
 		}
-		last := -1
+		first, last := -1, -1
 		for i, r := range c.rows {
-			if !other[r] {
+			if !lacks[r] {
+				if first < 0 {
+					first = i
+				}
 				last = i
 			}
 		}
 		if last < 0 {
 			continue
 		}
-		keep(strings.Join(raw[start:body+last+1], "\n"))
+		check := func(text string) example.Check { return example.Check{Kind: example.See, Text: text} }
+		ch := check(strings.Join(raw[start:body+last+1], "\n"))
+		if base != nil && !ch.Holds(base) {
+			ch = check(strings.Join(raw[body+first:body+last+1], "\n"))
+			if !ch.Holds(base) {
+				continue
+			}
+		}
+		if seen[ch.Text] || !strings.ContainsFunc(ch.Text, isWordRune) || ch.Holds(other) {
+			continue
+		}
+		seen[ch.Text] = true
+		out = append(out, ch)
 	}
 	return out
 }
@@ -310,11 +526,34 @@ func isWordRune(r rune) bool {
 	return r == '_' || r == '-' || ('0' <= r && r <= '9') || ('a' <= r && r <= 'z') || ('A' <= r && r <= 'Z') || r > 127
 }
 
+// refusedCalls gives the $ row of each call of an output, before its last
+// call, that the build refuses as a whole command, by rule calls/1. The
+// last call is the one that a check reads, so a refusal of it is a gap.
+func refusedCalls(out []byte) []string {
+	var calls []string
+	blocks := callBlocks(rawRows(out))
+	if len(blocks) > 0 {
+		blocks = blocks[:len(blocks)-1]
+	}
+	for _, c := range blocks {
+		for _, r := range c.rows {
+			if strings.HasPrefix(r, "rule calls/1:") && c.call != "" {
+				calls = append(calls, c.call)
+				break
+			}
+		}
+	}
+	return calls
+}
+
 // cmdCut runs each draft of DIR on BUILD and on H0, as try does, and writes
 // into a new folder each draft that gets a check, with the checks it cuts.
 func cmdCut(k *K, args []string) error {
 	var b blocks
-	a, ok := parseUsage(&b, "cut", args, nil, 4, 4)
+	a, ok := parseUsage(&b, "cut", args, []string{"--build"}, 4, 4)
+	if ok {
+		ok, _ = b.keep(buildFlag(a))
+	}
 	if ok {
 		newFolder(&b, a.pos[3])
 	}
@@ -326,6 +565,7 @@ func cmdCut(k *K, args []string) error {
 	if _, err := b.keep(err); err != nil {
 		return err
 	}
+	withBuild(exs, a)
 	getStore := k.storeGetter()
 	sides, err := k.buildSides(&b, a.pos[1:3], getStore)
 	if err != nil {
@@ -419,6 +659,7 @@ func cmdScratch(k *K, args []string) error {
 // scratchResult is what a scratch observed: its reply rows, and each
 // BUILD that a land would take.
 type scratchResult struct {
+	name  string
 	rows  []string
 	lands map[string]bool
 }
@@ -484,7 +725,7 @@ func (k *K) scratch(base, words string, build, lines []string, exDir string, arg
 		return nil, err
 	}
 	g = goals(st.view(len(st.Lists)-1, false))[g.Name]
-	out := &scratchResult{rows: []string{row("scratch", g.Name)}, lands: map[string]bool{}}
+	out := &scratchResult{name: g.Name, rows: []string{row("scratch", g.Name)}, lands: map[string]bool{}}
 	cands := map[string]bool{}
 	for _, c := range g.Candidates() {
 		cands[c] = true

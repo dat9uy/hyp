@@ -2,12 +2,15 @@ package kernel
 
 import (
 	"errors"
+	"html"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/dat9uy/hyp/internal/example"
+	"github.com/dat9uy/hyp/internal/files"
 )
 
 // cmdRehearse makes each call of a rehearsal in its own order: it tries each
@@ -17,7 +20,14 @@ import (
 // scratch, each stop and the add command. It keeps no event.
 func cmdRehearse(k *K, args []string) error {
 	var b blocks
-	a, ok := parseUsage(&b, "rehearse", args, []string{"--base", "--words", "--build", "--line", "--examples"}, 2, 1<<30)
+	a, err := parseArgs(args, []string{"--base", "--words", "--build", "--program", "--line", "--examples"}, []string{"--page"})
+	ok := err == nil
+	if !ok {
+		b.add(err)
+	} else if len(a.pos) < 2 {
+		b.add(usage("rehearse"))
+		ok = false
+	}
 	if ok {
 		ok, _ = b.keep(need(a, "rehearse", "--base", "--words", "--examples"))
 	}
@@ -86,18 +96,24 @@ func cmdRehearse(k *K, args []string) error {
 	var cuts []cut
 	var rows []string
 	checks := make([][]example.Check, len(exs))
+	var baseRefuses []string
 	for i, x := range exs {
 		n := lineNum(x.Key)
 		var cs []example.Check
-		if n >= 1 && n <= len(lines) {
+		nn, key := keyRow(x.Key)
+		if refused := refusedCalls(outs[i][0]); len(refused) > 0 {
+			for _, c := range refused {
+				baseRefuses = append(baseRefuses, row("stop-base-refuses", nn, key, c))
+			}
+		} else if n >= 1 && n <= len(lines) {
 			words := textWords(lines[n-1].Text)
 			if lines[n-1].Kind == "gap" {
-				cs = cutChecksBy(outs[i][1], outs[i][0], true, words)
+				cs = gapChecks(outs[i][1], outs[i][0], words)
 			} else {
 				seen := map[string]bool{}
 				for j := 2; j < len(sides); j++ {
-					for _, c := range cutChecksBy(outs[i][1], outs[i][j], true, words) {
-						if !seen[c.Text] && c.Holds(outs[i][0]) {
+					for _, c := range keepChecks(outs[i][1], outs[i][j], outs[i][0], words) {
+						if !seen[c.Text] {
 							seen[c.Text] = true
 							cs = append(cs, c)
 						}
@@ -106,7 +122,6 @@ func cmdRehearse(k *K, args []string) error {
 			}
 		}
 		checks[i] = cs
-		nn, key := keyRow(x.Key)
 		if len(cs) == 0 {
 			rows = append(rows, row("cut-none", nn, key))
 			continue
@@ -174,12 +189,14 @@ func cmdRehearse(k *K, args []string) error {
 	// The scratch: a refused add gives a stop for each of its block rows.
 	var refusedRows []string
 	lands := map[string]bool{}
+	goal := ""
 	sc, err := k.scratch(a.one("--base"), a.one("--words"), build, a.vals["--line"], cutDir, a.pos[1:], sides[1:])
 	var ee *exitError
 	switch {
 	case err == nil:
 		rows = append(rows, sc.rows...)
 		lands = sc.lands
+		goal = sc.name
 	case errors.As(err, &ee) && (ee.code == 1 || ee.code == 2):
 		for _, r := range strings.Split(ee.msg, "\n") {
 			if strings.HasPrefix(r, "guard ") {
@@ -217,9 +234,15 @@ func cmdRehearse(k *K, args []string) error {
 			rows = append(rows, row("stop-no-check", strconv.Itoa(n)))
 		}
 	}
+	rows = append(rows, baseRefuses...)
 	for _, r := range refusedRows {
 		rows = append(rows, row("stop-refused", r))
 	}
+	noCall, err := k.noCallStops(a, lines, exs, checks, sides[0].set)
+	if err != nil {
+		return err
+	}
+	rows = append(rows, noCall...)
 	for j := 2; j < len(sides); j++ {
 		if lands[sides[j].hash] {
 			rows = append(rows, row("stop-lands", short(sides[j].hash)))
@@ -239,8 +262,162 @@ func cmdRehearse(k *K, args []string) error {
 		vals = append(vals, quoteValue(v))
 	}
 	rows = append(rows, row("rehearse-add", strings.Join(vals, " ")))
+	if a.bools["--page"] {
+		if goal == "" {
+			goal = "the Goal"
+		}
+		page := checksPage(goal, lines, exs, checks, sides, outs)
+		// The picks page: BUILD, each SWITCHED that keeps every line, and --base.
+		pick := []side{{"build", sides[1].set, sides[1].hash}}
+		at := []int{1}
+		for j := 2; j < len(sides); j++ {
+			if len(breaks[j]) == 0 {
+				pick = append(pick, sides[j])
+				at = append(at, j)
+			}
+		}
+		pick = append(pick, sides[0])
+		at = append(at, 0)
+		var drafts []draftChoice
+		for i, x := range exs {
+			var rs [][]string
+			for _, j := range at {
+				rs = append(rs, normalRows(outs[i][j]))
+			}
+			drafts = append(drafts, draftChoice{key: x.Key, calls: compareCalls(pick, rs)})
+		}
+		page = append(page, picksPage(goal, pick, drafts)...)
+		for _, l := range page {
+			rows = append(rows, row("page", l))
+		}
+	}
 	for _, r := range rows {
 		k.println(r)
 	}
 	return nil
+}
+
+// checksPage gives the rows of the checks page: under each line, each
+// draft of that line with each check that the rehearsal cut, and each
+// build that the call names that fails it.
+func checksPage(goal string, lines []LineDef, exs []exFile, checks [][]example.Check, sides []side, outs [][][]byte) []string {
+	e := html.EscapeString
+	out := []string{
+		"<!DOCTYPE html>",
+		`<html><head><meta charset="utf-8"><title>Checks of ` + e(goal) + `</title></head><body>`,
+		"<h1>Checks of " + e(goal) + "</h1>",
+	}
+	named := func(s side) string { return e(s.name) + " build=" + short(s.hash) }
+	var builds []string
+	for _, s := range sides {
+		builds = append(builds, named(s))
+	}
+	out = append(out, "<p>"+strings.Join(builds, ", ")+"</p>")
+	for n, l := range lines {
+		out = append(out, "<h2>line-"+strconv.Itoa(n+1)+" "+e(l.Kind)+": "+e(l.Text)+"</h2>")
+		for i, x := range exs {
+			if lineNum(x.Key) != n+1 {
+				continue
+			}
+			out = append(out, "<h3>"+e(x.Key)+"</h3>")
+			if len(checks[i]) == 0 {
+				out = append(out, "<p>No check.</p>")
+			}
+			for _, c := range checks[i] {
+				out = append(out, preRows(append([]string{"-- " + c.Kind.Section() + " --"}, strings.Split(c.Text, "\n")...))...)
+				var fails []string
+				for j, s := range sides {
+					if !c.Holds(outs[i][j]) {
+						fails = append(fails, named(s))
+					}
+				}
+				if len(fails) == 0 {
+					fails = []string{"none"}
+				}
+				out = append(out, "<p>Fails on: "+strings.Join(fails, ", ")+"</p>")
+			}
+		}
+	}
+	return append(out, "</body></html>")
+}
+
+var namedCallRe = regexp.MustCompile("`([^`]+)`")
+
+// noCallStops gives a stop row for each call of the program that a line
+// names, in a span of backticks, whose reply no check of that line reads:
+// no check holds its call row. The program is hyp unless --program names
+// another; a call names a command of the program's help.
+func (k *K) noCallStops(a *argv, lines []LineDef, exs []exFile, checks [][]example.Check, base files.Set) ([]string, error) {
+	cmds, err := k.programCommands(a, base)
+	if err != nil {
+		return nil, err
+	}
+	prog := "hyp"
+	if p := a.one("--program"); p != "" {
+		prog = filepath.Base(p)
+	}
+	var out []string
+	for n, l := range lines {
+		seen := map[string]bool{}
+		for _, m := range namedCallRe.FindAllStringSubmatch(l.Text, -1) {
+			f := strings.Fields(m[1])
+			if len(f) < 2 || f[0] != prog || !cmds[f[1]] || seen[f[1]] {
+				continue
+			}
+			seen[f[1]] = true
+			read := false
+			for i, x := range exs {
+				if lineNum(x.Key) != n+1 {
+					continue
+				}
+				for _, c := range checks[i] {
+					for _, r := range strings.Split(c.Text, "\n") {
+						read = read || strings.HasPrefix(r, "call "+f[1]+":")
+					}
+				}
+			}
+			if !read {
+				out = append(out, row("stop-no-call", strconv.Itoa(n+1), prog+" "+f[1]))
+			}
+		}
+	}
+	return out, nil
+}
+
+// programCommands gives the commands of the program: those of this hyp's
+// help, or, with --program, the call rows of PROGRAM help on --base, after
+// the build call of --build.
+func (k *K) programCommands(a *argv, base files.Set) (map[string]bool, error) {
+	cmds := map[string]bool{}
+	p := a.one("--program")
+	if p == "" {
+		for _, c := range commands {
+			cmds[c.Name] = true
+		}
+		return cmds, nil
+	}
+	ex, err := example.Parse([]byte("-- words --\nhelp\n-- look --\n" + shellQuote("./"+p) + " help\n"))
+	if err != nil {
+		return nil, err
+	}
+	if _, has := a.vals["--build"]; has {
+		ex.Build = a.one("--build")
+	}
+	steps, err := k.runOne(base, ex, k.storeGetter())
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rawRows(outputOf(steps, ex)) {
+		if rest, ok := strings.CutPrefix(r, "call "); ok {
+			if name, _, ok := strings.Cut(rest, ":"); ok {
+				cmds[name] = true
+			}
+		}
+	}
+	return cmds, nil
+}
+
+// shellQuote quotes a word for /bin/sh.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
