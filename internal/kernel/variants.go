@@ -82,14 +82,62 @@ func hypOf(set files.Set, h, rule string) (string, func(), error) {
 		return "", nil, envFail("build=%s cannot be written", short(h))
 	}
 	bin := filepath.Join(tmp, "hyp")
-	gb := exec.Command("go", "build", "-o", bin, "./cmd/hyp")
+	env, err := buildEnv(tmp)
+	if err != nil {
+		done()
+		return "", nil, err
+	}
+	gp := goPath()
+	if gp == "" {
+		done()
+		return "", nil, blocked("Spec", rule, "build=%s builds no hyp", short(h))
+	}
+	gb := exec.Command(gp, "build", "-o", bin, "./cmd/hyp")
 	gb.Dir = src
-	gb.Env = append(callerEnv(), "CGO_ENABLED=0")
+	gb.Env = env
 	if gb.Run() != nil {
 		done()
 		return "", nil, blocked("Spec", rule, "build=%s builds no hyp", short(h))
 	}
 	return bin, done, nil
+}
+
+// goPath gives the go that hyp finds, by rule build-settings: the HYP_GO
+// that hyp's caller sets, or else the go on the PATH of hyp's caller, as an
+// absolute path. It gives "" when hyp finds no go.
+func goPath() string {
+	if g := os.Getenv("HYP_GO"); g != "" {
+		if a, err := filepath.Abs(g); err == nil {
+			return a
+		}
+		return g
+	}
+	g, err := exec.LookPath("go")
+	if err != nil {
+		return ""
+	}
+	if a, err := filepath.Abs(g); err == nil {
+		return a
+	}
+	return g
+}
+
+// buildEnv gives the environment of the go build of variants and replay,
+// by rule build-settings: the PATH of hyp's caller when it sets one, a HOME
+// and a TMPDIR that are new empty folders in tmp, the folder of the build
+// that hyp removes after it, CGO_ENABLED=0 and GOFLAGS=-modcacherw. So the
+// go build leaves no file under the HOME or the TMPDIR of hyp's caller.
+func buildEnv(tmp string) ([]string, error) {
+	home := filepath.Join(tmp, "home")
+	td := filepath.Join(tmp, "tmp")
+	if os.Mkdir(home, 0o755) != nil || os.Mkdir(td, 0o755) != nil {
+		return nil, envFail("a folder for a build cannot be made")
+	}
+	env := []string{}
+	if v, ok := os.LookupEnv("PATH"); ok {
+		env = append(env, "PATH="+v)
+	}
+	return append(env, "HOME="+home, "TMPDIR="+td, "CGO_ENABLED=0", "GOFLAGS=-modcacherw"), nil
 }
 
 // hypEnv gives the environment of a hyp that hyp runs, by rule

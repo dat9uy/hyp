@@ -16,6 +16,7 @@ func TestCallEnvHoldsNoCallerSetting(t *testing.T) {
 	t.Setenv("HOME", "/caller/home")
 	t.Setenv("TMPDIR", "/caller/tmp")
 	t.Setenv("GOFLAGS", "-mod=bogus")
+	t.Setenv("HYP_GO", "")
 	env, err := callEnv(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -88,5 +89,66 @@ func TestOutsideRowsNameEachWrite(t *testing.T) {
 	want := "event outside: ../note\nevent outside: HOME/.cache/app/note\nevent outside: TMPDIR/x\n"
 	if got != want {
 		t.Fatalf("outsideRows = %q, want %q", got, want)
+	}
+}
+
+// TestCallEnvGivesTheGoThatHypFinds checks rule call-settings: a call of an
+// example gets HYP_GO, the path of the go on hyp's caller's PATH, and no
+// folder of that PATH.
+func TestCallEnvGivesTheGoThatHypFinds(t *testing.T) {
+	bin := t.TempDir()
+	goBin := filepath.Join(bin, "go")
+	if err := os.WriteFile(goBin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	t.Setenv("HYP_GO", "")
+	env, err := callEnv(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if env[0] != "PATH="+callPath || env[len(env)-1] != "HYP_GO="+goBin {
+		t.Fatalf("callEnv = %q, want PATH=%s first and HYP_GO=%s last", env, callPath, goBin)
+	}
+}
+
+// TestGoPathTakesHypGoFirst checks rule build-settings: hyp runs the HYP_GO
+// that its caller sets before a go on its caller's PATH, and finds no go
+// when neither names one.
+func TestGoPathTakesHypGoFirst(t *testing.T) {
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	t.Setenv("HYP_GO", "/set/by/caller/go")
+	if got := goPath(); got != "/set/by/caller/go" {
+		t.Fatalf("goPath = %q, want the HYP_GO of the caller", got)
+	}
+	t.Setenv("HYP_GO", "")
+	t.Setenv("PATH", t.TempDir())
+	if got := goPath(); got != "" {
+		t.Fatalf("goPath = %q, want no go", got)
+	}
+}
+
+// TestBuildEnvKeepsNoHomeOfCaller checks rule build-settings: the go build
+// gets the PATH of hyp's caller, a HOME and a TMPDIR of its own in the
+// build's folder, CGO_ENABLED=0 and GOFLAGS=-modcacherw, and no other
+// setting.
+func TestBuildEnvKeepsNoHomeOfCaller(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("PATH", "/p")
+	t.Setenv("HOME", "/h")
+	t.Setenv("TMPDIR", "/t")
+	t.Setenv("GOFLAGS", "-mod=bogus")
+	env, err := buildEnv(tmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(env, " ")
+	want := "PATH=/p HOME=" + tmp + "/home TMPDIR=" + tmp + "/tmp CGO_ENABLED=0 GOFLAGS=-modcacherw"
+	if got != want {
+		t.Fatalf("buildEnv = %q, want %q", got, want)
 	}
 }
