@@ -21,8 +21,10 @@ Section 11 holds two kinds of item, and nothing else. It holds no diagram.
   the drafting agent does not choose what the line shows. A part that no call shows yet
   names the call that the want adds.
 
-Each item of section 11 is tagged `Proposed` until the owner accepts it. Then it is
-tagged `Owner said`.
+An item of section 11 keeps the tag it was written with. A want item that you wrote
+stays `Proposed` when the owner accepts it. Record the yes as a `Fact` item that quotes
+the owner and names the want. Only the owner's own words are tagged `Owner said`. The
+rehearsal takes a want item of either tag once the owner said yes to it.
 
 ## When a want splits
 

@@ -16,8 +16,11 @@ Each rule below guards against a defect of such a page.
 
 ## Tags change only with the owner's words
 
-- **Proposed → Owner said** only when the owner accepts that item in this conversation.
-  "Agree all" accepts what the reply in front of it listed, nothing more.
+- **A yes leaves Proposed as it is.** When the owner accepts a Proposed item, add a Fact
+  item that quotes the yes and names each item it accepts. "Agree all" accepts what the
+  reply in front of it listed, nothing more.
+- **Proposed → Owner said** only when the owner gives the item's content in their own
+  words in this conversation.
 - **Open → decided** only by the owner's answer to that question. When a decision on
   another item seems to imply an answer, keep the question Open and show the
   implication as Proposed, beside it.
@@ -172,9 +175,9 @@ Markdown, in this order. It has no data file. The page checks do not run on it.
    never call a want a build.
    - Before you write this page, write each want and its parts as items of section 11
      of the top page's data file. `references/wants.md` gives their form. Each item is
-     Proposed until the owner accepts it.
-   - `needs` holds the order of the wants. The order is Proposed until the owner rules
-     on it.
+     Proposed, and the owner's yes goes in a Fact item.
+   - `needs` holds the order of the wants. The order is Proposed, and the owner's
+     ruling goes in a Fact item.
    - This page shows the want items and their parts by id. It holds no want of its own.
    - Run `scripts/check_chain.py`. It lists the Owner said items that are "not under a
      want". Name each of them in the `rests_on` of a part. Or show it to the owner on
