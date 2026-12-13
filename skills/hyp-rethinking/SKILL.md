@@ -2,7 +2,7 @@
 name: hyp-rethinking
 description: "Rethink one concept of a system from scratch: show where the concept breaks, set aside the rules built on it, state what any replacement must keep, and give three different ways to build it, each tested against the real event. Use when the owner says a concept feels wrong, asks to go back to square one, to remove the existing behaviour and suggest ways from scratch, rejects advice that only repairs the current mechanism, or asks what a loose word in the model means. Also use to update an existing rethink or proposal page as the owner decides its items, or to grill the owner on one section of such a page. Not for a new feature that has no existing concept to rethink."
 metadata:
-  version: 2.26.1
+  version: 2.27.0
 ---
 
 # Rethinking
@@ -79,11 +79,11 @@ below only when a slot has no home, or when the owner asks for it.
    disguise; move it. Example: "a finding names its Goal line in a stored field" rules
    out an approach that derives the line. Write "a finding's Goal line can be found
    without reading prose" instead. Each owner decision found in step 2 enters here as
-   a requirement tagged "Owner said", with its source. So does each principle of the
-   project that names the concept. One you would rather change goes to the open
-   questions. It does not leave the list unseen.
-   The check of an Owner said requirement is a separate Proposed item, never part of the
-   owner's item.
+   a requirement tagged "Owner said": the owner's quoted words, with its source. So
+   does each principle of the project that names the concept. One you would rather
+   change goes to the open questions. It does not leave the list unseen.
+   Your reading of an Owner said requirement and its check are separate Proposed items,
+   never part of the owner's item.
 6. **Give three approaches that differ in kind.** They differ in what the concept *is*
    or where it lives (a node, a derived pattern, a part of an existing thing), not in
    detail. For each, give the rows of the approach table in
@@ -133,11 +133,15 @@ below only when a slot has no home, or when the owner asks for it.
   field to X", "change the trigger of Y") is not a rethink. A patch leaves the concept
   that breaks in place.
 - **Tag every claim's source.** "Owner said" marks what the owner stated in this
-  conversation, in the owner's words. A yes to a Proposed item is a Fact that quotes it,
-  and the item stays Proposed. "Proposed" marks yours. "Open" marks an undecided point.
-  "Fact" marks a "today" claim with its source. "Hypothetical" marks an example that no
-  event produced. These five are the only tags, and the checker refuses any other. Never
-  move the owner's words into "Proposed" or the reverse.
+  conversation. Its text holds only the owner's words, each quotation in curly quotes
+  (“…”), with only spaces or punctuation between them. Your reading of those words is a
+  separate Proposed item, and its source names the Owner said item. A yes to a Proposed
+  item is a Fact that quotes it, and the item stays Proposed. "Proposed" marks yours.
+  "Open" marks an undecided point. "Fact" marks a "today" claim with its source.
+  "Hypothetical" marks an example that no event produced. These five are the only tags,
+  and the checker refuses any other. Never move the owner's words into "Proposed" or the
+  reverse. `scripts/check_items.py` refuses a new Owner said item that holds a word
+  outside its quotations (`owner-said-not-quote`).
 - **Mark foresight.** A requirement, approach or example that no event supports is
   marked as foresight. Run the event under each approach; if it shows nothing, say so.
 - **Define loose words into slots.** Rewrite a definition that rests on a vague verb
@@ -176,9 +180,9 @@ write an item id by hand. Then:
 Open the drawn page when the runtime can open one. Otherwise write the same structure as
 Markdown in the reply, with Mermaid diagrams per approach, as `references/page-shape.md`,
 "The diagrams", says. When the exercise runs again on a smaller concept, make a new page.
-Keep the chain as `references/living-page.md`, "A chain of pages", says. The parent
-waits on the child. The conclusion then goes back up. When the chain ends, read "The
-combined page" there.
+Keep a page and its child pages as `references/living-page.md`, "A page and its child
+pages", says. The parent waits on the child. The conclusion then goes back up. When the
+top page is rewritten, read "The combined page" there.
 
 When the owner asks to update a page, or decides items on it, read
 `references/living-page.md` first. It holds how tags move, the sweep after each
@@ -202,9 +206,10 @@ section, also read `references/section-grill.md`.
   word limit.
 - No item from the "Hard no" list of `references/voice.md` remains.
 - After an update: the checks in `references/living-page.md` pass.
-- In a chain, each page above the one you changed either waits on it or was rewritten
-  from it. So does the combined page, when the chain has one. The reply shows the chain
-  as `scripts/check_chain.py <folder>` prints it.
+- When the page has a parent or a child page, each page above the one you changed
+  either waits on it or was rewritten from it. So does the combined page, when there is
+  one. The reply shows the top page and its child pages as `scripts/check_chain.py
+  <folder>` prints them.
 - The reply to the owner gives the page path, two or three lines per approach, the lean,
   and the open questions. It names what was not verified.
 
@@ -221,13 +226,15 @@ section, also read `references/section-grill.md`.
   writes, round by round, and what it sends to the owner.
 - `references/voice.md`: the voice every sentence of the page and every reply is written
   in. Read it before you write.
-- `references/wants.md`: section 11, "The wants", of a settled chain's top page: the
-  want items, their parts, and their checks. Read it before you write the wants.
+- `references/wants.md`: section 11, "The wants", of a top page whose child pages are
+  settled: the want items, their parts, and their checks. Read it before you write the
+  wants.
 - The data file, its checker and its drawing take their ideas from ak-render (MIT). No
   code is copied from it, and no AgentKit tool is needed.
 - `scripts/mint_ids.py <page>.json [COUNT]`: prints COUNT new item ids, 1 when COUNT is
-  left out, and keeps the page fields `minted` and `old_ids`. It touches no item. Exit 1
-  when the page has no id or a bad count, 2 when the file cannot be read or written.
+  left out, and keeps the page fields `minted`, `old_ids` and `quotes_from`. It touches
+  no item. Exit 1 when the page has no id or a bad count, 2 when the file cannot be read
+  or written.
 - `scripts/check_items.py <page>.json`: refuses a data file with exit 1 and names each
   defect by its code and path; the codes are listed in the script's header. Exit 2 when
   the file cannot be read.
@@ -235,8 +242,9 @@ section, also read `references/section-grill.md`.
   file, the state diagrams included. Exit 1 when the data has a defect, 2 when a file
   cannot be read or written.
 - `scripts/check_chain.py <folder> [--want ID]`: reads every page file of the folder and
-  prints each chain, top page first, with the three lists of the wants. With `--want ID`,
-  it prints only the read of that want, and marks each part that names no call.
+  prints each top page and its child pages, top page first, with the three lists of the
+  wants. With `--want ID`, it prints only the read of that want, and marks each part
+  that names no call.
   `references/wants.md` gives both reads, and the script's header gives each exit code.
   Read-only. Python 3 standard library only.
 - `scripts/check_page.py <page>`: reports four kinds of finding, and exits 1 when it

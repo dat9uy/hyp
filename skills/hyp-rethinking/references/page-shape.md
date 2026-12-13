@@ -15,7 +15,14 @@ Write the sections in this order. Each one feeds the next.
 | 8 | Side by side | The three diagrams in one row, small, and the state diagrams small, one row per subject. Then one table with approaches as columns. Mark each row of the event as caught or missed. |
 | 9 | The lean | Tagged "a view, not a decision", with the condition under which it stops being right. |
 | 10 | Open questions | One to three, each one the owner can answer. |
-| 11 | The wants | Only on the top page of a chain, and only after the chain is settled. Each want and each of its parts, as `references/wants.md` says. |
+| 11 | The wants | Only on a top page, and only after it and its child pages are settled. Each want and each of its parts, as `references/wants.md` says. |
+
+## When a section is full
+
+A section is full when it holds the most items that the table gives it. Then the owner's
+next word goes on a new page of its concept, with its own wants. That page is a top page:
+no item of its section 1 names the full page in its source. From then on, the full page
+takes only links and Goal names. A link is an item whose source names the new page.
 
 ## The data file
 
@@ -26,7 +33,7 @@ object with these fields, and no others:
 | Field | Holds |
 |---|---|
 | `id` | The page id, such as `finding-key`. An item id is the page id, a dash and a label. The label of a new item is a number that `scripts/mint_ids.py` gives out, such as `finding-key-41`. The label has no meaning. What an item is lives in its tag, its section and its fields. An id of the old form has letters in its label, such as `finding-key-K3`. It stays as it is, because records outside the page cite it. The page id stays the same when the page is rewritten, so an item id names the same item in every version of the page. |
-| `minted`, `old_ids` | Only `scripts/mint_ids.py` writes them. `minted` is the highest number it gave out on the page. It never gives out a number twice. `old_ids` is the count of item ids of the old form when it first ran on the page. `scripts/check_items.py` refuses a label above `minted`, and more ids of the old form than `old_ids` (`id-unminted`). |
+| `minted`, `old_ids`, `quotes_from` | Only `scripts/mint_ids.py` writes them. `minted` is the highest number it gave out on the page. It never gives out a number twice. `old_ids` is the count of item ids of the old form when it first ran on the page. `scripts/check_items.py` refuses a label above `minted`, and more ids of the old form than `old_ids` (`id-unminted`). `quotes_from` is `minted` + 1 at the first run on a page that lacks it. `scripts/check_items.py` judges each Owner said item from that number on, as the rules below say. |
 | `title` | Optional. The page title. |
 | `concept` | Optional. The concept's name, as the diagrams label it. |
 | `items` | Every claim of the page, in reading order. |
@@ -44,7 +51,7 @@ optional: the ids of the findings the item rests on. Only section 11 holds `want
 `rests_on` and `needs`. `carried_from` is optional: the child item id that a carried
 item holds.
 
-Four rules `scripts/check_items.py` checks:
+Five rules `scripts/check_items.py` checks:
 
 - **The page opens with a picture of the problem.** The data holds at least one diagram
   of section 0. The page draws it in a block above "1. The event". A page with none is
@@ -58,6 +65,12 @@ Four rules `scripts/check_items.py` checks:
   is refused (`impact-missing`).
 - **Section 2 holds only facts.** Each item of section 2 is tagged `Fact` and has a
   `source` (`purpose-not-fact`, `source-missing`).
+- **An Owner said item holds only the owner's words.** Its text is one quotation in
+  curly quotes (“…”) or more, with only spaces or punctuation between them. Your
+  reading of the words is a separate Proposed item, as SKILL.md, "Tag every claim's
+  source", says. The check judges each Owner said item whose number is `quotes_from`
+  or more (`owner-said-not-quote`). It judges no id of the old form and no carried
+  item. So an item written before `quotes_from` stays as it was written.
 
 A diagram is `{"id", "section", "caption", "nodes", "edges"}`, with `section` 0 to 10.
 Each node is `{"id", "label"}`. Each edge `{"from", "to"}` names two nodes of the same
@@ -172,9 +185,9 @@ recorded ones. Read each condition: a state that joins two independent condition
 two states.
 
 ```json
-{"id": "demo", "minted": 3, "old_ids": 0, "concept": "the run",
+{"id": "demo", "minted": 3, "old_ids": 0, "quotes_from": 1, "concept": "the run",
  "items": [{"id": "demo-1", "tag": "Owner said", "date": "2026-12-01",
-            "text": "Keep the words of the owner.", "section": 1},
+            "text": "“Keep the words of the owner.”", "section": 1},
            {"id": "demo-2", "tag": "Fact", "date": "2026-12-01", "section": 1, "source": "F-1",
             "text": "The owner meets the refusal at the first land.", "findings": ["F-1"]},
            {"id": "demo-3", "tag": "Fact", "date": "2026-12-01", "section": 2,

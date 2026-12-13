@@ -66,16 +66,28 @@ the file, such as items[2] or approaches[0].concept_at. The codes:
   field-misplaced want, rests_on or needs sits outside section 11, or on the wrong
                   kind of item: needs only on a want item, rests_on only on a part
   field-unknown   a field this format does not hold, such as a "replaced" marker
+  owner-said-not-quote an item tagged Owner said, with a number of quotes_from or
+                  more and no carried_from, holds more than the owner's words: its
+                  text is not one quotation in curly quotes or more, with only spaces
+                  or punctuation between them
   shape           a value of the wrong type, such as items that is not a list, or an
                   approach that holds both state_diagram and state_diagrams; also a
-                  carried_from that names an item of this page
+                  carried_from that names an item of this page, or a quotes_from that
+                  is not a whole number from 1 to minted + 1
 
 An item id is the page id, a dash and a number that mint_ids.py gives out, such as
 demo-41. The number is a label with no meaning. What an item is lives in its tag,
-its section and its fields. mint_ids.py keeps two page fields: minted, the highest
+its section and its fields. mint_ids.py keeps three page fields: minted, the highest
 number it gave out, and old_ids, the count of ids of the old form, such as demo-K3,
 when it first ran on the page. An id of the old form stays as it is. The checker
-counts the ids of the old form, and it cannot tell which one is new.
+counts the ids of the old form, and it cannot tell which one is new. The third field,
+quotes_from, is minted + 1 at the first run of mint_ids.py on a page that lacked it:
+the next number that it gives out.
+
+An Owner said item holds only the owner's words. The checker judges an Owner said
+item only when its number is quotes_from or more. It judges no item of a page with
+no quotes_from, no id of the old form, and no carried item: a carried item copies the
+text of its child item. So an item written before quotes_from stays as it was.
 
 A carried item holds carried_from: the id of the child item it carries, on another
 page. check_chain.py reads the carry from it.
@@ -87,20 +99,22 @@ An id-duplicate code also names a subject that one approach draws twice.
 Section 11, "The wants", holds two kinds of item and no diagram. A want item has no
 want field; its needs lists the want items of the page that must land before it. A
 part has a want field, which names a want item of the page, and a rests_on list of
-the item ids it rests on. An id of rests_on that names another page of the chain is
-checked by check_chain.py.
+the item ids it rests on. An id of rests_on that names a child page is checked by
+check_chain.py.
 
 Exit 0 when the file is whole, 1 with defects, 2 when the file cannot be read or
 is not JSON. Python 3 standard library only.
 """
-import json, re, sys
+import json, re, sys, unicodedata
 
 TAGS = ('Owner said', 'Proposed', 'Open', 'Fact', 'Hypothetical')
-PAGE_FIELDS = ('id', 'title', 'concept', 'minted', 'old_ids', 'items', 'parties',
-               'approaches', 'diagrams')
+PAGE_FIELDS = ('id', 'title', 'concept', 'minted', 'old_ids', 'quotes_from', 'items',
+               'parties', 'approaches', 'diagrams')
 ITEM_FIELDS = ('id', 'tag', 'date', 'text', 'section', 'source', 'findings', 'want',
                'rests_on', 'needs', 'carried_from')
-COUNTS = ('minted', 'old_ids')  # the page fields that mint_ids.py writes
+COUNTS = ('minted', 'old_ids')  # the page fields that mint_ids.py writes on a first run
+QUOTES_FROM = 'quotes_from'  # the page field from whose number Owner said is judged
+OWNER = 'Owner said'
 SECTION_COUNT = 11
 EVENT, PURPOSE = 1, 2
 PICTURE = 0  # the section of the picture drawn above section 1
@@ -110,6 +124,7 @@ WANT_FIELDS = ('want', 'rests_on', 'needs')
 MAX_EVENT = 6
 MAX_WORDS = 25
 QUOTE = re.compile(r'"[^"]{0,800}?"|\u201c[^\u201d]{0,800}?\u201d|`[^`]*`')
+SAID = re.compile('\u201c[^\u201d]*\u201d')  # a quotation in curly quotes
 PARTY_FIELDS = ('id', 'label')
 APPROACH_FIELDS = ('name', 'concept_at', 'steps', 'caption', 'table', 'state_diagram',
                    'state_diagrams')
@@ -187,6 +202,20 @@ def _number(v):
 def is_count(v):
     """True when v is a whole number, 0 or more."""
     return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+
+def is_quotes_from(v, minted):
+    """True when v is a whole number from 1 to minted + 1, or 1 or more when minted
+    is no count."""
+    return is_count(v) and v >= 1 and (not is_count(minted) or v <= minted + 1)
+
+
+def only_quotes(text):
+    """True when text is one quotation in curly quotes or more, with only spaces and
+    punctuation between them, and a word inside a quotation."""
+    rest = SAID.sub('', text)
+    return any(re.search(r'\w', q) for q in SAID.findall(text)) and all(
+        ch.isspace() or unicodedata.category(ch).startswith('P') for ch in rest)
 
 
 def minted_number(pid, iid):
@@ -468,6 +497,13 @@ def check(page):
     elif 'old_ids' not in page:
         out.append(('shape', 'old_ids', 'a page with minted holds old_ids too'))
     minted = page['minted'] if is_count(page.get('minted')) else None
+    said_from = None
+    if QUOTES_FROM in page:
+        if is_quotes_from(page[QUOTES_FROM], page.get('minted')):
+            said_from = page[QUOTES_FROM]
+        else:
+            out.append(('shape', QUOTES_FROM, 'quotes_from is a whole number from 1 to '
+                        'minted + 1, that mint_ids.py writes'))
     seen, carries = {}, []
     for i, it in enumerate(_list(page, 'items', out)):
         p = f'items[{i}]'
@@ -506,6 +542,14 @@ def check(page):
             for n, s in long_sentences(it['text']):
                 out.append(('sentence-too-long', p, f'{n} words, more than {MAX_WORDS}: '
                             f'"{s[:80]}"; split it at the comma that starts a second idea'))
+            n = minted_number(pid, iid)
+            if it.get('tag') == OWNER and said_from is not None and n is not None \
+                    and n >= said_from and 'carried_from' not in it \
+                    and not only_quotes(it['text']):
+                out.append(('owner-said-not-quote', p, f'the number of id "{iid}" is '
+                            f'quotes_from {said_from} or more, so its text holds only the '
+                            'owner\'s words, each in curly quotes: write your reading of '
+                            'them as a Proposed item whose source names this item'))
         if 'section' in it and not _section(it['section']):
             out.append(('section-unknown', p, f'section {json.dumps(it["section"])} '
                         f'is not 1 to {SECTION_COUNT}'))
