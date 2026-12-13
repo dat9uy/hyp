@@ -26,8 +26,9 @@ patch that makes it from H0.
    that H0 lacks is a gap line; a part that H0 already does is a guard line. Sort each
    fact of a part, not only the part. A part with a fact that H0 lacks and a fact that H0
    shows becomes two lines, a gap line and a guard line, before the first probe. The owner
-   keeps or edits each line. Then write one probe for each line with the `probe` offer and
-   `--key line-N/NAME`, or with `rehearse.py probe --input` when it takes a file: its inputs, its `do` steps and one `look`, and no check. A `do`
+   keeps or edits each line. Then write one probe for each line with the `probe` offer,
+   `--key line-N/NAME` and one `--input PATH=FILE` for each file it takes, or with
+   `rehearse.py probe --look` when it needs `do` steps: its inputs, its `do` steps and one `look`, and no check. A `do`
    step sets up a state, such as an add before a status. A probe needs no `do` when its
    `look` alone shows the line. The `look` makes one call for each part of the line. It
    shows each thing the line names: an exit code, a refusal, two hashes that must be
@@ -105,8 +106,8 @@ patch that makes it from H0.
    fail on both builds. Also read each open Goal's lines for a reply that this Goal's
    lines change.
 3. **Make switched builds.** A switched build is a copy with exactly one source change.
-   Write each one into one list file, and make them all with `rehearse.py switch --list
-   FILE`. There are three kinds:
+   Write each one into one list file, and make them all with the `switch` offer as
+   `switch --list FILE`. Its `dir` must be a new folder. There are three kinds:
    - A breaking build of a gap line is optional, because H0 is the breaking build there.
      Make one only for a part whose call H0 replies to alike, such as an exit code that
      H0 also writes. It goes under `break`, as a copy of the trial build, with its line and
@@ -137,21 +138,26 @@ patch that makes it from H0.
    root of the app's repository, with H0 as `--base` and a commit hash. Give it each probe
    folder, the trial build as BUILD and each switched build as SWITCHED. It tries, cuts,
    gives each build its part and adds the Goal in a scratch store, by rules rehearse/1 to
-   rehearse/4 of `hyp spec`. Each `state stop` row of its reply is a stop:
+   rehearse/5 of `hyp spec`. Each `state stop` row of its reply is a stop:
    - `stop keep`: the build is an output that the words leave open. Give it a choice at
      step 5, or move it to `break` and grow the probe until a check fails on it.
    - `stop lines`: the build breaks more than one line. Show the row, as `SKILL.md` says
      for `failed outside its line:`.
    - `stop no-check`: grow the probe of that line until it gets a check.
+   - `stop base-refuses`: H0 refuses that call of the draft as a command it lacks, so the
+     draft gets no check. Set up its state with calls that H0 takes.
+   - `stop no-call`: the line names that call, and no check of the line reads its reply.
+     Grow the probe of that line with the call until a check holds its call row. Give
+     `--program PATH` when the app's program is not hyp.
    - `stop refused` and `stop lands`: show the row, as `SKILL.md` says.
    - `stop keep` and `stop lands` on one build: it is a choice at step 5.
 
    The `state part` rows name the line that each build breaks. The `line` of a `break`
    entry is not read here, so check each `state part` row against it.
 
-   Its `state cut` rows are the checks. Show them to the owner in place of the checks
-   page, and its last row as the add command of step 7. Cut again into a new folder
-   after each change.
+   Its `state cut` rows are the checks, and its `state add` row is the add command of
+   step 7. With `--page`, its `state page` rows are the checks page and the picks page.
+   Cut again into a new folder after each change.
 
    The offer does not carry three cases: an example with a point, a guard line, and a
    relation example whose members H0 already meets in part. For them, use the program's
@@ -206,8 +212,8 @@ patch that makes it from H0.
    build, and make it again from H0. In the list file, take out the entry of a picked
    switched build. Move each build of the choice with another output than the pick to
    `break`. Give it the line of its draft and the part that the pick decides. Under
-   `keep`, the cut would drop the picked rows from each check. Run `switch --list` again,
-   since each switched build is a copy. Then cut again.
+   `keep`, the cut would drop the picked rows from each check. Remove the list's `dir` and
+   run `switch --list` again, since each switched build is a copy. Then cut again.
 
    With the `rehearse` offer, fold the pick the same way. Copy the choice's draft into a
    probe folder, with its key set to the line of the choice and its build call taken out.
@@ -230,7 +236,7 @@ patch that makes it from H0.
    as step 6 says. Name it by its absolute path in your message, because the owner's
    shell may stand in another folder.
 
-   After the `rehearse` offer, show its `state cut` rows instead of a checks page. After
+   After the `rehearse` offer, show the checks page of its `state page` rows. After
    the program's cut, write the checks page with `rehearse.py checks-page`, from
    the cut's report, with the name that the scratch gave. It shows each guard check of a
    relation example under its guard line. Under each check it names each switched build

@@ -256,5 +256,6 @@ clause, 25 words or fewer. Keep hyp's words exactly as the reply of `hyp spec` h
   the example form reads it as a section. Mark the file with `sed 's/^/>/'`, and take the
   mark off in a `do` step with `sed 's/^>//'`.
 - `cut --store DIR` and `scratch --store DIR` work on a temp copy of DIR, and never write
-  DIR. `switch --list FILE` makes again each build that an earlier `switch --list` made.
+  DIR. The `switch` offer as `switch --list FILE` writes the list's `dir` as a new folder:
+  remove it to make each build again.
 - Tests: `python3 -m unittest discover -s scripts/tests`, from the skill folder (Go needed).

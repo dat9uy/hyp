@@ -19,7 +19,7 @@ the commands that the owner runs. Get the judge first, as `SKILL.md` says.
    of the last land, as step 2 of `references/add.md` says, with that build in place of
    H0. With no land after the add, make it again from H0. Take the entry of each picked
    switched build out of the list file. Its `old` text is gone from the new trial build.
-   Then run `switch --list` again, since each switched build is a copy.
+   Then remove the list's `dir` and run `switch --list` again, since each switched build is a copy.
    - `N=build` takes the output of `build`, so it needs no change.
    - `N=s2` takes the output of switched build s2: add its change.
    - `N="words"` takes an output that no build replies with yet: add a change that gives it.
