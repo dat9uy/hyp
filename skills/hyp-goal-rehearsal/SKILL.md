@@ -240,9 +240,7 @@ When no change removes it, the add waits, and you show the stop at the end of th
   its try on H0 and on that build.
 - The rehearse reply holds a `state stop lines` row. A build that breaks one line then
   fails a check of another line. Show the row as it stands, and the checks that the build
-  fails on the checks page. A switched build of H0 fails each check of a gap line, as H0
-  does. So the row of a switched build of H0 is no stop when each line that it names,
-  apart from one keep line, is a gap line.
+  fails on the checks page.
 
 **It blocks the land, and the add goes on:**
 
