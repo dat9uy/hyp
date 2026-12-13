@@ -106,12 +106,13 @@ func cmdRehearse(k *K, args []string) error {
 				baseRefuses = append(baseRefuses, row("stop-base-refuses", nn, key, c))
 			}
 		} else if n >= 1 && n <= len(lines) {
+			words := textWords(lines[n-1].Text)
 			if lines[n-1].Kind == "gap" {
-				cs = cutChecks(outs[i][1], outs[i][0])
+				cs = gapChecks(outs[i][1], outs[i][0], words)
 			} else {
 				seen := map[string]bool{}
 				for j := 2; j < len(sides); j++ {
-					for _, c := range keepChecks(outs[i][1], outs[i][j], outs[i][0]) {
+					for _, c := range keepChecks(outs[i][1], outs[i][j], outs[i][0], words) {
 						if !seen[c.Text] {
 							seen[c.Text] = true
 							cs = append(cs, c)

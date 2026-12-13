@@ -138,14 +138,15 @@ patch that makes it from H0.
    root of the app's repository, with H0 as `--base` and a commit hash. Give it each probe
    folder, the trial build as BUILD and each switched build as SWITCHED. It tries, cuts,
    gives each build its part and adds the Goal in a scratch store, by rules rehearse/1 to
-   rehearse/5 of `hyp spec`. Each `state stop` row of its reply is a stop:
+   rehearse/7 of `hyp spec`. Each `state stop` row of its reply is a stop:
    - `stop keep`: the build is an output that the words leave open. Give it a choice at
      step 5, or move it to `break` and grow the probe until a check fails on it.
    - `stop lines`: the build breaks more than one line. Show the row, as `SKILL.md` says
      for `failed outside its line:`.
    - `stop no-check`: grow the probe of that line until it gets a check.
-   - `stop base-refuses`: H0 refuses that call of the draft as a command it lacks, so the
-     draft gets no check. Set up its state with calls that H0 takes.
+   - `stop base-refuses`: H0 refuses that call of the draft, before its last call, as a
+     command it lacks, so the draft gets no check. Set up its state with calls that H0
+     takes.
    - `stop no-call`: the line names that call, and no check of the line reads its reply.
      Grow the probe of that line with the call until a check holds its call row. Give
      `--program PATH` when the app's program is not hyp.

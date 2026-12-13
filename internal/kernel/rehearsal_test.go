@@ -26,6 +26,25 @@ func TestCutChecks(t *testing.T) {
 	}
 }
 
+// A call that H0 refuses keeps its rows up to the first row that H0 lacks,
+// and each later row that H0 lacks and that the line names. Only a refused
+// call before the last call of a draft is a refused call of the draft.
+func TestRefusedCalls(t *testing.T) {
+	refuse := "call x: t x\nguard Arguments: x is not a command\nrule calls/1: a call names a command that help shows\nexit 2\n"
+	h0 := []byte("$ ./t x\n" + refuse)
+	trial := []byte("$ ./t x\ncall x: t x\nstate x: 1\nstate y: 2\nstate z: 3\nexit 0\n")
+	got := gapChecks(trial, h0, textWords("x says z"))
+	if len(got) != 2 || got[0].Text != "$ ./t x\ncall x: t x\nstate x: 1" || got[1].Text != "state z: 3" {
+		t.Fatalf("cut %q of a refused call", got)
+	}
+	if got := refusedCalls(h0); len(got) != 0 {
+		t.Fatalf("refused %q, want none for the last call", got)
+	}
+	if got := refusedCalls([]byte("$ ./t x\n" + refuse + "$ ./t y\ncall y: t y\n")); len(got) != 1 || got[0] != "$ ./t x" {
+		t.Fatalf("refused %q, want $ ./t x", got)
+	}
+}
+
 func TestWithoutChecks(t *testing.T) {
 	in := "-- words --\nw\n-- look --\ncat x\n-- see --\na\n-- never see --\nb\n"
 	if got := string(withoutChecks([]byte(in))); got != "-- words --\nw\n-- look --\ncat x\n" {

@@ -121,8 +121,8 @@ func cmdSwitch(k *K, args []string) error {
 
 // listEntry is one entry of the list file of switch --list.
 type listEntry struct {
-	Name string `json:"name"`
-	Line string `json:"line"`
+	Name string  `json:"name"`
+	Line string  `json:"line"`
 	File *string `json:"file"`
 	Old  *string `json:"old"`
 	New  *string `json:"new"`
@@ -388,7 +388,15 @@ func rawRows(b []byte) []string {
 // lack. Calls pair by their $ row and its count, apart from hashes and Goal
 // names. A check that holds on the output of H0 is dropped.
 func cutChecks(trial, h0 []byte) []example.Check {
-	return cutChecksOn(trial, h0, nil)
+	return cutChecksOn(trial, h0, nil, nil)
+}
+
+// gapChecks cuts as cutChecks does. A call that H0 refuses as a whole
+// command, by rule calls/1, gets a check of its $ row and its rows up to the
+// first row that H0 lacks, and a check of its own for each later row that
+// H0 lacks and that words names.
+func gapChecks(trial, h0 []byte, words map[string]bool) []example.Check {
+	return cutChecksOn(trial, h0, nil, words)
 }
 
 // keepChecks cuts as cutChecks does, from the trial and a switched build,
@@ -396,20 +404,27 @@ func cutChecks(trial, h0 []byte) []example.Check {
 // on the base, it takes in its place a check of the rows of that call that
 // the switched build changes alone, from the first to the last, when that
 // check holds on the base.
-func keepChecks(trial, switched, base []byte) []example.Check {
-	return cutChecksOn(trial, switched, base)
+func keepChecks(trial, switched, base []byte, words map[string]bool) []example.Check {
+	return cutChecksOn(trial, switched, base, words)
 }
 
-func cutChecksOn(trial, other, base []byte) []example.Check {
+// cutChecksOn cuts the checks of the trial against other. With words, a
+// call that other refuses as a whole command takes the refused form of
+// gapChecks.
+func cutChecksOn(trial, other, base []byte, words map[string]bool) []example.Check {
 	type id struct {
 		call string
 		nth  int
 	}
 	otherRows := map[id]map[string]bool{}
+	otherRefused := map[id]bool{}
 	for _, c := range callBlocks(normalRows(other)) {
 		set := map[string]bool{}
 		for _, r := range c.rows {
 			set[r] = true
+			if strings.HasPrefix(r, "rule calls/1:") {
+				otherRefused[id{c.call, c.nth}] = true
+			}
 		}
 		otherRows[id{c.call, c.nth}] = set
 	}
@@ -428,6 +443,33 @@ func cutChecksOn(trial, other, base []byte) []example.Check {
 			body++
 		}
 		lacks := otherRows[id{c.call, c.nth}]
+		keep := func(text string) {
+			ch := example.Check{Kind: example.See, Text: text}
+			if seen[text] || !strings.ContainsFunc(text, isWordRune) || ch.Holds(other) || (base != nil && !ch.Holds(base)) {
+				return
+			}
+			seen[text] = true
+			out = append(out, ch)
+		}
+		if words != nil && otherRefused[id{c.call, c.nth}] {
+			first := -1
+			for i, r := range c.rows {
+				if !lacks[r] {
+					first = i
+					break
+				}
+			}
+			if first < 0 {
+				continue
+			}
+			keep(strings.Join(raw[start:body+first+1], "\n"))
+			for i := first + 1; i < len(c.rows); i++ {
+				if !lacks[c.rows[i]] && words[rowWord(c.rows[i])] {
+					keep(raw[body+i])
+				}
+			}
+			continue
+		}
 		first, last := -1, -1
 		for i, r := range c.rows {
 			if !lacks[r] {
@@ -457,15 +499,43 @@ func cutChecksOn(trial, other, base []byte) []example.Check {
 	return out
 }
 
+// rowWord gives the word after the kind of a row: the run of word runes
+// after its first space.
+func rowWord(r string) string {
+	_, rest, ok := strings.Cut(r, " ")
+	if !ok {
+		return ""
+	}
+	end := strings.IndexFunc(rest, func(c rune) bool { return !isWordRune(c) })
+	if end < 0 {
+		end = len(rest)
+	}
+	return rest[:end]
+}
+
+// textWords gives the set of words of a text, by rule words.
+func textWords(s string) map[string]bool {
+	out := map[string]bool{}
+	for _, w := range strings.FieldsFunc(s, func(c rune) bool { return !isWordRune(c) }) {
+		out[w] = true
+	}
+	return out
+}
+
 func isWordRune(r rune) bool {
 	return r == '_' || r == '-' || ('0' <= r && r <= '9') || ('a' <= r && r <= 'z') || ('A' <= r && r <= 'Z') || r > 127
 }
 
-// refusedCalls gives the $ row of each call of an output that the build
-// refuses as a whole command, by rule calls/1.
+// refusedCalls gives the $ row of each call of an output, before its last
+// call, that the build refuses as a whole command, by rule calls/1. The
+// last call is the one that a check reads, so a refusal of it is a gap.
 func refusedCalls(out []byte) []string {
 	var calls []string
-	for _, c := range callBlocks(rawRows(out)) {
+	blocks := callBlocks(rawRows(out))
+	if len(blocks) > 0 {
+		blocks = blocks[:len(blocks)-1]
+	}
+	for _, c := range blocks {
 		for _, r := range c.rows {
 			if strings.HasPrefix(r, "rule calls/1:") && c.call != "" {
 				calls = append(calls, c.call)
