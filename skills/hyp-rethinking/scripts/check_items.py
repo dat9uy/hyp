@@ -400,8 +400,8 @@ def _check_wants(items, pid, held, out):
             continue
         if it.get('tag') in TAGS and it.get('tag') not in WANT_TAGS:
             out.append(('want-tag', p, f'an item of section 11, "The wants", is tagged '
-                        f'{it["tag"]}: it is Proposed until the owner accepts it, then '
-                        'Owner said'))
+                        f'{it["tag"]}: it keeps the tag it was written with, Proposed or '
+                        'Owner said, and a yes to a want is a Fact outside section 11'))
         if is_part(it):
             parts.append((p, it))
             if 'needs' in it:
