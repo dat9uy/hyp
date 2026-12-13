@@ -702,7 +702,7 @@ def draw(page):
         body.append(f'<h2 id="s0">The problem</h2>{picture}')
     for n, name in SECTIONS:
         if n == check_items.WANTS and not by[n]:
-            continue  # only the top page of a settled chain holds the wants
+            continue  # only a top page whose child pages are settled holds the wants
         body.append(f'<h2 id="s{n}">{n}. {esc(name)}</h2>')
         figs = graphs_html(page, n)
         if n == check_items.WANTS:

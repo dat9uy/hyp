@@ -15,6 +15,16 @@ def unminted():
     return page
 
 
+def minted_before():
+    """WHOLE minted to 3 before quotes_from: demo-1 to demo-3 were given out, and
+    demo-1 is an Owner said item of the old, mixed form."""
+    page = json.loads(json.dumps(WHOLE))
+    page['minted'] = 3
+    page['items'].append({'id': 'demo-1', 'tag': 'Owner said', 'date': '2026-12-07',
+                          'section': 5, 'text': 'Keep it small. You said: “small”.'})
+    return page
+
+
 def write(page, indent=1, ascii_only=False, end='\n', path=None):
     path = path or os.path.join(tempfile.mkdtemp(), 'page.json')
     with open(path, 'w', encoding='utf-8') as f:
@@ -47,9 +57,10 @@ class MintIds(unittest.TestCase):
         p = write(page)
         self.assertEqual(run(MINT, p, '0'), (0, ''))
         after = read(p)
-        self.assertEqual(list(after)[:3], ['id', 'minted', 'old_ids'])
-        self.assertEqual((after['minted'], after['old_ids']), (0, 4))
-        del after['minted'], after['old_ids']
+        self.assertEqual(list(after)[:4], ['id', 'minted', 'old_ids', 'quotes_from'])
+        self.assertEqual((after['minted'], after['old_ids'], after['quotes_from']),
+                         (0, 4, 1))
+        del after['minted'], after['old_ids'], after['quotes_from']
         self.assertEqual(after, page)
 
     def test_each_run_gives_the_next_numbers_and_never_one_twice(self):
@@ -64,19 +75,51 @@ class MintIds(unittest.TestCase):
         write(page, path=p)
         self.assertEqual(run(MINT, p), (0, 'demo-4\n'))
 
-    def test_the_file_changes_only_in_the_two_fields(self):
+    def test_the_file_changes_only_in_the_three_fields(self):
         for indent, ascii_only, end in ((1, False, '\n'), (2, True, ''), (None, False, '')):
             page = unminted()
             page['items'][0]['text'] = 'Keep “the words” of the owner.'
             p = write(page, indent, ascii_only, end)
             os.chmod(p, 0o640)
             self.assertEqual(run(MINT, p, '0'), (0, ''))
-            want = {'id': 'demo', 'minted': 0, 'old_ids': 4}
+            want = {'id': 'demo', 'minted': 0, 'old_ids': 4, 'quotes_from': 1}
             want.update((k, v) for k, v in page.items() if k != 'id')
             with open(p, encoding='utf-8') as f:
                 self.assertEqual(f.read(), json.dumps(want, indent=indent,
                                                       ensure_ascii=ascii_only) + end)
             self.assertEqual(stat.S_IMODE(os.stat(p).st_mode), 0o640)  # the mode stays
+
+    def test_a_page_minted_before_quotes_from_gets_the_next_number(self):
+        for indent, ascii_only, end in ((1, False, '\n'), (2, True, '')):
+            page = minted_before()
+            p = write(page, indent, ascii_only, end)
+            self.assertEqual(run(MINT, p, '0'), (0, ''))
+            want = {}
+            for k, v in page.items():
+                want[k] = v
+                if k == 'old_ids':
+                    want['quotes_from'] = 4  # minted 3 + 1, after old_ids
+            with open(p, encoding='utf-8') as f:
+                self.assertEqual(f.read(), json.dumps(want, indent=indent,
+                                                      ensure_ascii=ascii_only) + end)
+            self.assertEqual(run(MINT, p, '2'), (0, 'demo-4\ndemo-5\n'))
+            self.assertEqual((read(p)['minted'], read(p)['quotes_from']), (5, 4))
+
+    def test_the_old_owner_said_item_stays_and_a_new_one_is_judged(self):
+        p = write(minted_before())
+        self.assertEqual(run(CHECK, p), (0, ''))  # no quotes_from: nothing is judged
+        self.assertEqual(run(MINT, p, '2'), (0, 'demo-4\ndemo-5\n'))
+        self.assertEqual(run(CHECK, p), (0, ''))  # demo-1 is below quotes_from 4
+        page = read(p)
+        page['items'] += [
+            {'id': 'demo-4', 'tag': 'Owner said', 'date': '2026-12-14', 'section': 5,
+             'text': '“Keep it small.”'},
+            {'id': 'demo-5', 'tag': 'Owner said', 'date': '2026-12-14', 'section': 5,
+             'text': 'Keep it small. You said: “small”.'}]
+        write(page, path=p)
+        code, out = run(CHECK, p)
+        self.assertEqual((code, out.split(':')[0]), (1, 'owner-said-not-quote items[6]'))
+        self.assertEqual(len(out.splitlines()), 1)
 
     def test_count_0_on_a_minted_page_writes_nothing(self):
         p = write(unminted())
@@ -101,7 +144,10 @@ class MintIds(unittest.TestCase):
     def test_no_page_id_or_a_bad_count_exits_1(self):
         for body in ([1, 2], {'items': []}, {'id': ' ', 'items': []},
                      dict(unminted(), minted=-1, old_ids=0), dict(unminted(), minted=2),
-                     dict(unminted(), minted=2, old_ids='4')):
+                     dict(unminted(), minted=2, old_ids='4'),
+                     dict(unminted(), minted=2, old_ids=4, quotes_from=0),
+                     dict(unminted(), minted=2, old_ids=4, quotes_from=4),
+                     dict(unminted(), minted=2, old_ids=4, quotes_from='3')):
             p = write(body)
             self.assertEqual(run(MINT, p), (1, ''), body)
             self.assertEqual(read(p), body)

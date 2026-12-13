@@ -1,9 +1,10 @@
 # The wants
 
-Section 11, "The wants", holds the work that a settled chain hands to Goal rehearsals.
-Only the top page of a chain holds it, and only after the chain is settled. A page with
-no link is a chain of one page. Write the wants when `references/living-page.md`, "The
-combined page", says.
+Section 11, "The wants", holds the work that a settled page and its child pages hand to
+Goal rehearsals. Only the top page holds it: the page with no parent. It holds it only
+after the top page and its child pages are settled. A page with no link is a top page
+with no child page. Write the wants when `references/living-page.md`, "The combined
+page", says.
 
 ## Two kinds of item
 
@@ -15,7 +16,7 @@ Section 11 holds two kinds of item, and nothing else. It holds no diagram.
   add on a base that lacks them. It can be empty.
 - **A part** has a `want` field. The field holds the id of a want item of this page. A
   part becomes one Goal line at the rehearsal. Its `rests_on` lists the ids of the items
-  it rests on. Each id names an item of this page or of another page of the chain.
+  it rests on. Each id names an item of this page or of one of its child pages.
 - **A part names its call.** Its text holds, in backticks, the call that a reader makes
   to see it, such as `hyp status NAME`. The rehearsal takes the look from that call, so
   the drafting agent does not choose what the line shows. A part that no call shows yet
@@ -23,9 +24,9 @@ Section 11 holds two kinds of item, and nothing else. It holds no diagram.
 
 An item of section 11 keeps the tag it was written with. A want item that you wrote
 stays `Proposed` when the owner accepts it. Record the yes as a `Fact` item outside
-section 11 that quotes the owner and names the want. Only the owner's own words are
-tagged `Owner said`. The rehearsal takes a want item of either tag once the owner said
-yes to it.
+section 11 that quotes the owner and names the want. An item tagged `Owner said` holds
+only the owner's quoted words, as SKILL.md, "Tag every claim's source", says. The
+rehearsal takes a want item of either tag once the owner said yes to it.
 
 ## When a want splits
 
@@ -82,6 +83,8 @@ one line.
 `scripts/check_items.py` refuses:
 
 - an item of section 11 with a tag other than `Proposed` or `Owner said` (`want-tag`);
+- a new want item or part tagged `Owner said` that holds a word outside its quotations
+  (`owner-said-not-quote`), as `references/page-shape.md` says;
 - a part whose `want` names no want item of the page (`want-unknown`), and a want item
   that no part names (`parts-missing`);
 - an id of `needs` that is no want item of the page (`needs-unknown`), and a want that
@@ -92,19 +95,20 @@ one line.
 - `want`, `rests_on` or `needs` outside section 11, `needs` on a part, or `rests_on` on
   a want item (`field-misplaced`).
 
-`check_items.py` checks one page only. It cannot tell whether the page is the top page
-of a settled chain. Read that in the chain that `scripts/check_chain.py` prints.
+`check_items.py` checks one page only. It cannot tell whether the page is a top page
+whose child pages are settled. Read that in the pages that `scripts/check_chain.py`
+prints.
 
-`check_chain.py` reads each id of `rests_on` against every page of the chain. For a top
-page with want items, it prints three reads:
+`check_chain.py` reads each id of `rests_on` against the top page and each of its child
+pages. For a top page with want items, it prints three reads:
 
 - `wants of CHAIN`: each want, with its tag, the wants it needs and its count of parts.
-- `not under a want in CHAIN`: each Owner said item of the chain that no part names, by
-  page. A carried item and its child item count as one.
+- `not under a want in CHAIN`: each Owner said item of the top page and its child pages
+  that no part names, by page. A carried item and its child item count as one.
 - `rests on a Proposed item`: each part, with each id it rests on whose item is not
   tagged Owner said.
 
-It exits 1 when an id of `rests_on` names no item of any page of the chain.
+It exits 1 when an id of `rests_on` names no item of the top page or its child pages.
 
 `check_chain.py FOLDER --want ID` shows one want for its Goal rehearsal, and nothing
 else:
@@ -113,15 +117,16 @@ else:
 - each want item that ID needs;
 - each part of ID, in data order;
 - under each part, `names no call` when its text holds no call in backticks;
-- under each part, each item of its `rests_on`, from any page of the chain;
+- under each part, each item of its `rests_on`, from the top page or one of its child
+  pages;
 - under `named by`, each other item that names ID in its text, `needs` or `rests_on`,
   from any page of the folder. The short form names it too, such as `WANT4` or
   `want 4`.
 
 Each line gives the item's id, tag, page and full text. An item that the read already
 showed has "shown above" in place of its text. The read exits 1 when an id of `needs` or
-`rests_on` names no item of the chain. Its line says so. The read exits 2 when ID names
-no want item.
+`rests_on` names no item of the top page or its child pages. Its line says so. The read
+exits 2 when ID names no want item.
 
 ## The drawing
 

@@ -19,19 +19,25 @@ Each rule below guards against a defect of such a page.
 - **A yes leaves Proposed as it is.** When the owner accepts a Proposed item, add a Fact
   item that quotes the yes and names each item it accepts. "Agree all" accepts what the
   reply in front of it listed, nothing more.
-- **Proposed → Owner said** only when the owner gives the item's content in their own
-  words in this conversation.
-- **Open → decided** only by the owner's answer to that question. When a decision on
-  another item seems to imply an answer, keep the question Open and show the
-  implication as Proposed, beside it.
+- **A Proposed item stays Proposed.** When the owner gives its content in their own
+  words in this conversation, add an Owner said item that holds only that quote. The
+  Proposed item keeps its tag as your reading of the quote. Its source names the Owner
+  said item.
+- **Open → decided** only by the owner's answer to that question. The answer is an
+  Owner said item that holds only the owner's quoted words. When a decision on another
+  item seems to imply an answer, keep the question Open and show the implication as
+  Proposed, beside it.
 - **The page keeps its id.** A rewrite of the page, of any size, keeps the page id, so
   every item id that starts with it stays valid. A new concept gets a new page with a
   new id.
 - **A replaced item keeps its id.** The owner can replace an item, a proposal or the
   owner's own words. Then write the new words and the date of the owner's answer into
   that item. The item keeps its id and shows only its new words and date. Add no "replaced"
-  marker, no "later" tag and no field for the old words: the backups hold them.
-- Quote the owner exactly inside quote marks. A paraphrase is not a quote.
+  marker, no "later" tag and no field for the old words: the backups hold them. An Owner
+  said item then holds only the owner's new words.
+- Quote the owner exactly inside curly quotes (“…”). A paraphrase is not a quote. An
+  Owner said item holds its quotations and no word of yours, as SKILL.md, "Tag every
+  claim's source", says.
 - An item the owner left for later stays tagged "Open", not dropped.
 
 ## After each decision, sweep the page
@@ -82,11 +88,12 @@ diagram that draws the same states as nodes then repeats the state diagram: remo
 
 Then look at each new or changed figure rendered, or say in the reply that you did not.
 
-## A chain of pages
+## A page and its child pages
 
 A rethink often finds a fact that its own concept cannot settle. The talk then goes one
-page deeper, sometimes several times. When the deepest page settles, its conclusion goes
-back up one page at a time.
+page deeper, to a child page, sometimes several times. A child page can have child pages
+of its own. When the deepest page settles, its conclusion goes back up one page at a
+time. The top page is the page with no parent.
 
 ### Going down
 
@@ -104,11 +111,11 @@ back up one page at a time.
 - A Fact of a waiting page that you find wrong needs no decision. Back up the page, fix
   the Fact, and say so in the reply. Do not change an Owner said item.
 
-### Hold the chain
+### Show the pages in each reply
 
-- End each reply in a chain with the chain, top page first. Take it from
-  `scripts/check_chain.py`, not from memory. Give each page, its concept and what it
-  waits on, and mark the page you work on now.
+- When a page has a parent or a child page, end each reply with the top page and its
+  child pages, top page first. Take them from `scripts/check_chain.py`, not from memory.
+  Give each page, its concept and what it waits on, and mark the page you work on now.
 
 ### Coming back up
 
@@ -137,14 +144,15 @@ back up one page at a time.
   carry each new Owner said item up in the same step, into each parent. While it holds
   one, the carry waits for the owner's answer. `scripts/check_chain.py` lists each such
   item under "not carried" until it is carried.
-- A combined page is a page of the chain. Each carry that reaches the top page reaches
-  the combined page too. Its script can hold lists that you wrote by hand. A new run
-  does not change them. So rewrite each of its sections that the carry changes: what was
-  chosen, the wants, the decisions under no want, and what is left open. Its count of
-  decisions under no want then equals the count that `scripts/check_chain.py` lists.
+- A combined page joins the top page and its child pages. Each carry that reaches the
+  top page reaches the combined page too. Its script can hold lists that you wrote by
+  hand. A new run does not change them. So rewrite each of its sections that the carry
+  changes: what was chosen, the wants, the decisions under no want, and what is left
+  open. Its count of decisions under no want then equals the count that
+  `scripts/check_chain.py` lists.
 - A carried item gets a new id from `scripts/mint_ids.py`, and a `carried_from` field
   with the child item id. `scripts/check_chain.py` reads the carry from that field.
-- A source that points at another page of the chain names the item id, never the
+- A source that points at a parent or a child page names the item id, never the
   page's file. The pages are local files. A reader of another record sees only the ids.
 - Test each approach of the parent against those requirements again. Remove or rebuild
   an approach that breaks one, and say which in the reply. The page keeps its id.
@@ -152,17 +160,17 @@ back up one page at a time.
   the answer you read from the child for that question, and ask the owner.
 - Check again each "today" fact of the parent that the child's work touched. Then sweep
   the parent, as "After each decision, sweep the page" says.
-- The chain is done when the top page is rewritten and its open questions are in front
-  of the owner. The top page is the one with the real event. Write the combined page
-  when the next section asks for one.
+- The way back up is done when the top page is rewritten and its open questions are in
+  front of the owner. The top page is the one with the real event. Write the combined
+  page when the next section asks for one.
 
 ### The combined page
 
-Write it when the owner asks for one report of the chain, or when two or more pages of
-the chain hold a chosen approach. It is a read for the owner. It is not a source: the
-data files of the chain are. It is still a page of the chain, so each carry reaches it,
-as "Coming back up" says. Write it as one file beside the data files, in HTML or
-Markdown, in this order. It has no data file. The page checks do not run on it.
+Write it when the owner asks for one report of a page and its child pages, or when two
+or more of these pages hold a chosen approach. It is a read for the owner. It is not a
+source: the data files of these pages are. Each carry still reaches it, as "Coming back
+up" says. Write it as one file beside the data files, in HTML or Markdown, in this
+order. It has no data file. The page checks do not run on it.
 
 1. The one problem behind the pages, in three points or fewer.
 2. What was chosen: one block for each page, with the page, the approach, and only its

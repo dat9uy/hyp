@@ -7,27 +7,32 @@ as demo-41. COUNT is 1 when it is left out. The number is a label with no meanin
 what an item is lives in its tag, its section and its fields. This script is the one
 place a new item id comes from. check_items.py refuses an id it did not give out.
 
-The script writes two page fields and touches no item:
+The script writes three page fields and touches no item:
 
-  minted   the highest number given out on the page. Each run adds COUNT to it, so
-           no number is given out twice, also when its item is deleted. A number
-           given out and never used is a gap that does no harm.
-  old_ids  the count of item ids of the old form, such as demo-K3, when the script
-           first ran on the page. check_items.py refuses a page that holds more.
+  minted       the highest number given out on the page. Each run adds COUNT to it,
+               so no number is given out twice, also when its item is deleted. A
+               number given out and never used is a gap that does no harm.
+  old_ids      the count of item ids of the old form, such as demo-K3, when the
+               script first ran on the page. check_items.py refuses a page that holds
+               more.
+  quotes_from  the next number to give out, minted + 1, at the run that writes it on
+               a page that lacked it. check_items.py judges each Owner said item
+               from this number on, and no item before it.
 
 The first run on a page with no minted field sets minted to 0, and old_ids to the
 count of item ids that are not the page id, a dash and a bare number. It puts both
-fields after the page id. COUNT 0 does only this, and writes nothing on a page that
-holds minted. You write each new item yourself, with an id the script printed.
+fields after the page id. A run on a page with no quotes_from puts it after old_ids.
+COUNT 0 does only this, and writes nothing on a page that holds the three fields.
+You write each new item yourself, with an id the script printed.
 
 The script keeps the indent of the file, its escapes and its last line end, so the
-file changes only in the two fields. It replaces the file in one step, so a reader
+file changes only in the three fields. It replaces the file in one step, so a reader
 never meets half a file.
 
-Exit 0 when the ids are given out, 1 when the file holds no page id, or a minted or
-old_ids that is not a whole number, 0 or more. Exit 2 when the arguments are wrong,
-or the file cannot be read, is not JSON, or cannot be written. Python 3 standard
-library only.
+Exit 0 when the ids are given out, 1 when the file holds no page id, a minted or
+old_ids that is not a whole number, 0 or more, or a quotes_from that is not a whole
+number from 1 to minted + 1. Exit 2 when the arguments are wrong, or the file cannot
+be read, is not JSON, or cannot be written. Python 3 standard library only.
 """
 import json, os, sys, tempfile
 
@@ -53,6 +58,17 @@ def with_counts(page):
         out[k] = v
         if k == 'id':
             out['minted'], out['old_ids'] = 0, check_items.old_form_count(page)
+    return out
+
+
+def with_quotes_from(page):
+    """The page with quotes_from after old_ids: the next number to give out, so each
+    id given out from now on is judged."""
+    out = {}
+    for k, v in page.items():
+        out[k] = v
+        if k == 'old_ids':
+            out[check_items.QUOTES_FROM] = page['minted'] + 1
     return out
 
 
@@ -98,9 +114,16 @@ def main(argv):
         if not check_items.is_count(page.get(k)):
             print(f'{path}: {k} is not a whole number, 0 or more', file=sys.stderr)
             return 1
+    added = check_items.QUOTES_FROM not in page
+    if added:
+        page = with_quotes_from(page)
+    if not check_items.is_quotes_from(page[check_items.QUOTES_FROM], page['minted']):
+        print(f'{path}: quotes_from is not a whole number from 1 to minted + 1',
+              file=sys.stderr)
+        return 1
     start = page['minted']
     page['minted'] = start + count
-    if first or count:
+    if first or added or count:
         try:
             write(path, page, text)
         except OSError as e:
