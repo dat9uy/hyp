@@ -388,16 +388,18 @@ func rawRows(b []byte) []string {
 // lack. Calls pair by their $ row and its count, apart from hashes and Goal
 // names. A check that holds on the output of H0 is dropped. A call whose
 // rows of H0 the trial does not all write also gets a never see of them.
-func cutChecks(trial, h0 []byte) []example.Check {
-	return cutChecksOn(trial, h0, nil, nil)
+// A second output of H0, again, ends each never see before the first word
+// that the two outputs of H0 write otherwise.
+func cutChecks(trial, h0, again []byte) []example.Check {
+	return cutChecksOn(trial, h0, again, nil, nil)
 }
 
 // gapChecks cuts as cutChecks does. A call that H0 refuses as a whole
 // command, by rule calls/1, gets a check of its $ row and its rows up to the
 // first row that H0 lacks, and a check of its own for each later row that
 // H0 lacks and that words names.
-func gapChecks(trial, h0 []byte, words map[string]bool) []example.Check {
-	return cutChecksOn(trial, h0, nil, words)
+func gapChecks(trial, h0, again []byte, words map[string]bool) []example.Check {
+	return cutChecksOn(trial, h0, again, nil, words)
 }
 
 // keepChecks cuts as cutChecks does, from the trial and a switched build,
@@ -406,7 +408,7 @@ func gapChecks(trial, h0 []byte, words map[string]bool) []example.Check {
 // the switched build changes alone, from the first to the last, when that
 // check holds on the base.
 func keepChecks(trial, switched, base []byte, words map[string]bool) []example.Check {
-	return cutChecksOn(trial, switched, base, words)
+	return cutChecksOn(trial, switched, nil, base, words)
 }
 
 // cutChecksOn cuts the checks of the trial against other. With words, a
@@ -415,7 +417,9 @@ func keepChecks(trial, switched, base []byte, words map[string]bool) []example.C
 // trial does not all write also gets a never see after its see: the $ row
 // of H0 for that call, then its rows up to its last row that the trial does
 // not write. A call that only H0 writes comes after the calls of the trial.
-func cutChecksOn(trial, other, base []byte, words map[string]bool) []example.Check {
+// With again, a second output of H0, that never see ends before the first
+// word that the two outputs of H0 write otherwise.
+func cutChecksOn(trial, other, again, base []byte, words map[string]bool) []example.Check {
 	type id struct {
 		call string
 		nth  int
@@ -452,7 +456,8 @@ func cutChecksOn(trial, other, base []byte, words map[string]bool) []example.Che
 	}
 	otherIDs, otherBlocks := blocksOf(other)
 	trialIDs, trialBlocks := blocksOf(trial)
-	raw, otherRaw := rawRows(trial), rawRows(other)
+	_, againBlocks := blocksOf(again)
+	raw, otherRaw, againRaw := rawRows(trial), rawRows(other), rawRows(again)
 	var out []example.Check
 	seen := map[string]bool{}
 	add := func(ch example.Check) {
@@ -480,8 +485,13 @@ func cutChecksOn(trial, other, base []byte, words map[string]bool) []example.Che
 		if last < 0 {
 			return
 		}
-		ch := example.Check{Kind: example.NeverSee, Text: strings.Join(otherRaw[ob.start:ob.body+last+1], "\n")}
-		if ch.Holds(trial) && !ch.Holds(other) {
+		text := strings.Join(otherRaw[ob.start:ob.body+last+1], "\n")
+		if again != nil {
+			ab := againBlocks[x]
+			text = sameWords(text, strings.Join(againRaw[ab.start:ab.body+len(ab.rows)], "\n"))
+		}
+		ch := example.Check{Kind: example.NeverSee, Text: text}
+		if ch.Holds(trial) && !ch.Holds(other) && (again == nil || !ch.Holds(again)) {
 			add(ch)
 		}
 	}
@@ -555,6 +565,23 @@ func cutChecksOn(trial, other, base []byte, words map[string]bool) []example.Che
 	return out
 }
 
+// sameWords gives text up to the first word that other writes otherwise,
+// with no space or newline at its end. A word is a run of word runes, by
+// rule words.
+func sameWords(text, other string) string {
+	p := 0
+	for p < len(text) && p < len(other) && text[p] == other[p] {
+		p++
+	}
+	if p == len(text) {
+		return text
+	}
+	for p > 0 && isWordRune(rune(text[p-1])) {
+		p--
+	}
+	return strings.TrimRight(text[:p], " \n")
+}
+
 // rowWord gives the word after the kind of a row: the run of word runes
 // after its first space.
 func rowWord(r string) string {
@@ -602,7 +629,7 @@ func refusedCalls(out []byte) []string {
 	return calls
 }
 
-// cmdCut runs each draft of DIR on BUILD and on H0, as try does, and writes
+// cmdCut runs each draft of DIR on BUILD and twice on H0, as try does, and writes
 // into a new folder each draft that gets a check, with the checks it cuts.
 func cmdCut(k *K, args []string) error {
 	var b blocks
@@ -638,7 +665,7 @@ func cmdCut(k *K, args []string) error {
 	var rows []string
 	for _, x := range exs {
 		var outs [][]byte
-		for _, s := range sides {
+		for _, s := range append(sides, sides[1]) {
 			steps, err := k.runOne(s.set, x.Ex, getStore)
 			if err != nil {
 				return err
@@ -646,7 +673,7 @@ func cmdCut(k *K, args []string) error {
 			outs = append(outs, outputOf(steps, x.Ex))
 		}
 		n, key := keyRow(x.Key)
-		checks := cutChecks(outs[0], outs[1])
+		checks := cutChecks(outs[0], outs[1], outs[2])
 		if len(checks) == 0 {
 			rows = append(rows, row("cut-none", n, key))
 			continue
