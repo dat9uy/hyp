@@ -76,7 +76,7 @@ func cmdReplay(k *K, args []string) error {
 	if err != nil {
 		return err
 	}
-	bin, done, err := hypOf(set, bh, "replay/1")
+	bin, done, err := hypOf(set, bh, g.BuildCall, "replay/1")
 	b.add(err)
 	if done != nil {
 		defer done()
@@ -84,7 +84,7 @@ func cmdReplay(k *K, args []string) error {
 	landBin := bin
 	if g.LastLand != bh {
 		var landDone func()
-		landBin, landDone, err = hypOf(land, g.LastLand, "replay/1")
+		landBin, landDone, err = hypOf(land, g.LastLand, g.BuildCall, "replay/1")
 		b.add(err)
 		if landDone != nil {
 			defer landDone()
