@@ -958,7 +958,7 @@ func cmdStatus(k *K, args []string) error {
 	}
 	var all []*Goal
 	for _, n := range addOrder(v, gs) {
-		k.println(row("overview", n, gs[n].State(), short(k.Self.Hash)))
+		k.println(row("overview", n, gs[n].State(), short(k.Self.Hash), gs[n].Words))
 		all = append(all, gs[n])
 	}
 	if !v.Fixed {
