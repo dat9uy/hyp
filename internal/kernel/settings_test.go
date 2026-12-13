@@ -156,7 +156,7 @@ func TestGoPathReadsTheStarter(t *testing.T) {
 // TestBuildEnvKeepsNoHomeOfCaller checks rule build-settings: the go build
 // gets the PATH of hyp's caller, a HOME and a TMPDIR of its own in the
 // build's folder, CGO_ENABLED=0 and GOFLAGS=-modcacherw, and no other
-// setting.
+// setting; the HOME sets go's telemetry off.
 func TestBuildEnvKeepsNoHomeOfCaller(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("PATH", "/p")
@@ -171,5 +171,9 @@ func TestBuildEnvKeepsNoHomeOfCaller(t *testing.T) {
 	want := "PATH=/p HOME=" + tmp + "/home TMPDIR=" + tmp + "/tmp CGO_ENABLED=0 GOFLAGS=-modcacherw"
 	if got != want {
 		t.Fatalf("buildEnv = %q, want %q", got, want)
+	}
+	mode, err := os.ReadFile(filepath.Join(tmp, "home", goConfigDir(), "go", "telemetry", "mode"))
+	if err != nil || string(mode) != "off" {
+		t.Fatalf("go telemetry mode = %q, %v, want off", mode, err)
 	}
 }
