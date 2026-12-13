@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dat9uy/hyp/internal/example"
 	"github.com/dat9uy/hyp/internal/files"
 )
 
@@ -46,9 +47,9 @@ func cmdVariants(k *K, args []string) error {
 	if err != nil {
 		return err
 	}
-	buildSpec, err := k.specOf(set, bh)
+	buildSpec, err := k.specOf(set, bh, g.BuildCall)
 	b.add(err)
-	landSpec, err := k.specOf(land, g.LastLand)
+	landSpec, err := k.specOf(land, g.LastLand, g.BuildCall)
 	b.add(err)
 	if err := b.err(); err != nil {
 		return err
@@ -66,11 +67,14 @@ func cmdVariants(k *K, args []string) error {
 	return trail
 }
 
-// hypOf builds the hyp of a build with go build ./cmd/hyp, in a new folder
-// that holds the build's files, and gives the path of that hyp and a
-// function that removes the folder. A build that builds no hyp gives a
-// block of guard Spec, by the rule of the act.
-func hypOf(set files.Set, h, rule string) (string, func(), error) {
+// hypOf makes the hyp of a build, in a new folder that holds the build's
+// files, and gives the path of that hyp and a function that removes the
+// folder. It runs the Goal's build call in that folder, with no shell, and
+// takes the file hyp that the call leaves there, as every other act makes
+// the program of a build. A Goal with no build call builds it with go build
+// ./cmd/hyp. A build that makes no hyp gives a block of guard Spec, by the
+// rule of the act.
+func hypOf(set files.Set, h, call, rule string) (string, func(), error) {
 	tmp, err := os.MkdirTemp("", "hyp-build-")
 	if err != nil {
 		return "", nil, envFail("a folder for a build cannot be made")
@@ -81,51 +85,69 @@ func hypOf(set files.Set, h, rule string) (string, func(), error) {
 		done()
 		return "", nil, envFail("build=%s cannot be written", short(h))
 	}
-	bin := filepath.Join(tmp, "hyp")
 	env, err := buildEnv(tmp)
 	if err != nil {
 		done()
 		return "", nil, err
 	}
-	gp := goPath()
-	if gp == "" {
-		done()
-		return "", nil, blocked("Spec", rule, "build=%s builds no hyp", short(h))
+	none := blocked("Spec", rule, "build=%s builds no hyp", short(h))
+	bin := filepath.Join(tmp, "hyp")
+	var vars, argv []string
+	if call == "" {
+		argv = []string{"go", "build", "-o", bin, "./cmd/hyp"}
+	} else {
+		bin = filepath.Join(src, "hyp")
+		if vars, argv, err = example.SplitCall(call); err != nil || len(argv) == 0 {
+			done()
+			return "", nil, none
+		}
 	}
-	gb := exec.Command(gp, "build", "-o", bin, "./cmd/hyp")
+	prog := argv[0]
+	if !strings.Contains(prog, "/") {
+		prog = findProg(prog)
+	}
+	if prog == "" {
+		done()
+		return "", nil, none
+	}
+	gb := exec.Command(prog, argv[1:]...)
 	gb.Dir = src
-	gb.Env = env
+	gb.Env = append(env, vars...)
 	if gb.Run() != nil {
 		done()
-		return "", nil, blocked("Spec", rule, "build=%s builds no hyp", short(h))
+		return "", nil, none
+	}
+	if fi, err := os.Stat(bin); err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0o111 == 0 {
+		done()
+		return "", nil, none
 	}
 	return bin, done, nil
 }
 
-// goPath gives the go that hyp finds, by rule build-settings: the go on the
-// PATH of hyp's caller, or else the go on the PATH of the process that
-// started hyp, when hyp can read the settings of that process, as an
-// absolute path. A call of an example runs with PATH=/usr/bin:/bin, so a hyp
-// in that call finds the go on the PATH of the hyp that runs the example.
-// It gives "" when hyp finds no go.
-func goPath() string {
-	if g := lookGo(os.Getenv("PATH")); g != "" {
+// findProg gives the program of a build call that hyp finds, by rule
+// build-settings: the program on the PATH of hyp's caller, or else the
+// program on the PATH of the process that started hyp, when hyp can read
+// the settings of that process, as an absolute path. A call of an example
+// runs with PATH=/usr/bin:/bin, so a hyp in that call finds the go on the
+// PATH of the hyp that runs the example. It gives "" when hyp finds none.
+func findProg(name string) string {
+	if g := lookProg(name, os.Getenv("PATH")); g != "" {
 		return g
 	}
 	if p, ok := parentPath(); ok {
-		return lookGo(p)
+		return lookProg(name, p)
 	}
 	return ""
 }
 
-// lookGo gives the absolute path of the first go in the folders of path
-// that is a file that may be run, or "" when there is none.
-func lookGo(path string) string {
+// lookProg gives the absolute path of the first file name in the folders
+// of path that may be run, or "" when there is none.
+func lookProg(name, path string) string {
 	for _, d := range filepath.SplitList(path) {
 		if d == "" || !filepath.IsAbs(d) {
 			continue
 		}
-		g := filepath.Join(d, "go")
+		g := filepath.Join(d, name)
 		if fi, err := os.Stat(g); err == nil && fi.Mode().IsRegular() && fi.Mode().Perm()&0o111 != 0 {
 			return g
 		}
@@ -148,7 +170,7 @@ func parentPath() (string, bool) {
 	return "", false
 }
 
-// buildEnv gives the environment of the go build of variants and replay,
+// buildEnv gives the environment of the build of variants and replay,
 // by rule build-settings: the PATH of hyp's caller when it sets one, a HOME
 // and a TMPDIR that are new empty folders in tmp, the folder of the build
 // that hyp removes after it, CGO_ENABLED=0 and GOFLAGS=-modcacherw. So the
@@ -176,8 +198,8 @@ func hypEnv(vars ...string) []string {
 // specOf builds the hyp of a build and gives the reply of its hyp spec. A
 // build that builds no hyp, or whose hyp spec exits other than 0, gives a
 // block of guard Spec.
-func (k *K) specOf(set files.Set, h string) ([]byte, error) {
-	bin, done, err := hypOf(set, h, "variants/1")
+func (k *K) specOf(set files.Set, h, call string) ([]byte, error) {
+	bin, done, err := hypOf(set, h, call, "variants/1")
 	if err != nil {
 		return nil, err
 	}
