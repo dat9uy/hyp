@@ -80,25 +80,11 @@ type Step struct {
 }
 
 // outputOf gives the output that the checks of an example read from the
-// steps of its run: a do step, the build call too, that exits 0 adds
-// nothing; a do step that exits other than 0 adds its rows and exit N; the
-// look, the last step, adds its rows and exit N last. In an example of
-// calls, each call adds its $ row, its rows and exit N, and each hash and
-// Goal name of the output is put in place by its order, as FILE1, ID1 and
-// NAME1.
+// steps of its run: each call adds its $ row, its rows and exit N, and each
+// hash and Goal name of the output is put in place by its order, as FILE1,
+// ID1 and NAME1.
 func outputOf(steps []Step, ex *example.Example) []byte {
-	if ex != nil && len(ex.Calls) > 0 {
-		return example.Mask(callRows(steps, ex.Calls))
-	}
-	var out []byte
-	for i, s := range steps {
-		if i < len(steps)-1 && s.Exit == 0 {
-			continue
-		}
-		out = append(out, s.Output...)
-		out = append(out, fmt.Sprintf("exit %d\n", s.Exit)...)
-	}
-	return out
+	return example.Mask(callRows(steps, ex.Calls))
 }
 
 // callRows gives the rows of an example of calls before its places are put
@@ -283,7 +269,7 @@ func goodStorePath(p string) bool {
 type Store struct {
 	Dir    string
 	Exists bool
-	Clone  string // the id of the first clone event in the store's order, or ""
+	Clone  string          // the id of the first clone event in the store's order, or ""
 	Files  map[string]bool // every file in a kept folder
 	Bad    map[string]bool // files that do not decode
 	Events map[string]*Event

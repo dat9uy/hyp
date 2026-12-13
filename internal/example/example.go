@@ -59,9 +59,7 @@ type Example struct {
 	Words  string
 	Inputs []Input
 	Point  *Point
-	Do     []string // the steps, one line each
-	Look   string   // one line
-	Calls  []string // the calls of the list form, one row each, in place of a do and a look
+	Calls  []string // the calls of the list form, one row each
 	Checks []Check
 
 	// Build is the build call of the Goal that holds the example. No
@@ -81,8 +79,7 @@ func Parse(data []byte) (*Example, error) {
 		cur    *bytes.Buffer
 		finish func(string)
 		words  int
-		dos    int
-		looks  int
+		old    bool
 		calls  int
 		inputs = map[string]bool{}
 		checks = map[string]bool{}
@@ -120,33 +117,8 @@ func Parse(data []byte) (*Example, error) {
 					}
 					ex.Words = t
 				}
-			case name == "do":
-				dos++
-				if dos > 1 {
-					fail("has two do sections")
-				}
-				finish = func(t string) {
-					for _, s := range strings.Split(t, "\n") {
-						if strings.TrimSpace(s) != "" {
-							ex.Do = append(ex.Do, s)
-						}
-					}
-					if len(ex.Do) == 0 {
-						fail("has an empty do")
-					}
-				}
-			case name == "look":
-				looks++
-				if looks > 1 {
-					fail("has two look sections")
-				}
-				finish = func(t string) {
-					t = strings.TrimSuffix(t, "\n")
-					if strings.TrimSpace(t) == "" || strings.Contains(t, "\n") {
-						fail("has a look that is not one row")
-					}
-					ex.Look = t
-				}
+			case name == "do" || name == "look":
+				old = true
 			case name == "calls":
 				calls++
 				if calls > 1 {
@@ -227,15 +199,13 @@ func Parse(data []byte) (*Example, error) {
 	}
 	flush()
 	switch {
+	case old:
+		errOut = errors.New("has a do or a look, the old form")
 	case errOut != nil:
 	case words == 0:
 		fail("has no words")
-	case calls > 0 && looks > 0:
-		fail("has a look and calls")
-	case calls > 0 && dos > 0:
-		fail("has a do and calls")
-	case looks == 0 && calls == 0:
-		fail("has no look")
+	case calls == 0:
+		fail("has no calls")
 	}
 	if errOut == nil && ex.Point != nil && inputs[ex.Point.Path] {
 		fail("has an input at its point path " + ex.Point.Path)
@@ -278,10 +248,8 @@ func (c Check) Hash() string {
 	return files.Sum([]byte("hyp check\n" + c.Kind.Section() + "\n" + c.Text + "\n"))
 }
 
-// Pair names the do + look pair by hash: the build call of its Goal, the
-// inputs and the point it runs on, its do steps and its look, or its calls.
-// The words and the checks stay out. An example with no build call and no
-// calls keeps the hash it had before either was.
+// Pair names the pair by hash: the build call of its Goal, the inputs and
+// the point it runs on, and its calls. The words and the checks stay out.
 func (ex *Example) Pair() string {
 	var b strings.Builder
 	b.WriteString("hyp pair\n")
@@ -296,16 +264,9 @@ func (ex *Example) Pair() string {
 	if ex.Point != nil {
 		b.WriteString("point " + ex.Point.Path + " " + ex.Point.Text + "\n")
 	}
-	if len(ex.Calls) > 0 {
-		for _, s := range ex.Calls {
-			b.WriteString("call " + s + "\n")
-		}
-		return files.Sum([]byte(b.String()))
+	for _, s := range ex.Calls {
+		b.WriteString("call " + s + "\n")
 	}
-	for _, s := range ex.Do {
-		b.WriteString("do " + s + "\n")
-	}
-	b.WriteString("look " + ex.Look + "\n")
 	return files.Sum([]byte(b.String()))
 }
 

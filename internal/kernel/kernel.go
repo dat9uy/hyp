@@ -27,7 +27,8 @@ type Hyp struct {
 }
 
 // Runner runs one example on a build and gives what each of its steps
-// observed: each do step, then the look. setup, when not nil, puts the
+// observed: the build call, when there is one, then each call. setup, when
+// not nil, puts the
 // example's point under the given folder.
 type Runner func(set files.Set, ex *example.Example, setup func(dir string) error) ([]Step, error)
 
@@ -324,14 +325,12 @@ func parseUsage(b *blocks, name string, args, valued []string, min, max int) (*a
 
 // RunSh runs one example as the spec states: a new folder with the build's
 // files, then the build call of its Goal with no shell, then the inputs,
-// then each do step and the look, each through /bin/sh -c, or each call of
-// its calls with no shell, with an empty stdin, one stream for stdout and
-// stderr, and only the settings of rule settings and rule call-settings. It gives the exit code and the output of each step; the
+// then each call of its calls with no shell, with an empty stdin, one
+// stream for stdout and stderr, and only the settings of rule settings and
+// rule call-settings. Each call runs the one program of the example, by
+// rule program. It gives the exit code and the output of each step; the
 // output that the checks read comes from them by rule output.
 func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]Step, error) {
-	if _, err := os.Stat("/bin/sh"); err != nil {
-		return nil, envFail("sh is missing")
-	}
 	t, err := os.MkdirTemp("", "hyp-run")
 	if err != nil {
 		return nil, envFail("a temporary folder cannot be made")
@@ -344,22 +343,33 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 	if err := set.WriteTo(w); err != nil {
 		return nil, envFail("a build cannot be copied")
 	}
-	env := callerEnv()
 	cenv, err := callEnv(t)
 	if err != nil {
 		return nil, err
 	}
+	prog := programOf(ex)
 	var steps []Step
+	made := false
 	if ex.Build != "" {
-		b, code, err := runCall(w, env, ex.Build, nil)
+		before := folderMarks(w)
+		b, code, err := runCall(w, callerEnv(), ex.Build, nil, nil)
 		if err != nil {
 			return nil, err
 		}
 		steps = append(steps, Step{Exit: code, Output: string(b)})
+		if p, ok := progPath(prog); ok {
+			m, has := folderMarks(w)[p]
+			made = has && before[p] != m
+		}
 	}
+	isInput := false
 	for _, in := range ex.Inputs {
 		p := filepath.Join(w, filepath.FromSlash(in.Path))
-		if os.MkdirAll(filepath.Dir(p), 0o755) != nil || os.WriteFile(p, in.Data, 0o644) != nil {
+		mode := fs.FileMode(0o644)
+		if q, ok := progPath(prog); ok && q == in.Path {
+			mode, isInput = 0o755, true
+		}
+		if os.MkdirAll(filepath.Dir(p), 0o755) != nil || os.WriteFile(p, in.Data, mode) != nil || os.Chmod(p, mode) != nil {
 			return nil, envFail("an input cannot be written")
 		}
 	}
@@ -368,27 +378,80 @@ func RunSh(set files.Set, ex *example.Example, setup func(dir string) error) ([]
 			return nil, err
 		}
 	}
+	pg := &program{word: prog, ok: made || isInput}
 	for i, c := range ex.Calls {
 		places := example.Places(callRows(steps, ex.Calls[:i]))
 		before := outsideFiles(t, w)
-		b, code, err := runCall(w, cenv, c, places)
+		b, code, err := runCall(w, cenv, c, places, pg)
 		if err != nil {
 			return nil, err
 		}
 		b = append(b, outsideRows(before, outsideFiles(t, w))...)
 		steps = append(steps, Step{Exit: code, Output: string(b)})
 	}
-	if len(ex.Calls) > 0 {
-		return steps, nil
-	}
-	for _, s := range append(append([]string{}, ex.Do...), ex.Look) {
-		b, code, err := runStep(w, env, s)
-		if err != nil {
-			return nil, err
-		}
-		steps = append(steps, Step{Exit: code, Output: string(b)})
-	}
 	return steps, nil
+}
+
+// program is the one program of an example, by rule program: the word that
+// its first call runs, and whether it is an input or a file that the build
+// call made.
+type program struct {
+	word string
+	ok   bool
+}
+
+// programOf gives the word that the first call of an example runs.
+func programOf(ex *example.Example) string {
+	if len(ex.Calls) == 0 {
+		return ""
+	}
+	_, argv, err := example.SplitCall(ex.Calls[0])
+	if err != nil {
+		return ""
+	}
+	return argv[0]
+}
+
+// progPath gives the path in the example's folder that a program word
+// names: ./PATH or a relative PATH with a slash. A word with no slash, or
+// an absolute one, names no file of the folder.
+func progPath(word string) (string, bool) {
+	if !strings.Contains(word, "/") || strings.HasPrefix(word, "/") {
+		return "", false
+	}
+	p := filepath.ToSlash(filepath.Clean(word))
+	if p == "." || p == ".." || strings.HasPrefix(p, "../") {
+		return "", false
+	}
+	return p, true
+}
+
+// folderMarks gives each file under w by its path, with its kind, size,
+// time and bytes, so that a later mark tells what a call wrote.
+func folderMarks(w string) map[string]string {
+	seen := map[string]string{}
+	filepath.WalkDir(w, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(w, p)
+		if err != nil {
+			return nil
+		}
+		info, err := os.Lstat(p)
+		if err != nil {
+			return nil
+		}
+		mark := fmt.Sprintf("%v %d %d", info.Mode(), info.Size(), info.ModTime().UnixNano())
+		if info.Mode().IsRegular() {
+			if b, err := os.ReadFile(p); err == nil {
+				mark += " " + files.Sum(b)
+			}
+		}
+		seen[filepath.ToSlash(rel)] = mark
+		return nil
+	})
+	return seen
 }
 
 // outsideFiles gives each file under t but outside the example's folder
@@ -454,8 +517,8 @@ func outsideRows(before, after map[string]string) []byte {
 	return out
 }
 
-// callerSettings names the only settings of hyp's caller that a do step,
-// the look and a build call of an example get, by rule settings, and that a
+// callerSettings names the only settings of hyp's caller that a build call
+// of an example gets, by rule settings, and that a
 // program that variants or replay builds or runs gets, by rule
 // build-settings.
 var callerSettings = []string{"PATH", "HOME", "TMPDIR"}
@@ -488,31 +551,25 @@ func callEnv(t string) ([]string, error) {
 	return []string{"PATH=" + callPath, "HOME=" + home, "TMPDIR=" + tmp}, nil
 }
 
-// runStep runs one line through /bin/sh -c in dir, and gives its output,
-// ended by a newline when it has any, and its exit code.
-func runStep(dir string, env []string, line string) ([]byte, int, error) {
-	b, code, err := runCmd(exec.Command("/bin/sh", "-c", line), dir, env)
-	if err != nil {
-		return nil, 0, envFail("sh cannot be run")
-	}
-	return b, code, nil
-}
-
 // runCall runs one call with no shell in dir: its words as
 // example.SplitCall splits them, each NAME=VALUE word before the first other
 // word added to env. With places, a call row of an example of calls, each
 // word that is a place, such as NAME1, ID1 or FILE1, is the value of that
 // place in places, by rule by-place; a word of a place that places lacks
 // gives a Places block row in place of the call's output, and the exit of
-// that guard. A program that cannot start exits 127, or 126 when it is no
-// program it may run, as sh gives.
-func runCall(dir string, env []string, call string, places map[string]string) ([]byte, int, error) {
+// that guard. With pg, a call row whose program is not the one program of
+// the example, or whose program is no input and no file that the build call
+// made, gives a Program block row in place of its output, by rule program.
+// A program that cannot start exits 127, or 126 when it is no program it
+// may run, as sh gives.
+func runCall(dir string, env []string, call string, places map[string]string, pg *program) ([]byte, int, error) {
 	vars, argv, err := example.SplitCall(call)
 	if err != nil {
 		return []byte(call + ": " + err.Error() + "\n"), 2, nil
 	}
+	var miss []byte
+	code := 0
 	if places != nil {
-		var miss []byte
 		seen := map[string]bool{}
 		for i, w := range argv {
 			if !example.IsPlace(w) {
@@ -523,11 +580,22 @@ func runCall(dir string, env []string, call string, places map[string]string) ([
 			} else if !seen[w] {
 				seen[w] = true
 				miss = append(miss, "guard Places: "+w+" is in no earlier reply\n"...)
+				code = guardOf("Places").Exit
 			}
 		}
-		if miss != nil {
-			return miss, guardOf("Places").Exit, nil
+	}
+	if pg != nil {
+		switch {
+		case argv[0] != pg.word:
+			miss = append(miss, "guard Program: "+argv[0]+" is not "+pg.word+", the one program of the example\n"...)
+			code = guardOf("Program").Exit
+		case !pg.ok:
+			miss = append(miss, "guard Program: "+argv[0]+" is no input and no file that the build call made\n"...)
+			code = guardOf("Program").Exit
 		}
+	}
+	if miss != nil {
+		return miss, code, nil
 	}
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Path = argv[0]
