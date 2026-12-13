@@ -13,7 +13,7 @@ This file is the instruction of an actor who changes hyp. It holds steps, names 
 
 ## Each change is a Goal
 
-- A change to what hyp-cli replies or does starts as a Goal. hyp-cli is `hyp` and the rehearsal's program, `skills/hyp-goal-rehearsal/scripts/rehearse.py`. The owner adds the Goal to `~/.hyp`.
+- A change to what hyp-cli replies or does starts as a Goal. hyp-cli is the program `hyp`. The owner adds the Goal to `~/.hyp`.
 - A change to an instruction, such as this file, a skill or `README.md`, is no Goal. It is a plain pull request that passes "Build and test".
 - Your build owns each instruction that it makes false or needless. A sentence is needless when a reply of your build now states it, as a row of `hyp spec` or of an offer. Remove it in the same build. Before your last commit, search every `*.md` file for each name that your build adds, renames or removes: an act, a row, a guard, a rule or a flag. Make each one true in the same build. A remainder is only an act that you may not take, such as an owner act.
 

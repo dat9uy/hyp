@@ -11,7 +11,7 @@ Section 11 holds two kinds of item, and nothing else. It holds no diagram.
 
 - **A want item** has no `want` field. Its text says the want in one or two sentences.
   Its `needs` is optional. It lists the want items of this page whose rows the Goal of
-  this want rests on. The rehearsal makes each one a guard line, so hyp-cli refuses the
+  this want rests on. The rehearsal makes each one a keep line, so hyp-cli refuses the
   add on a base that lacks them. It can be empty.
 - **A part** has a `want` field. The field holds the id of a want item of this page. A
   part becomes one Goal line at the rehearsal. Its `rests_on` lists the ids of the items
