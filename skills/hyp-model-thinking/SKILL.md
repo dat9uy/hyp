@@ -1,17 +1,16 @@
 ---
 name: hyp-model-thinking
-description: "The model as a design philosophy, for two jobs. Read a design: map each thing of it onto a word of the model, find the signs that it left the model, and read its loop as prior, evidence, update, miss and stop. Consult the owner: restate the problem in the model's words with no mechanism, weigh each tension at full strength, ground the answer in the owner's decisions and fetched sources, give each check in the kinds (its events, its acts, then its calls), and list the decisions it confirms, sharpens or reverses. Use before a new concept, act, word or list of cases enters a design; when an option lists things outside the machine; when an instruction grows to carry work; when a design proposes a check, a test or a mechanism; when the owner asks for the model lens or the Bayes lens, asks a design question or raises a tension. Not for statistics."
+description: "The model as a design philosophy, for two jobs. Read a design: map each thing of it onto a word of the model, find the signs that it left the model, and read its loop as prior, evidence, update, miss and stop. Consult the owner: restate the problem in the model's words with no mechanism, weigh each tension at full strength, ground the answer in the owner's decisions and fetched sources, give each check as an edit of a copy of the model with its calls run, and list the decisions it confirms, sharpens or reverses. Use before a new concept, act, word or list of cases enters a design; when an option lists things outside the machine; when an instruction grows to carry work; when a design proposes a check, a test or a mechanism; when the owner asks for the model lens or the Bayes lens, asks a design question or raises a tension. Not for statistics."
 metadata:
-  version: 4.0.0
+  version: 5.0.0
 ---
 
 # Model thinking
 
-The model is the prior. The model text gives three kinds, act, call and event, and
-makes every other word of the model from them, in order. Each machine gives its own
-words through its own calls, made from the model's words and its own earlier
-words. Read each word where the model text or its machine gives it, and copy none. The
-owner's decisions sharpen this prior.
+The model is the prior. Its words are the names that the model declares, and each
+machine declares its own names on the model. A name that neither declares is no word
+of the model. Read each name where it is declared, and copy none. The owner's
+decisions sharpen this prior.
 
 So a design question starts from the model's words, not from the current design,
 one implementation of it, or a new idea. Map each thing of the problem onto a word
@@ -48,7 +47,7 @@ The lens is qualitative. It computes no probability and never claims one.
    an actor does.
 2. Give each one a line of the map: the thing, the word of the model or of its
    machine, and why. Use each word in the sense that its place gives it.
-3. For a thing that no word fits, look in these places, in this order:
+3. For a thing that no word fits, look in each of these places at once:
    - **The machine already does it**, in another place. A second copy drifts from the
      first, and it is often weaker.
    - **It is an instruction of an actor.** The model text says what an
@@ -64,24 +63,35 @@ The lens is qualitative. It computes no probability and never claims one.
    two senses gets that sense back, and the other sense gets another word.
 6. A plain word that does the job of a word of the model hides that word. Count it
    as that word, and use the word of the model.
+7. A thing that no declared name carries is a gap. Say that it is not declared, and
+   name what is missing. Never define it in plain words: a definition made with an
+   undeclared word hides the gap that it was meant to fill.
 
 ## The model holds for its own work
 
-hyp's own work is made of the same kinds as its machines. A check, a test or a
-mechanism that a design proposes, for a machine, for the model text or for the words
-themselves, is given in the kinds, in this order:
+The model judges the work on the model as a machine judges a call. That work is
+each text that an agent writes: a reply, a definition, a proposal, a memory, a note
+or a comment in a source. Each rule of the model is a rule of that text:
 
-1. **Events.** What a call keeps, as it came: what its actor gave, or what the
-   call observed.
-2. **Acts.** For each act: what its call takes in, the guards that block the call,
-   the events that the call keeps, and its reply.
-3. **Calls.** The calls in order, on one real case, with what each one keeps and
-   replies.
-
+- **A name that is not declared stops the text**, as it stops a call.
+- **Every rule holds for the text at once**, as every guard judges a call. None
+  comes first, and a text that breaks two rules names both.
+- **Only an edit enters the model.** A name, a check, a test or a mechanism enters
+  only by an edit of a copy of the model or of a machine, with calls run on that
+  copy on one real case. The owner's merge keeps it, as only an accepted call that
+  its act keeps becomes an event. A name written in a reply is not declared.
+- **A text that uses a name the model lacks declares nothing.** It shows a gap, as
+  a log that holds an act that the machine lacks is refused.
+- **A proposal shows its calls**, with the output that they gave, as an accepted
+  call shows what its machine outputs.
+- **A definition is built only from declared names** and from definitions given
+  before it. When one is hard to build, the model has a gap, the definition is not
+  built strictly, or both. Say which, and name the missing piece.
 - Name each part that no call can decide, such as whether two sentences say the
   same. It stays the owner's reading.
-- A proposal, a default or a question uses only words that are already made. Make
-  a word first, then use it.
+
+These rules are read by a reader, and no machine runs them. Each one is a guard
+that no machine has yet.
 
 ## Signs that a design left the model
 
@@ -95,7 +105,9 @@ themselves, is given in the kinds, in this order:
 | A change is in place, and the instruction it should replace stays | The machine does not give all of it. Name each call that is still missing |
 | Faults are found one at a time, by the owner | All guards judge a call at once, and its reply shows each guard that blocks it. Check every case at once |
 | A name collides with a word of the model or of a machine | A hidden link. Reuse that word, or use another |
-| A check is given in prose, or in words that are not yet made | Give it as events, acts and calls, in made words |
+| A check is given in prose, or in names that are not declared | Give it as an edit of a copy of the model, with its calls run, in declared names |
+| A new word is defined in plain words | A gap, hidden by the definition. Say that the word is not declared |
+| A word is taken from a comment, a note or a memory | That text declares nothing. Find where the name is declared, or name the gap |
 
 ## The loop as Bayes reads it
 
@@ -158,8 +170,8 @@ shape is in `references/consult-shape.md`; read it before you write one.
   it. Fetch each outside source, and mark each that you cite from memory.
 - **Prefer an answer that the model or the owner already gave.** Add no new
   concept when a word of the model carries the answer.
-- **Give each check in the kinds**, as "The model holds for its own work" says,
-  with both halves: nothing is lost, and nothing leaks. Name the variant that
+- **Give each check as an edit and its calls**, as "The model holds for its own
+  work" says, with both halves: nothing is lost, and nothing leaks. Name the variant that
   fails each check.
 - **Account for every decision the answer touches.** List what it confirms,
   sharpens and reverses. Reverse nothing silently.
@@ -184,8 +196,9 @@ shape is in `references/consult-shape.md`; read it before you write one.
 - The map gives each thing of the problem a word of the model or of its machine, in
   the sense of its place, or names it as an open question with the four places
   that it does not fit.
-- No new concept, act or word is proposed while a word that is made carries it.
-- Each proposed check is given as events, acts and calls, in made words only.
+- No new concept, act or word is proposed while a declared name carries it.
+- Each proposed check is given as an edit of a copy of the model with its calls
+  run, in declared names only.
 - A reading: each sign that fires and each empty slot is a break that cites what
   happened, or is marked foresight. The hidden translation is named.
 - A consult: the problem is given in the model's words with no mechanism; each

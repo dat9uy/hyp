@@ -95,7 +95,17 @@ the owner said, and what it taught; text in quotes is what the owner wrote.
 - **Owner said:** "you reuse the term outside call and act: event, log, shell,
   core...", and asked to rebuild every term from the kinds first.
 - **Taught:** a default in words with no sense yet asks the owner to decide on
-  nothing. Make each word first, then use it.
+  nothing. Declare each name first, then use it.
+
+## A definition in an undeclared word hides a gap
+
+- **Proposed:** a definition of "program" as "a command that" prints rows and
+  exits, said to be built only from declared names.
+- **Owner said:** "command" is not a term of the model yet.
+- **Taught:** a thing that no declared name carries is a gap. Say that it is not
+  declared and name what is missing; a definition in another undeclared word
+  only moves the gap. Words taken from the model's own comments are no
+  declaration either.
 
 ## The model holds for its own work
 
@@ -104,6 +114,7 @@ the owner said, and what it taught; text in quotes is what the owner wrote.
 - **Owner said:** "if you want to test, you need to tell me how to build that
   test from (act, call, event) only, first is how you plan to have event for
   word, then what the test able to do (act) and how is it execute (call)".
-- **Taught:** hyp's own work is made of the same kinds as its machines. Give each
-  check as its events, then its acts and guards, then its calls on one real
-  case. Name each part that no call can decide.
+- **Taught:** the model judges the work on the model as a machine judges a
+  call: an undeclared name stops a text, every rule holds at once, and only an
+  edit of a copy of the model, with its calls run, enters the model. Name each
+  part that no call can decide.
