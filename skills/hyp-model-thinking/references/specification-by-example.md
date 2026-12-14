@@ -12,7 +12,7 @@ Sources: https://www.manning.com/books/specification-by-example and
 https://en.wikipedia.org/wiki/Framework_for_integrated_test
 
 Its words are not the lens's. "Example" is the practice's word, and the model
-does not make it. After this part, the page says "case".
+does not declare it. After this part, the page says "case".
 
 A Bayes reading uses it for one job: to keep the step from what the owner said
 to the output of a comparison honest. That step is a translation. When an agent

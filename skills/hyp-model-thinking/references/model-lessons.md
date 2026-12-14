@@ -1,7 +1,7 @@
 # Model lessons
 
-These lessons are behind "Map first", "The model holds for its own work" and
-"Signs that a design left the model" in SKILL.md. Most came from trials that
+These lessons are behind "Map, then build", "Build a concept", "The model judges
+the work on the model" and "Signs that a design left the model" in SKILL.md. Most came from trials that
 moved an actor's prose into calls of the machine. Each one gives what happened, what
 the owner said, and what it taught; text in quotes is what the owner wrote.
 
@@ -23,7 +23,7 @@ the owner said, and what it taught; text in quotes is what the owner wrote.
 - **Taught:** the machine had already given the sense of a call. An agent's reading
   decides no reach. The place that gives the word does, or the owner.
 
-## Each part of a case maps onto a word of the model
+## Each part of a case maps onto a declared name
 
 - **Owner asked:** if the reading is calls, is the set-up not calls too, and
   must each part of a case map onto the model?
@@ -74,9 +74,9 @@ the owner said, and what it taught; text in quotes is what the owner wrote.
 - **Owner said:** the skill may drop the name of Bayes, but the foundation is
   the same; it reflects the model in philosophy, not by one implementation of
   it.
-- **Taught:** the lens names the model's words and its principles only. A
-  command, an id or a word of one implementation ties it to that
-  implementation.
+- **Taught:** the lens names the model's words, the words of the model's
+  language and its principles only. A file, a command, an id or a part of one
+  program ties it to that program.
 
 ## A plain word hides a concept
 
@@ -107,7 +107,37 @@ the owner said, and what it taught; text in quotes is what the owner wrote.
   only moves the gap. Words taken from the model's own comments are no
   declaration either.
 
-## The model holds for its own work
+## Keep the model small
+
+- **Proposed:** a model whose shared part declared names that no call used,
+  such as the last event of a log and a second copy of the log as an input.
+- **Owner asked:** whether "last" is necessary for the event log, and said to
+  clean up the names first and keep the shared part small, before deciding what
+  an event holds.
+- **Taught:** a name that no call uses goes. A concept is built from the fewest
+  declared names that give it, so each name that stays carries a job that no
+  other name carries.
+
+## Derive what the log already says
+
+- **Proposed:** clauses that compare what two actors expect, with "differ" and
+  "agreed" among them.
+- **Owner asked:** whether "differ" and "agreed" then become a state, not an
+  event.
+- **Taught:** yes. An event is an accepted call, as it came, and what it means
+  is derived. A concept that clauses build from the log is never kept, so no
+  second store of the same fact can drift from the first.
+
+## A name that no clause can say is ill-defined
+
+- **Proposed:** a relation of the replies of a call, beside the relations that
+  the machine outputs.
+- **Owner said:** the relation itself is ill-defined in the model.
+- **Taught:** it was removed. An accepted call shows the facts of each relation
+  that its machine outputs. The concept was already built by the output
+  relations, and a second name for it hid that.
+
+## The model judges the work on the model
 
 - **Proposed:** four tests of the model's own list of words, given as sentences
   for a reader to run.

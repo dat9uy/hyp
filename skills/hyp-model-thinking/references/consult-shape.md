@@ -14,8 +14,9 @@ claim per sentence, and what the owner said over coined terms.
 3. **The core problem, with no mechanism.** What must be true, for whom. Why
    each obvious answer fails: give each horn in one bullet. End with the
    problem as one bold question that names no part of the current design.
-4. **The answer.** Split any word that does two jobs, and give each part its
-   own answer, often as a small table: part, what it does, how it relates to
+4. **The answer.** Split any name that does two jobs, and give each part its
+   own answer. Give each new concept as its clause, with the smallest body of
+   declared names, run on a copy, often as a small table: part, what it does, how it relates to
    the other part. Show the order of the parts when it is a loop and not a
    line. Name the established work whose form this is, from a fetched source.
 5. **Each tension, by name.** One subsection per tension the owner raised.
