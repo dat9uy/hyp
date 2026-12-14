@@ -83,10 +83,10 @@ This text gives the hyp model. It has three kinds: act, call and event. It makes
 
 - The model's words are the kinds and the words of the table. Their log is the one place that gives their sense.
 - Each word is an event. A call gives one or more words, each with its name and its text, and keeps each one as an event, as it came. Sentences are given and kept the same way.
-- A guard refuses a word whose text uses a word that the log does not hold yet. A guard refuses a second word with a name that the log holds. The kinds come in one call, and their texts may name each other.
-- A call can withdraw a word. It keeps an event that names the event of that word. A guard refuses it while a later word or a sentence uses that word.
+- A guard blocks a call that gives a word whose text uses a word that the log does not hold yet. A guard blocks a call that gives a second word with a name that the log holds. The kinds come in one call, and their texts may name each other.
+- A call can withdraw a word. It keeps an event that names the event of that word. A guard blocks that call while a later word or a sentence uses that word.
 - A call that closes the words is refused while a word is used by no sentence and no later word. Each such word has two offers: withdraw it, or give a sentence that uses it.
-- A call that closes the words is also refused while a word was given by an actor other than the closer, and the closer has not accepted it. Each such word has two offers: accept it, or withdraw it. A call that accepts a word keeps an event that names the event of that word.
+- A call that closes the words is also refused while a word was given by an actor other than the actor of that call, and that actor has not endorsed it. Each such word has two offers: endorse it, or withdraw it. A call that endorses a word keeps an event that names the event of that word.
 - Only one name may close the words of a log.
 - One machine keeps all words. It keeps one log for the model's words, and one log for the words of each machine, itself included. The same guards hold in each log.
 - A machine's log of words starts with the model's words, as observed from their log. A reply of a machine gives the model's words, and then its own words, as their logs hold them.
