@@ -1,75 +1,64 @@
 // The hyp model, as Soufflé Datalog. Every machine includes this file.
-// The shell (run.sh) gives the inputs, runs one evaluation, and prints the rows.
-// A machine declares the types Act, Guard and What, and the relations marked "a machine gives".
+// A machine declares the types Act and Guard, and the relations under "What a machine gives".
 
-// ---- What the shell gives: the log, and the call ----
+// ---- What the shell gives ----
 
-// the log: one line for each event, in the order of its number
-.decl event(n: number, machine: symbol, program: symbol, actor: symbol, what: symbol)
+// the log: each event is an accepted call, as it came; n is its line's place in the log
+.decl event(n: number, actor: symbol, act: symbol)
 .input event
-// the call: the name of its act, and its arguments in order
-.decl call(act: symbol)
-.input call
-.decl arg(i: number, value: symbol)
+// the arguments of each event, and of the call, in order
+.decl arg(n: number, i: number, value: symbol)
 .input arg
-// the actor that makes the call
+// the call: its number (the place it would take in the log), its act, and its actor
+.decl call(n: number, act: symbol)
+.input call
 .decl actor(name: symbol)
 .input actor
-// the program that runs the call
-.decl program(name: symbol)
-.input program
 
 // ---- What a machine gives ----
 
-// its name
-.decl machine(name: symbol)
-// each act: the name that a call gives, and how many arguments the call takes
+// each act: its name in a call, and how many arguments the call takes
 .decl act(a: Act, name: symbol, takes: number)
 // each guard, with its name in a reply
 .decl guard(g: Guard, name: symbol)
-// each thing that an event can hold, with its name in the log
-.decl what(w: What, name: symbol)
-// the guards that block each act, on the log (and the call, when there is one)
+// the guards that block each act, on the log and the call
 .decl blocks(a: Act, g: Guard)
-// what a call of the act keeps, in order
-.decl keeps(i: number, w: What)
+// the acts whose accepted calls the log keeps
+.decl keeps(a: Act)
 // what an accepted call shows: the facts of each relation that the machine outputs,
-// on the log that the call was judged on. The shell prints them; a clause names its act with called.
+// on the log that the call was judged on. A clause names its act with called.
 
 // ---- What every machine shares ----
 
 // the act of the call
 .decl called(a: Act)
-called(a) :- call(s), act(a, s, _).
+called(a) :- call(_, s), act(a, s, _).
 
-// the events of the log that this program reads
-.decl read(n: number, actor: symbol, w: What)
-read(n, a, w) :- event(n, m, _, a, s), machine(m), what(w, s).
+// the events of the log, with their acts
+.decl read(n: number, actor: symbol, a: Act)
+read(n, w, a) :- event(n, w, s), act(a, s, _).
 
 // each guard that would block each act, on this log
 .decl blocked(a: Act, guard: symbol)
 blocked(a, n) :- blocks(a, g), guard(g, n).
-// foreign: the log holds an event of another machine
-blocked(a, "foreign") :- act(a, _, _), event(_, m, _, _, _), !machine(m).
-// unread: the log holds an event of this machine that this program does not read
-blocked(a, "unread") :- act(a, _, _), event(_, m, _, _, s), machine(m), !what(_, s).
+// unread: the log holds a call of an act that this program does not have
+blocked(a, "unread") :- act(a, _, _), event(_, _, s), !act(_, s, _).
 
 // the guards that block the call; every guard is judged, none comes first
 .decl refuses(guard: symbol)
 refuses(g) :- called(a), blocked(a, g).
 // malformed: the call names no act, or gives another number of arguments than its act takes
-refuses("malformed") :- call(s), !act(_, s, _).
-refuses("malformed") :- called(a), act(a, _, t), n = count : { arg(_, _) }, n != t.
+refuses("malformed") :- call(_, s), !act(_, s, _).
+refuses("malformed") :- called(a), act(a, _, t), call(c, _), n = count : { arg(c, _, _) }, n != t.
 
 // a call is accepted when no guard blocks it
 .decl accepted()
-accepted() :- call(_), !refuses(_).
+accepted() :- call(_, _), !refuses(_).
 
-// the events that an accepted call keeps, numbered after the events of the log
-.decl kept(n: number, machine: symbol, program: symbol, actor: symbol, what: symbol)
+// the call, kept by the shell as the next line of the log
+.decl kept(n: number)
 .output kept
-kept(c + i, m, p, a, s) :- accepted(), keeps(i, w), what(w, s), c = count : { event(_, _, _, _, _) },
-                           machine(m), program(p), actor(a).
+kept(n) :- accepted(), called(a), keeps(a), call(n, _).
 
 // an offer: an act that no guard would block on this log
 .decl offer(name: symbol)
@@ -77,16 +66,14 @@ offer(s) :- act(a, s, _), !blocked(a, _).
 
 // ---- The reply ----
 
-// each row: its section, its place in the section, and its text
 .decl row(section: number, i: number, text: symbol)
 .output row
-row(1, 0, cat("accepted ", s)) :- call(s), accepted().
-row(1, 0, cat("refused ", s)) :- call(s), refuses(_).
+row(1, 0, cat("accepted ", s)) :- call(_, s), accepted().
+row(1, 0, cat("refused ", s)) :- call(_, s), refuses(_).
 row(2, 0, cat("guard ", g)) :- refuses(g).
-row(3, n, cat("event ", to_string(n), " ", s)) :- kept(n, _, _, _, s).
-row(5, 0, cat("offer ", s)) :- !call(_), offer(s).
+row(3, n, cat("event ", to_string(n), " ", s)) :- kept(n), call(n, s).
+row(5, 0, cat("offer ", s)) :- !call(_, _), offer(s).
 
-// the exit code: 0 when accepted, 1 when refused
 .decl exit(code: number)
 .output exit
 exit(0) :- accepted().

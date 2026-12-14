@@ -1,30 +1,22 @@
-// The machine tally: a total for each log. A call of mark adds 1, and a call of unmark takes 1 away.
+// The machine tally: a call of mark adds 1, and a call of unmark takes 1 away.
 #include "shared.dl"
-
-machine("tally").
 
 .type Act = Mark {} | Unmark {} | Count {}
 act($Mark(), "mark", 0).
 act($Unmark(), "unmark", 0).
 act($Count(), "count", 0).
-
-.type What = Marked {} | Unmarked {}
-what($Marked(), "mark").
-what($Unmarked(), "unmark").
+keeps($Mark()).
+keeps($Unmark()).
 
 .type Guard = Empty {}
 guard($Empty(), "empty").
 
 // the balance: the marks of the log, less its unmarks
 .decl balance(t: number)
-balance(m - u) :- m = count : { read(_, _, $Marked()) },
-                u = count : { read(_, _, $Unmarked()) }.
+balance(m - u) :- m = count : { read(_, _, $Mark()) }, u = count : { read(_, _, $Unmark()) }.
 
 // empty: the balance is 0, so unmark is blocked
 blocks($Unmark(), $Empty()) :- balance(0).
-
-keeps(1, $Marked()) :- called($Mark()).
-keeps(1, $Unmarked()) :- called($Unmark()).
 
 // a call of count shows the balance as total
 .decl total(t: number)
