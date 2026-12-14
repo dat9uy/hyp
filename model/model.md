@@ -1,6 +1,6 @@
 # The hyp model
 
-This text gives the hyp model. It has three kinds: act, call and event. It makes every other word from them, in order. No machine owns this text. Each machine makes its words from it.
+This text gives the hyp model. It has three kinds: act, call and event. It makes every other word from them, in order. This text is a view of the log that keeps the model's words. Each machine makes its words from them.
 
 ## How to read it
 
@@ -32,17 +32,16 @@ This text gives the hyp model. It has three kinds: act, call and event. It makes
 | 9 | **refused**, **accepted** | a call that a guard blocks is refused; a call that no guard blocks is accepted | call, guard |
 | 10 | **move** | a pair of states of one subject: its state before one accepted call, and its state after it | state, subject, accepted, call |
 | 11 | **offer** | an act that one actor can take next on one log, because no guard would block the call | act, actor, log, guard, call |
-| 12 | **rule** | a statement that stays true after each call | call |
-| 13 | **fold** | the calculation that reads the events of a log, in order, and gives its state, its guards and its offers | event, log, state, guard, offer |
-| 14 | **machine** | a set of acts, with one fold, under one name | act, fold |
-| 15 | **program** | one version of a machine | machine |
-| 16 | **reply** | what a call gives back to its actor | call, actor |
-| 17 | **row** | one part of a reply, that says one fact | reply |
-| 18 | **view** | the reply of a call that keeps nothing | reply, call |
-| 19 | **core** | the part of a program that calculates, as values, the events that a call keeps and its reply | program, event, call, reply |
-| 20 | **shell** | the part of a program that keeps the events that the core calculated, gives the reply, and ends | program, event, core, reply |
-| 21 | **crossing** | a sentence that links a word of one machine to a word of another machine | word, machine |
-| 22 | **instruction** | text that an actor reads to make calls of a machine | actor, call, machine |
+| 12 | **fold** | the calculation that reads the events of a log, in order, and gives its state, its guards and its offers | event, log, state, guard, offer |
+| 13 | **machine** | a set of acts, with one fold, under one name | act, fold |
+| 14 | **program** | one version of a machine | machine |
+| 15 | **reply** | what a call gives back to its actor | call, actor |
+| 16 | **row** | one part of a reply, that says one fact | reply |
+| 17 | **view** | the reply of a call that keeps nothing | reply, call |
+| 18 | **core** | the part of a program that calculates, as values, the events that a call keeps and its reply | program, event, call, reply |
+| 19 | **shell** | the part of a program that keeps the events that the core calculated, gives the reply, and ends | program, event, core, reply |
+| 20 | **crossing** | a sentence that links a word of one machine to a word of another machine | word, machine |
+| 21 | **instruction** | text that an actor reads to make calls of a machine | actor, call, machine |
 
 ## Calls and logs
 
@@ -81,7 +80,11 @@ This text gives the hyp model. It has three kinds: act, call and event. It makes
 
 ## Words
 
-- The model's words are the kinds and the words of the table. This text is the one place that gives their sense.
+- The model's words are the kinds and the words of the table. Their log is the one place that gives their sense.
+- Each word is an event. A call gives one or more words, each with its name and its text, and keeps each one as an event, as it came. Sentences are given and kept the same way.
+- A guard refuses a word whose text uses a word that the log does not hold yet. A guard refuses a second word with a name that the log holds. The kinds come in one call, and their texts may name each other.
+- A call can withdraw a word. It keeps an event that names the event of that word. A guard refuses it while a later word or a sentence uses that word.
+- A call that closes the words is refused while a word is used by no sentence and no later word. Each such word has two offers: withdraw it, or give a sentence that uses it.
 - A machine gives its words through its own calls. The reply gives the model's words as this text gives them, and then each word of the machine.
 - A word of a machine uses only the model's words, the machine's earlier words, and world words.
 - A machine names each world word that it uses, such as a folder, a commit or an exit code.
