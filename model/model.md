@@ -1,88 +1,101 @@
 # The hyp model
 
-This text states the hyp model: its kinds, and the sentences that make other things from them. No app owns this text. Each app makes its words from it.
+This text gives the hyp model. It has two kinds, act and call. It makes every other word from them, in order. No app owns this text. Each app makes its words from it.
 
 ## How to read it
 
-- The kinds come first, as one set. The text of a kind can name another kind.
-- After the kinds, each word that the model adds is in **bold** where this text gives its sense. That sense uses only kinds, plain English and the words above it.
-- Each other word is plain English, in its plain sense.
+- The **kinds** are act and call. They are given together, and each names the other.
+- The table after the kinds makes each other word of the model, in order. A word's sense uses only the kinds, the words above it, and plain English.
+- A plain word keeps its plain sense, and never does the job of a word of the model.
+- The sentences after the table use only the kinds, the words of the table, and plain English.
 
 ## The kinds
 
 | Kind | What it is |
 |---|---|
-| actor | a party that takes acts |
-| act | an ability that an actor can take, with the moves that a call of it can take |
-| call | one act, taken one time by one actor on one log, with its arguments |
-| offer | an act that the state lets one actor take next |
-| guard | a condition that blocks a call |
-| rule | a statement that stays true after each call |
-| event | what a call cannot calculate: what its actor gave, or what the call observed from the world |
-| log | the events that calls keep, in order |
-| state | what is calculated from events: those of a log, or a call's own |
-| move | a path from one state to a state, the same state or another; acts share it; an accepted call takes one move of its act, and a refused call takes none |
-| kind | the name of one of these kinds |
+| act | an ability: what a call of it takes in, and what that call can keep and give back |
+| call | one act, taken one time, with its arguments; it can observe what lies outside it, and it can keep, as it came, what it was given and what it observed |
 
-## An app
+## The words made from the kinds
 
-- The **fold** reads the events of a log, in order. It calculates the state, the guards and the offers. It writes nothing back.
-- A **machine** is a set of acts and one fold. The acts come before the log: they say which calls an actor can make, and what a call can take in. The fold comes after the log.
-- A change of the acts changes only later calls. A change of the fold reads the same log in a new way.
-- A **program** is one version of a machine. Two programs can calculate two states from one log.
-- A **reply** is what a call gives back to its actor. A **row** is one part of a reply, and it states one fact.
-- A **representation** is a form in which an actor makes calls and gets replies, such as a command line.
-- An **app** is a machine and its representations, with the logs that its calls keep.
-- A **subject** is a thing that events name. The fold calculates one state for each subject. A move joins two states of one subject.
-- An accepted call changes the state of one subject only: the subject of its move. Its events can name other subjects, and their states stay the same.
+| # | Word | What it is | Made from |
+|---|---|---|---|
+| 1 | **actor** | the party that makes a call. The model cannot define it: a call carries its name, as given, and no call can prove that name | call |
+| 2 | **event** | one thing that a call keeps, as it came: what its actor gave, or what the call observed | call, actor |
+| 3 | **log** | the events that calls keep, in the order that they keep them. Each call works on one log, which its actor gives | call, event, actor |
+| 4 | **world** | all that a call can observe besides its arguments and its own log, such as the time, a file, the output of a tool, or another log | call, log |
+| 5 | **word** | a term with one sense. One place gives its sense, before any actor uses it | actor |
+| 6 | **world word** | a word that names a thing of the world. The model cannot define such a thing; it can only name it. Actor is the model's own world word | word, world, actor |
+| 7 | **state** | what is calculated from events: those of a log, or those of one call | event, log, call |
+| 8 | **subject** | a thing that events name. The state of a log has one part for each subject | event, state, log |
+| 9 | **guard** | a condition on a call and the state of its log, that blocks the call | call, state, log |
+| 10 | **refused**, **accepted** | a call that a guard blocks is refused; a call that no guard blocks is accepted | call, guard |
+| 11 | **move** | a pair of states of one subject: its state before one accepted call, and its state after it | state, subject, accepted, call |
+| 12 | **offer** | an act that one actor can take next on one log, because no guard would block the call | act, actor, log, guard, call |
+| 13 | **rule** | a statement that stays true after each call | call |
+| 14 | **fold** | the calculation that reads the events of a log, in order, and gives its state, its guards and its offers | event, log, state, guard, offer |
+| 15 | **machine** | a set of acts, with one fold | act, fold |
+| 16 | **program** | one version of a machine | machine |
+| 17 | **reply** | what a call gives back to its actor | call, actor |
+| 18 | **row** | one part of a reply, that says one fact | reply |
+| 19 | **view** | the reply of a call that keeps nothing | reply, call |
+| 20 | **representation** | a form in which an actor makes calls and reads replies, such as a command line | actor, call, reply |
+| 21 | **app** | a machine and its representations, with the logs that its calls keep | machine, representation, log, call |
+| 22 | **core** | the part of a program that calculates, as values, the events that a call keeps and its reply | program, event, call, reply |
+| 23 | **shell** | the part of a program that keeps the events that the core calculated, gives the reply, and ends | program, event, core, reply |
+| 24 | **crossing** | a sentence that links a word of one app to a word of another app | word, app |
+| 25 | **instruction** | text that an actor reads to take part in an app | actor, app |
 
-## Logs
+## Calls and logs
 
-- The actor of a call gives the log that the call works on. A call works on one log.
-- A call reads only its own log. An accepted call keeps events only in its own log.
+- A call reads only its own log and what it observes. An accepted call keeps events only in its own log.
 - Each log belongs to one app. Only the calls of that app keep events in it.
 - Each event that the guards, the offers or the state of a call depend on is in the log of that call.
 - One machine can work on many logs. Each log is a history of its own. No state of one log depends on another log.
-- What a call reads from another log, of its own app or of another app, it observes from the world.
 - The log up to one call is a log, and the fold reads it the same way.
 
 ## Calls and events
 
-- A guard that blocks a call refuses it. A call that no guard blocks is accepted.
 - A refused call keeps nothing. Its reply shows each guard that blocks it. A refusal that must be kept is kept as an event of an accepted call.
-- An act is an ability, and a call produces. An act with no call produces nothing. A call gives a reply, and it can keep events.
+- An accepted call takes one move. It changes the state of one subject only: the subject of its move. Its events can name other subjects, and their states stay the same.
+- An act says which moves its calls can take. Two acts can share a move.
+- An act is an ability, and a call produces. An act with no call produces nothing.
 - The app gives each kept event one name. A later call names an earlier event only by that name.
-- Each kept event names its program and the actor of its call. It holds what that actor gave, or what the call observed, as it came. So the log says who gave what.
+- Each kept event names its program and its actor. So the log says who gave what.
 - Each row that shows a state names its program.
 - A kept event never changes, and no call removes it.
 - What a call writes outside its log is part of its reply. A later call takes it only as what an actor gave.
-- A result that can differ when it is calculated again, such as the output of a tool or the time, is observed from the world. The call that first observes it keeps it as an event. Later calls read that event.
-- A call that keeps no event takes in only what can come again: its log and its arguments.
-- A call that takes in what cannot come again, such as who called or the time, keeps that part as an event, or its reply says that the part is lost.
-- A **view** is the reply of a call that keeps no event. It shows state.
+- A result that can differ when it is calculated again, such as the output of a tool or the time, is part of the world. The call that first observes it keeps it as an event. Later calls read that event.
+- A call that keeps nothing takes in only what can come again: its log and its arguments.
+- A call that takes in what cannot come again, such as who made it or the time, keeps that part as an event, or its reply says that the part is lost.
+
+## The program
+
+- A change of the acts changes only later calls. A change of the fold reads the same log in a new way.
+- Two programs can calculate two states from one log.
+- The core returns its events and its reply as values. The shell then keeps the events, gives the reply, and ends.
 
 ## The loop
 
-- The parts make one loop. An actor takes an offer as a call of an act. The call keeps events in its log. The fold calculates state from the log, and the state gives the next offers.
-- An app has a functional **core** and an imperative **shell**. The core returns the events and the reply of a call as values. The shell then writes the events, writes the reply, and exits.
+- An actor takes an offer as a call. The call keeps events in its log. The fold calculates state from the log, and the state gives the next offers.
+- An app holds the loop from a call to the next offers. The world closes it: an actor reads the reply and makes the next call.
 
 ## Words
 
-- A **word** is a term with one sense. One place gives its sense, before any actor uses the word.
-- The model's words are the kinds and the words in bold in this text. This text is the one place that gives their sense.
-- An app states its words through its own calls. The reply gives the model's words as this text gives them, and then each word of the app.
-- A **world word** names a thing that an event holds from the world, such as a folder, a commit or an exit code. The model cannot define the world. An app names each world word that it uses.
+- The model's words are the kinds and the words of the table. This text is the one place that gives their sense.
+- An app gives its words through its own calls. The reply gives the model's words as this text gives them, and then each word of the app.
 - A word of an app uses only the model's words, the app's earlier words, and world words.
-- No reply of an app uses a word that only another app states.
-- A **crossing** is a sentence that links a word of one app to a word of another app. It names both apps. The app that receives it keeps it as given. Only a name crosses: an event of one app reaches another app only by its name, as what an actor gave.
+- An app names each world word that it uses, such as a folder, a commit or an exit code.
+- No reply of an app uses a word that only another app gives.
+- A crossing names both apps. The app that receives it keeps it as given. Only a name crosses: an event of one app reaches another app only by its name, as what an actor gave.
 
 ## Actors and instructions
 
-- An **instruction** is text that an actor reads to take part in an app. Its writer states it. It holds only the actor's name, the call to start with, the names that the app states, the order of the calls, and how to make the content of a call.
+- An instruction holds only the actor's name, the call to start with, the names that the app gives, the order of the calls, and how to make the content of a call. Its writer gives it.
 - An instruction is no part of an app. What the actor makes enters the app only as the content of a call. The app keeps that content as given.
-- An instruction has two readers. An actor reads it when it acts. A person reads it to know what to do.
+- An instruction has two readers. An actor reads it when it makes calls. A person reads it to know what to do.
 - An instruction holds no fact of its app. Each fact that an actor needs is a row of a reply. Each word that an instruction names is a row of a reply of an app.
-- Each call that an actor may make is an offer. Each call that it may not make is blocked by a guard. An instruction names an offer by its act, and a reply of the app gives the exact call.
+- Each act that an actor may take is an offer. Each call that it may not make is blocked by a guard. An instruction names an offer by its act, and a reply of the app gives the exact call.
 - The app cannot prove a name, so the instruction gives the actor's name. The call carries that name.
 - Work that must give two actors the same result is a call of an app. No instruction spells it out.
 - Text that a later call or another actor reads is a view or an event of an app.
