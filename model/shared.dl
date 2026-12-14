@@ -26,7 +26,8 @@
 // the acts whose accepted calls the log keeps
 .decl keeps(a: Act)
 // what an accepted call shows: the facts of each relation that the machine outputs,
-// on the log that the call was judged on. A clause names its act with called.
+// on the log that the call was judged on. A clause names its act with called, and holds
+// only when the call is accepted().
 
 // ---- What every machine shares ----
 
@@ -46,6 +47,7 @@ blocked(a, "unread") :- act(a, _, _), event(_, _, s), !act(_, s, _).
 
 // the guards that block the call; every guard is judged, none comes first
 .decl refuses(guard: symbol)
+.output refuses
 refuses(g) :- called(a), blocked(a, g).
 // malformed: the call names no act, or gives another number of arguments than its act takes
 refuses("malformed") :- call(_, s), !act(_, s, _).
@@ -53,6 +55,7 @@ refuses("malformed") :- called(a), act(a, _, t), call(c, _), n = count : { arg(c
 
 // a call is accepted when no guard blocks it
 .decl accepted()
+.output accepted
 accepted() :- call(_, _), !refuses(_).
 
 // the call, kept by the shell as the next line of the log
@@ -60,21 +63,7 @@ accepted() :- call(_, _), !refuses(_).
 .output kept
 kept(n) :- accepted(), called(a), keeps(a), call(n, _).
 
-// an offer: an act that no guard would block on this log
+// an offer: an act that no guard would block on this log, given when no act is called
 .decl offer(name: symbol)
-offer(s) :- act(a, s, _), !blocked(a, _).
-
-// ---- The reply ----
-
-.decl row(section: number, i: number, text: symbol)
-.output row
-row(1, 0, cat("accepted ", s)) :- call(_, s), accepted().
-row(1, 0, cat("refused ", s)) :- call(_, s), refuses(_).
-row(2, 0, cat("guard ", g)) :- refuses(g).
-row(3, n, cat("event ", to_string(n), " ", s)) :- kept(n), call(n, s).
-row(5, 0, cat("offer ", s)) :- !call(_, _), offer(s).
-
-.decl exit(code: number)
-.output exit
-exit(0) :- accepted().
-exit(1) :- refuses(_).
+.output offer
+offer(s) :- !call(_, _), act(a, s, _), !blocked(a, _).

@@ -21,4 +21,4 @@ blocks($Unmark(), $Empty()) :- balance(0).
 // a call of count shows the balance as total
 .decl total(t: number)
 .output total
-total(t) :- called($Count()), balance(t).
+total(t) :- called($Count()), accepted(), balance(t).

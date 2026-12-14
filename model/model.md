@@ -15,14 +15,13 @@ model/run.sh <machine.dl> <log file> <actor> <act> [argument...]
 
 ```
 $ model/run.sh machines/tally.dl tally owner unmark more
-refused unmark
-guard empty
-guard malformed
+refuses empty
+refuses malformed
 offer count
 offer mark
 ```
 
-It needs Soufflé 2.5. Exit 0 means accepted, 1 refused, and 2 that the machine or its log could not be read.
+It needs Soufflé 2.5. It prints each fact of each relation that the call's evaluation outputs, as the relation's name and the fact's columns. Then it prints the facts of a second evaluation, on the log after the call and with no call, which give the offers. Exit 0 means `accepted`, 1 that it was not, and 2 that a word of the call holds a tab or a newline, or that the machine or its log could not be read.
 
 ## Reading `shared.dl`
 
@@ -30,7 +29,8 @@ It needs Soufflé 2.5. Exit 0 means accepted, 1 refused, and 2 that the machine 
 - A clause's body names what its head is made from.
 - An event is an accepted call, as it came: its actor, its act and its arguments. The log keeps the calls of each act that the machine `keeps`.
 - What an event means is derived by clauses. The log holds no other fact.
-- An accepted call shows the facts of each relation that its machine outputs (`.output`), on the log that the call was judged on.
+- The model ends at its relations: the `.input` relations that a call is given, and the `.output` relations that it gives. How a log is stored and how the facts are printed is how `run.sh` runs a machine, and no clause depends on it.
+- An accepted call shows the facts of each relation that its machine outputs (`.output`), on the log that the call was judged on. Each clause of such a relation holds only when the call is `accepted()`.
 - Each name must be declared. A name that is not declared stops the call.
 
 ## What the model only names

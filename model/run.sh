@@ -6,8 +6,8 @@
 #      both read by one awk text, to one evaluation of the machine.
 #   2. When the evaluation says to keep the call, it appends that line to the log.
 #   3. It evaluates the log after the call, with no call, for the offers.
-#   4. It prints the rows of both, with the facts that an accepted call shows,
-#      and ends with the exit code that the first gave.
+#   4. It prints each fact of each output of both evaluations, as "relation columns",
+#      and exits 0 when the first gave accepted, and 1 when it did not.
 # A log is lines, and only this shell appends to it: line n is event n, with its actor, act and arguments.
 # A word of the call that holds a tab or a newline, or an evaluation that gives an error or a warning,
 # stops the call: exit 2, and the log is not changed.
@@ -62,14 +62,12 @@ fi
 inputs "$work/after"
 evaluate "$work/after"
 
-# an accepted call shows the facts of each relation that the machine outputs
-shown() {
-  [ "$(cat "$work/call/exit.csv")" = 0 ] || return 0
-  for f in "$work/call"/*.csv; do
-    rel=$(basename "$f" .csv)
-    case $rel in kept|row|exit) continue;; esac
-    awk -v r="$rel" 'BEGIN { OFS = "\t" } { gsub(/\t/, " "); print 4, 0, r " " $0 }' "$f"
-  done
+# show <folder>: each fact of each output of one evaluation, as "relation columns"
+show() {
+  for f in "$1"/*.csv; do
+    awk -v r="$(basename "$f" .csv)" '{ gsub(/\t/, " "); print r ($0 == "()" ? "" : " " $0) }' "$f"
+  done | sort
 }
-{ cat "$work/call/row.csv"; shown; cat "$work/after/row.csv"; } | sort -t "$tab" -k1,1n -k2,2n -k3,3 | cut -f3
-exit "$(cat "$work/call/exit.csv")"
+show "$work/call"
+show "$work/after"
+[ -s "$work/call/accepted.csv" ]
