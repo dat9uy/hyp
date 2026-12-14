@@ -5,7 +5,7 @@ hyp v4 is in its bootstrap. Its model is written in Soufflé Datalog, and each m
 ## Where things are
 
 - `model/shared.dl` is the model: what every machine shares. A machine is a Soufflé source that includes it.
-- `machines/tally.dl` is the first machine.
+- `machines/tally.dl` is the first machine. `machines/tally-given.dl` derives `differ`: where the facts that an actor gives for a call differ from tally's. `machines/tally-calls/` holds the facts of `event`, `arg`, `call` and `actor` for four calls.
 - A session reads the handoff that the owner names, in `plans/handoffs/`. Git ignores `plans/`, so the handoffs are on the owner's computer only.
 - `skills/hyp-model-thinking` is the owner's design lens. The local agent `hyp-kongming` gives counsel through it.
 - The branch `v3` holds hyp v3, `v2` holds v2, and the tag `v1` holds v1. A builder of v4 reads none of them.

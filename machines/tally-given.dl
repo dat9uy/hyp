@@ -1,0 +1,23 @@
+// tally, with the facts that an actor gives for the same log and call.
+#include "tally.dl"
+
+.decl given_refuses(guard: symbol)
+.input given_refuses
+.decl given_accepted()
+.input given_accepted
+.decl given_kept(n: number)
+.input given_kept
+.decl given_total(t: number)
+.input given_total
+
+// where the facts of the machine and the given facts differ; neither is ranked
+.decl differ(relation: symbol, fact: symbol)
+.output differ
+differ("refuses", g) :- refuses(g), !given_refuses(g).
+differ("refuses", g) :- given_refuses(g), !refuses(g).
+differ("accepted", "") :- accepted(), !given_accepted().
+differ("accepted", "") :- given_accepted(), !accepted().
+differ("kept", to_string(n)) :- kept(n), !given_kept(n).
+differ("kept", to_string(n)) :- given_kept(n), !kept(n).
+differ("total", to_string(t)) :- total(t), !given_total(t).
+differ("total", to_string(t)) :- given_total(t), !total(t).
