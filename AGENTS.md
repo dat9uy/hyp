@@ -11,11 +11,10 @@ hyp v4 is in its bootstrap. The model is written in Soufflé Datalog, and each m
 
 ## The model holds for its own work
 
-hyp's own work is made of what the model declares: events, acts, guards and calls. This holds for each check, test or mechanism that an agent proposes, for a machine and for the model itself. Give a proposal in this order:
+hyp's own work is made of machines on `model/shared.dl`. This holds for each check, test or mechanism that an agent proposes, for a machine and for the model itself. Give a proposal in this order:
 
-1. **Events.** What a call keeps, as it came: what its actor gave, or what the call observed.
-2. **Acts.** For each act: the arguments its call takes, the guards that block it, the events that it keeps, and its reply.
-3. **Calls.** The calls in order, on one real case, with what each one keeps and replies.
+1. **The source.** What the machine declares and what its clauses give: its acts, guards and events, and `blocks`, `keeps` and `replies`.
+2. **The calls.** Calls through `model/run.sh`, in order, on one real case, with the replies that they gave when they ran.
 
 - Work that a reader must carry out from prose is an act or a guard that a machine lacks. Name it, and do not write the prose.
 - Name each part that no call can decide, such as whether two sentences say the same. It stays the owner's reading.
