@@ -86,6 +86,8 @@ This text gives the hyp model. It has three kinds: act, call and event. It makes
 - A guard refuses a word whose text uses a word that the log does not hold yet. A guard refuses a second word with a name that the log holds. The kinds come in one call, and their texts may name each other.
 - A call can withdraw a word. It keeps an event that names the event of that word. A guard refuses it while a later word or a sentence uses that word.
 - A call that closes the words is refused while a word is used by no sentence and no later word. Each such word has two offers: withdraw it, or give a sentence that uses it.
+- A call that closes the words is also refused while a word was given by an actor other than the closer, and the closer has not accepted it. Each such word has two offers: accept it, or withdraw it. A call that accepts a word keeps an event that names the event of that word.
+- Only one name may close the words of a log.
 - One machine keeps all words. It keeps one log for the model's words, and one log for the words of each machine, itself included. The same guards hold in each log.
 - A machine's log of words starts with the model's words, as observed from their log. A reply of a machine gives the model's words, and then its own words, as their logs hold them.
 - A word of a machine uses only the model's words, the machine's earlier words, and world words.
