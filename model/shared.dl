@@ -1,19 +1,30 @@
 // The hyp model, as Soufflé Datalog. Every machine includes this file.
 // A machine declares the types Act and Guard, and the relations under "What a machine gives".
 
-// ---- What the shell gives ----
+// ---- What a call is given ----
 
-// the log: each event is an accepted call, as it came; n is its line's place in the log
+// LOG, given as -M LOG=<folder>, is the folder of the log: one file of events, one of arguments.
+// The log is read from it, and the log after the call is written back to it.
+#define LOG_STR(x) #x
+#define LOG_PATH(x) LOG_STR(x)
+#define LOG_FILE(f) LOG_PATH(LOG/f)
+
+// the log: each event is an accepted call, as it came, with its number n
 .decl event(n: number, actor: symbol, act: symbol)
-.input event
+.input event(IO=file, filename=LOG_FILE(event.facts))
 // the arguments of each event, and of the call, in order
 .decl arg(n: number, i: number, value: symbol)
-.input arg
-// the call: its number (the place it would take in the log), its act, and its actor
+.input arg(IO=file, filename=LOG_FILE(arg.facts))
+// the words of the call, in order: 0 its actor, 1 its act, then its arguments
+.decl word(i: number, value: symbol)
+.input word
+
+// the call: its number (the place it would take in the log) and its act; and its actor
 .decl call(n: number, act: symbol)
-.input call
+call(c + 1, s) :- word(1, s), c = count : { event(_, _, _) }.
 .decl actor(name: symbol)
-.input actor
+actor(w) :- word(0, w).
+arg(n, i - 1, v) :- call(n, _), word(i, v), i >= 2.
 
 // ---- What a machine gives ----
 
@@ -42,7 +53,7 @@ read(n, w, a) :- event(n, w, s), act(a, s, _).
 // each guard that would block each act, on this log
 .decl blocked(a: Act, guard: symbol)
 blocked(a, n) :- blocks(a, g), guard(g, n).
-// unread: the log holds a call of an act that this program does not have
+// unread: the log holds a call of an act that this machine does not have
 blocked(a, "unread") :- act(a, _, _), event(_, _, s), !act(_, s, _).
 
 // the guards that block the call; every guard is judged, none comes first
@@ -58,10 +69,19 @@ refuses("malformed") :- called(a), act(a, _, t), call(c, _), n = count : { arg(c
 .output accepted
 accepted() :- call(_, _), !refuses(_).
 
-// the call, kept by the shell as the next line of the log
+// the call, when the log keeps it
 .decl kept(n: number)
 .output kept
 kept(n) :- accepted(), called(a), keeps(a), call(n, _).
+
+// the log after the call: its events and their arguments, with the kept call
+.decl logged(n: number, actor: symbol, act: symbol)
+.output logged(IO=file, filename=LOG_FILE(event.facts))
+logged(n, w, s) :- event(n, w, s).
+logged(n, w, s) :- kept(n), actor(w), call(n, s).
+.decl loggedarg(n: number, i: number, value: symbol)
+.output loggedarg(IO=file, filename=LOG_FILE(arg.facts))
+loggedarg(n, i, v) :- arg(n, i, v), logged(n, _, _).
 
 // an offer: an act that no guard would block on this log, given when no act is called
 .decl offer(name: symbol)

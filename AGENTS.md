@@ -4,7 +4,7 @@ hyp v4 is in its bootstrap. Its model is written in Soufflé Datalog, and each m
 
 ## Where things are
 
-- `model/shared.dl` is the model: what every machine shares. `model/run.sh` calls a machine, and needs Soufflé 2.5. `model/model.md` tells how to call a machine, and keeps only what no clause can say.
+- `model/shared.dl` is the model: what every machine shares, with the I/O of the log and of the call. A call is one evaluation of a machine by Soufflé 2.5. `model/model.md` tells how to call a machine, and keeps only what no clause can say.
 - Each machine is a source in `machines/` that includes `model/shared.dl`, such as `machines/tally.dl`. `machines/examiner.md` still gives examiner's words in prose, before its source.
 - A session reads the handoff that the owner names, in `plans/handoffs/`. Git ignores `plans/`, so the handoffs are on the owner's computer only.
 - `skills/hyp-model-thinking` is the owner's design lens. The local agent `hyp-kongming` gives counsel through it.
@@ -35,7 +35,7 @@ This file is held to the same rules. A name in it that the model does not declar
 
 ## Proof by edit
 
-- A name, a check, a test or a mechanism enters the model only by an edit of a copy of `model/shared.dl`, `model/run.sh` or a machine, with calls run on that copy through `model/run.sh`. A name that no clause can carry goes under "What the model only names" in a copy of `model/model.md`, with the call that carries it.
+- A name, a check, a test or a mechanism enters the model only by an edit of a copy of `model/shared.dl` or a machine, with calls run on that copy, as `model/model.md` gives them. A name that no clause can carry goes under "What the model only names" in a copy of `model/model.md`, with the call that carries it.
 - A proposal gives that edit, and its calls on one real case, with the output that they gave.
 - When no such edit can make a proposal, the model has a gap, the proposal does, or both. Name which.
 
