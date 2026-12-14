@@ -42,7 +42,7 @@ own. This page uses them only in quotes.
 - **A loop that hits its stop shows a fault of the prior.** Rethink the problem. Do
   not extend the loop.
 - **A count is a stop only when every try goes through it.** A fixed end in time is such a
-  count. A count of what the app records is not.
+  count. A count of what the machine records is not.
 - **Drop work that nothing the owner said asks for.** That narrows nothing the
   owner said. No actor drops a case that the owner's text names: it goes to the
   owner, or the loop stops.

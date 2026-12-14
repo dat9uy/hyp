@@ -2,25 +2,25 @@
 
 These lessons are behind "Map first", "The model holds for its own work" and
 "Signs that a design left the model" in SKILL.md. Most came from trials that
-moved an actor's prose into calls of the app. Each one gives what happened, what
+moved an actor's prose into calls of the machine. Each one gives what happened, what
 the owner said, and what it taught; text in quotes is what the owner wrote.
 
 ## A list of outside tools means the concept is outside the model
 
 - **What happened:** the owner asked that a reading of a reply must not drop
   its rows. Its trial gave the owner a list of options: which tools of the
-  platform may stand between the app and the reader.
-- **Owner said:** the app should not control which tool passes through it,
-  because cases must work across apps; the foundation must not list every tool.
-- **Taught:** a reading is a list of calls of the app, with nothing between.
-  The app already put each changing value in place. The hand-made filter was a
+  platform may stand between the machine and the reader.
+- **Owner said:** the machine should not control which tool passes through it,
+  because cases must work across machines; the foundation must not list every tool.
+- **Taught:** a reading is a list of calls of the machine, with nothing between.
+  The machine already put each changing value in place. The hand-made filter was a
   weaker copy.
 
 ## The place that gives a word settles its reach
 
 - **What happened:** the same trial asked which names in a sentence count as
   calls. The agent read it one way, and a variant read it another way.
-- **Taught:** the app had already given the sense of a call. An agent's reading
+- **Taught:** the machine had already given the sense of a call. An agent's reading
   decides no reach. The place that gives the word does, or the owner.
 
 ## Each part of a case maps onto a word of the model
@@ -30,14 +30,14 @@ the owner said, and what it taught; text in quotes is what the owner wrote.
 - **Taught:** the text of the case is given in a call; the inputs are what a
   call is given, or the world that it observes; a set-up and a reading are
   calls; a check is a comparison on a reply; the output of the comparison is a
-  reply. A set-up that fits none is a call that the app lacks.
+  reply. A set-up that fits none is a call that the machine lacks.
 
-## A change in place leaves the prose that the app does not give
+## A change in place leaves the prose that the machine does not give
 
-- **What happened:** a change put a whole trial into one read of the app. It
+- **What happened:** a change put a whole trial into one read of the machine. It
   removed no sentence of the instruction.
 - **Taught:** the agent that made the change was right: a sentence is needless
-  only when the app gives it. The read lacked some cases, so their prose stayed.
+  only when the machine gives it. The read lacked some cases, so their prose stayed.
   Name each missing call to the owner before you expect the prose to go.
 
 ## More prose is the cost of a missing call
@@ -45,7 +45,7 @@ the owner said, and what it taught; text in quotes is what the owner wrote.
 - **What happened:** each fault of a trial added a sentence to the instruction,
   and it grew.
 - **Taught:** work that must give two actors the same result is a call of the
-  app. A sentence added after each fault shows a guard or a call that the app
+  machine. A sentence added after each fault shows a guard or a call that the machine
   lacks.
 
 ## Check every case at once
@@ -65,7 +65,7 @@ the owner said, and what it taught; text in quotes is what the owner wrote.
 
 ## Keep the sense of a word
 
-- **What happened:** a page used a word of the app for another thing.
+- **What happened:** a page used a word of the machine for another thing.
 - **Taught:** a word keeps the sense that its place gives it; the page took
   another word.
 
@@ -104,6 +104,6 @@ the owner said, and what it taught; text in quotes is what the owner wrote.
 - **Owner said:** "if you want to test, you need to tell me how to build that
   test from (act, call, event) only, first is how you plan to have event for
   word, then what the test able to do (act) and how is it execute (call)".
-- **Taught:** hyp's own work is made of the same kinds as its apps. Give each
+- **Taught:** hyp's own work is made of the same kinds as its machines. Give each
   check as its events, then its acts and guards, then its calls on one real
   case. Name each part that no call can decide.

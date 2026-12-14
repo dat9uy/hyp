@@ -1,6 +1,6 @@
 ---
 name: hyp-model-thinking
-description: "The model as a design philosophy, for two jobs. Read a design: map each thing of it onto a word of the model, find the signs that it left the model, and read its loop as prior, evidence, update, miss and stop. Consult the owner: restate the problem in the model's words with no mechanism, weigh each tension at full strength, ground the answer in the owner's decisions and fetched sources, give each check in the kinds (its events, its acts, then its calls), and list the decisions it confirms, sharpens or reverses. Use before a new concept, act, word or list of cases enters a design; when an option lists things outside the app; when an instruction grows to carry work; when a design proposes a check, a test or a mechanism; when the owner asks for the model lens or the Bayes lens, asks a design question or raises a tension. Not for statistics."
+description: "The model as a design philosophy, for two jobs. Read a design: map each thing of it onto a word of the model, find the signs that it left the model, and read its loop as prior, evidence, update, miss and stop. Consult the owner: restate the problem in the model's words with no mechanism, weigh each tension at full strength, ground the answer in the owner's decisions and fetched sources, give each check in the kinds (its events, its acts, then its calls), and list the decisions it confirms, sharpens or reverses. Use before a new concept, act, word or list of cases enters a design; when an option lists things outside the machine; when an instruction grows to carry work; when a design proposes a check, a test or a mechanism; when the owner asks for the model lens or the Bayes lens, asks a design question or raises a tension. Not for statistics."
 metadata:
   version: 4.0.0
 ---
@@ -8,9 +8,9 @@ metadata:
 # Model thinking
 
 The model is the prior. The model text gives three kinds, act, call and event, and
-makes every other word of the model from them, in order. Each app gives its own
+makes every other word of the model from them, in order. Each machine gives its own
 words through its own calls, made from the model's words and its own earlier
-words. Read each word where the model text or its app gives it, and copy none. The
+words. Read each word where the model text or its machine gives it, and copy none. The
 owner's decisions sharpen this prior.
 
 So a design question starts from the model's words, not from the current design,
@@ -34,7 +34,7 @@ The lens is qualitative. It computes no probability and never claims one.
 ## When to use
 
 - A design adds a concept, an act, a word or a list of cases.
-- An option lists things that live outside the app.
+- An option lists things that live outside the machine.
 - An instruction grows to carry work that an actor must do.
 - A design proposes a check, a test or a mechanism.
 - The owner asks for the model lens or the Bayes lens, asks a design question, or
@@ -47,17 +47,17 @@ The lens is qualitative. It computes no probability and never claims one.
 1. List each thing of the problem: each noun, each part, each piece of work that
    an actor does.
 2. Give each one a line of the map: the thing, the word of the model or of its
-   app, and why. Use each word in the sense that its place gives it.
+   machine, and why. Use each word in the sense that its place gives it.
 3. For a thing that no word fits, look in these places, in this order:
-   - **The app already does it**, in another place. A second copy drifts from the
+   - **The machine already does it**, in another place. A second copy drifts from the
      first, and it is often weaker.
    - **It is an instruction of an actor.** The model text says what an
-     instruction holds. What the actor makes enters the app only as the content
+     instruction holds. What the actor makes enters the machine only as the content
      of a call.
    - **It is what a call is given, or the world that a call observes**, such as
      the time, a file or another log.
    - **It is work that must give two actors the same result.** Then it is a call
-     that the app lacks, never prose.
+     that the machine lacks, never prose.
 4. Only a thing that fits none of these is a new concept. Give it to the owner as
    an open question, with the four places that it does not fit.
 5. A word keeps the sense that its place gives it. A word that has come to hold
@@ -67,8 +67,8 @@ The lens is qualitative. It computes no probability and never claims one.
 
 ## The model holds for its own work
 
-hyp's own work is made of the same kinds as its apps. A check, a test or a
-mechanism that a design proposes, for an app, for the model text or for the words
+hyp's own work is made of the same kinds as its machines. A check, a test or a
+mechanism that a design proposes, for a machine, for the model text or for the words
 themselves, is given in the kinds, in this order:
 
 1. **Events.** What a call keeps, as it came: what its actor gave, or what the
@@ -87,14 +87,14 @@ themselves, is given in the kinds, in this order:
 
 | Sign | What it shows |
 |---|---|
-| An option lists things outside the app, such as tools of the platform | The concept lives outside the model. Find its word; the list then has nothing to list |
+| An option lists things outside the machine, such as tools of the platform | The concept lives outside the model. Find its word; the list then has nothing to list |
 | An agent's reading decides how far a word reaches | The place that gives the word decides it, or the owner does; never the reading |
-| A mechanism copies what the app already does, weaker | Use what the app does |
-| An instruction grows to carry work, or a sentence joins it after each fault | A call or a guard that the app lacks. More prose is the cost of that gap |
-| A sentence of an instruction says what a reply of the app says | The sentence is needless. Remove it |
-| A change is in place, and the instruction it should replace stays | The app does not give all of it. Name each call that is still missing |
+| A mechanism copies what the machine already does, weaker | Use what the machine does |
+| An instruction grows to carry work, or a sentence joins it after each fault | A call or a guard that the machine lacks. More prose is the cost of that gap |
+| A sentence of an instruction says what a reply of the machine says | The sentence is needless. Remove it |
+| A change is in place, and the instruction it should replace stays | The machine does not give all of it. Name each call that is still missing |
 | Faults are found one at a time, by the owner | All guards judge a call at once, and its reply shows each guard that blocks it. Check every case at once |
-| A name collides with a word of the model or of an app | A hidden link. Reuse that word, or use another |
+| A name collides with a word of the model or of a machine | A hidden link. Reuse that word, or use another |
 | A check is given in prose, or in words that are not yet made | Give it as events, acts and calls, in made words |
 
 ## The loop as Bayes reads it
@@ -181,7 +181,7 @@ shape is in `references/consult-shape.md`; read it before you write one.
 
 ## Done when
 
-- The map gives each thing of the problem a word of the model or of its app, in
+- The map gives each thing of the problem a word of the model or of its machine, in
   the sense of its place, or names it as an open question with the four places
   that it does not fit.
 - No new concept, act or word is proposed while a word that is made carries it.
