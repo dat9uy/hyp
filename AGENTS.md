@@ -21,6 +21,7 @@ hyp's own work is made of machines on `model/shared.dl`. This holds for each che
 - Use only the names that `model/shared.dl` and a machine declare. A plain word that does the job of a declared name hides that name. Use the name.
 - A proposal, a default or a question to the owner uses only names that are already declared. Declare a name first, then use it.
 - Each definition given to the owner is made only from names that `model/shared.dl` and a machine declare, and from definitions given before it. Define each other word that it uses first, in the same way. For example, "a pin is a question asked of a try, with the answer seen" needs "try", "question" and "answer" defined before it.
+- When a definition is hard to build from declared names, the model has a gap, the definition is not built strictly, or both. Say which, and name the missing piece, before using the definition.
 
 ## Rules
 
