@@ -1,6 +1,6 @@
 # hyp
 
-hyp v4 is in its bootstrap. Its model is written first, then the words of each machine in the model's terms, and then the code.
+hyp v4 is in its bootstrap. Its model is written in Soufflé Datalog, in `model/shared.dl`, and each machine is a Soufflé source on it, in `machines/`.
 
 ## Status
 
