@@ -1,6 +1,6 @@
 # The hyp model
 
-This text gives the hyp model. It has three kinds: act, call and event. It makes every other word from them, in order. No app owns this text. Each app makes its words from it.
+This text gives the hyp model. It has three kinds: act, call and event. It makes every other word from them, in order. No machine owns this text. Each machine makes its words from it.
 
 ## How to read it
 
@@ -34,22 +34,20 @@ This text gives the hyp model. It has three kinds: act, call and event. It makes
 | 11 | **offer** | an act that one actor can take next on one log, because no guard would block the call | act, actor, log, guard, call |
 | 12 | **rule** | a statement that stays true after each call | call |
 | 13 | **fold** | the calculation that reads the events of a log, in order, and gives its state, its guards and its offers | event, log, state, guard, offer |
-| 14 | **machine** | a set of acts, with one fold | act, fold |
+| 14 | **machine** | a set of acts, with one fold, under one name | act, fold |
 | 15 | **program** | one version of a machine | machine |
 | 16 | **reply** | what a call gives back to its actor | call, actor |
 | 17 | **row** | one part of a reply, that says one fact | reply |
 | 18 | **view** | the reply of a call that keeps nothing | reply, call |
-| 19 | **representation** | a form in which an actor makes calls and reads replies, such as a command line | actor, call, reply |
-| 20 | **app** | a machine and its representations, with the logs that its calls keep | machine, representation, log, call |
-| 21 | **core** | the part of a program that calculates, as values, the events that a call keeps and its reply | program, event, call, reply |
-| 22 | **shell** | the part of a program that keeps the events that the core calculated, gives the reply, and ends | program, event, core, reply |
-| 23 | **crossing** | a sentence that links a word of one app to a word of another app | word, app |
-| 24 | **instruction** | text that an actor reads to take part in an app | actor, app |
+| 19 | **core** | the part of a program that calculates, as values, the events that a call keeps and its reply | program, event, call, reply |
+| 20 | **shell** | the part of a program that keeps the events that the core calculated, gives the reply, and ends | program, event, core, reply |
+| 21 | **crossing** | a sentence that links a word of one machine to a word of another machine | word, machine |
+| 22 | **instruction** | text that an actor reads to make calls of a machine | actor, call, machine |
 
 ## Calls and logs
 
 - A call reads only its own log and what it observes. An accepted call keeps events only in its own log.
-- Each log belongs to one app. Only the calls of that app keep events in it.
+- Each log belongs to one machine. A guard blocks a call when its log holds an event of another machine.
 - Each event that the guards, the offers or the state of a call depend on is in the log of that call.
 - One machine can work on many logs. Each log is a history of its own. No state of one log depends on another log.
 - The log up to one call is a log, and the fold reads it the same way.
@@ -60,7 +58,7 @@ This text gives the hyp model. It has three kinds: act, call and event. It makes
 - An accepted call takes one move. It changes the state of one subject only: the subject of its move. Its events can name other subjects, and their states stay the same.
 - An act says which moves its calls can take. Two acts can share a move.
 - An act is an ability, and a call produces. An act with no call produces nothing.
-- The app gives each kept event one name. A later call names an earlier event only by that name.
+- The call that keeps an event gives it one name. A later call names an earlier event only by that name.
 - Each kept event names its program and its actor. So the log says who gave what.
 - Each row that shows a state names its program.
 - A kept event never changes, and no call removes it.
@@ -73,29 +71,30 @@ This text gives the hyp model. It has three kinds: act, call and event. It makes
 
 - A change of the acts changes only later calls. A change of the fold reads the same log in a new way.
 - Two programs can calculate two states from one log.
+- A machine keeps its name when its acts or its fold change. Each program names its machine.
 - The core returns its events and its reply as values. The shell then keeps the events, gives the reply, and ends.
 
 ## The loop
 
 - An actor takes an offer as a call. The call keeps events in its log. The fold calculates state from the log, and the state gives the next offers.
-- An app holds the loop from a call to the next offers. The world closes it: an actor reads the reply and makes the next call.
+- A machine holds the loop from a call to the next offers. The world closes it: an actor reads the reply and makes the next call.
 
 ## Words
 
 - The model's words are the kinds and the words of the table. This text is the one place that gives their sense.
-- An app gives its words through its own calls. The reply gives the model's words as this text gives them, and then each word of the app.
-- A word of an app uses only the model's words, the app's earlier words, and world words.
-- An app names each world word that it uses, such as a folder, a commit or an exit code.
-- No reply of an app uses a word that only another app gives.
-- A crossing names both apps. The app that receives it keeps it as given. Only a name crosses: an event of one app reaches another app only by its name, as what an actor gave.
+- A machine gives its words through its own calls. The reply gives the model's words as this text gives them, and then each word of the machine.
+- A word of a machine uses only the model's words, the machine's earlier words, and world words.
+- A machine names each world word that it uses, such as a folder, a commit or an exit code.
+- No reply of a machine uses a word that only another machine gives.
+- A crossing names both machines. A call of the machine that receives it keeps it as an event, as it came. Only a name crosses: an event of one machine reaches another machine only by its name, as what an actor gave.
 
 ## Actors and instructions
 
-- An instruction holds only the actor's name, the call to start with, the names that the app gives, the order of the calls, and how to make the content of a call. Its writer gives it.
-- An instruction is no part of an app. What the actor makes enters the app only as the content of a call. The app keeps that content as given.
+- An instruction holds only the actor's name, the call to start with, the names that the machine gives, the order of the calls, and how to make the content of a call. Its writer gives it.
+- An instruction is no part of a machine. What the actor makes enters the machine only as the content of a call. The call keeps that content as an event, as it came.
 - An instruction has two readers. An actor reads it when it makes calls. A person reads it to know what to do.
-- An instruction holds no fact of its app. Each fact that an actor needs is a row of a reply. Each word that an instruction names is a row of a reply of an app.
-- Each act that an actor may take is an offer. Each call that it may not make is blocked by a guard. An instruction names an offer by its act, and a reply of the app gives the exact call.
-- The app cannot prove a name, so the instruction gives the actor's name. The call carries that name.
-- Work that must give two actors the same result is a call of an app. No instruction spells it out.
-- Text that a later call or another actor reads is a view or an event of an app.
+- An instruction holds no fact of its machine. Each fact that an actor needs is a row of a reply. Each word that an instruction names is a row of a reply of a machine.
+- Each act that an actor may take is an offer. Each call that it may not make is blocked by a guard. An instruction names an offer by its act, and a reply of the machine gives the exact call.
+- No call can prove a name, so the instruction gives the actor's name. The call carries that name.
+- Work that must give two actors the same result is a call of a machine. No instruction spells it out.
+- Text that a later call or another actor reads is a view or an event of a machine.
