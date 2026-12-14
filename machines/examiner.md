@@ -1,74 +1,73 @@
 # The words of examiner
 
-This text gives the words of the machine examiner. Examiner runs examples on a program, and gives pass or fail for each example. It treats every machine alike, itself included. This text is a view of examiner's log of its own words.
+This text gives the words of the machine examiner. Examiner runs examples on a program, and gives pass or fail for each example. It treats every machine alike, itself included. Each row and each sentence below is what examiner's log of words will keep, once an actor gives it.
 
-That log starts with the model's words, as observed from their log. `model/model.md` shows them, and this text copies none of them. Examiner's own words and sentences come after them, in order.
-
-An agent gave each word and each sentence of this text. The owner reads them next.
+That log will start with the model's words, as observed from their log. `model/model.md` gives them, and this text does not repeat them.
 
 ## How to read it
 
 - The model's words keep the sense that `model/model.md` gives them.
-- Each row of the table makes one word of examiner. Its sense uses only the model's words, the words above it, world words and plain English. "Made from" names each of those words.
-- A row whose "Made from" names world word gives a world word.
-- The rows come in this order: the world words, the example, the acts with the states that a run gives, and the guards.
+- Each row of the table makes one word of examiner. Its text uses only the model's words, the words above it and plain English. "Made from" names each of those words that the text uses.
+- When a word is a sort of a word of the model, its text starts with that word: a world word, an act, a state or a guard.
 - The sentences after the table use only the model's words, the words of the table and plain English.
 
 ## The words of examiner
 
 | # | Word | What it is | Made from |
 |---|---|---|---|
-| 1 | **folder** | a place on a computer that holds bytes under names, and other folders | world word |
-| 2 | **file** | bytes under a name, in a folder | world word, folder |
-| 3 | **process** | one start of a file on a computer, and what it does until it ends | world word, file |
-| 4 | **setting** | a name with a value that a process is given when it starts, such as PATH or HOME | world word, process |
-| 5 | **input** | the bytes that a process reads from its standard input | world word, process |
-| 6 | **output** | the bytes that a process writes to its standard output | world word, process |
-| 7 | **error output** | the bytes that a process writes to its standard error | world word, process |
-| 8 | **exit code** | the number that a process gives when it ends | world word, process |
-| 9 | **digest** | a value calculated from the names and the bytes of the files in a folder. The same files give the same digest, wherever the folder is | world word, file, folder |
-| 10 | **example** | a name, the name of a machine, the files that the folder of its processes holds before they start, and calls of that machine in order. Each file comes with its name, its bytes, and whether it can be started. For each call, the example gives the arguments and the input of a process, and the reply that the call must give: an exit code, an output and an error output | machine, file, folder, process, call, input, reply, exit code, output, error output |
+| 1 | **folder** | a world word: a place on a computer that contains bytes under names, and other folders | world word |
+| 2 | **file** | a world word: bytes under a name, in a folder | world word, folder |
+| 3 | **process** | a world word: one start of a file on a computer, and what it does until it ends | world word, file |
+| 4 | **setting** | a world word: a name with a value that a process is given when it starts, such as PATH or HOME | world word, process |
+| 5 | **standard input** | a world word: the stream from which a process reads the bytes that its start gives it | world word, process |
+| 6 | **standard output** | a world word: the stream to which a process writes bytes for the one that started it | world word, process |
+| 7 | **standard error** | a world word: a second stream to which a process writes bytes, apart from its standard output | world word, process, standard output |
+| 8 | **exit code** | a world word: the number that a process gives when it ends | world word, process |
+| 9 | **digest** | a world word: a value that names the files of a folder, wherever the folder is. It is the SHA-256 of these bytes, in lowercase hex: for each file, in the order of the bytes of its name, its name from the folder, a zero byte, 1 if it can be started or else 0, a zero byte, its length in bytes as a decimal number, a zero byte, and its bytes | world word, file, folder |
+| 10 | **example** | a name, the files that the folder of its processes contains before they start, and calls of a machine in order. Each file comes with its name, its bytes, and whether it can be started. For each call, the example gives the arguments and the standard input of a process, and the reply that the call must give: an exit code, a standard output and a standard error | file, folder, process, call, machine, standard input, reply, exit code, standard output, standard error |
 | 11 | **expected reply** | the reply that an example gives for one of its calls | reply, example, call |
-| 12 | **slot** | a mark in an expected reply that stands for the name of a program | expected reply, program |
-| 13 | **pose** | an act. Its call gives one example, and keeps it as an event, as it came | act, call, example, event |
-| 14 | **run** | an act. Its call takes in the names of one or more examples, and a program: its folder, the file in it to start, its name and the name of its machine. It copies that folder to a new folder, and observes the digest of the copy. For each example, it makes one more new folder and puts the example's files in it. For each call of the example, in order, it starts the file of the copy as a process, in that folder, with the call's arguments and input, and with no setting. It observes the exit code, the output and the error output of each process. It keeps the digest and each reply that it observed as events, as they came | act, call, example, program, folder, file, machine, digest, process, input, setting, exit code, output, error output, reply, event |
-| 15 | **pass** | the state of an example on a program after a run, when each of its processes gave its expected reply, byte for byte, once the run has put the program's name in place of each slot | state, example, program, run, process, expected reply, slot |
-| 16 | **fail** | the state of an example on a program after a run, when it does not pass. A file that does not start gives fail | state, example, program, run, pass, file |
-| 17 | **retire** | an act. Its call names an example, and keeps an event that names it. No later run runs that example | act, call, example, event, run |
-| 18 | **report** | an act whose calls keep nothing. Its call replies, for its log, each example with its actor and its retire, if it has one. Then it replies each run, with its program's name and digest, and the state of each example that it ran. For an example that fails, it also replies each call whose reply differs from its expected reply, with both replies | act, call, reply, log, example, actor, retire, run, program, digest, state, fail, expected reply |
-| 19 | **glossary** | an act whose calls keep nothing. Its call replies the model's words, and then examiner's words, each as its log of words holds it | act, call, reply, word, log |
-| 20 | **malformed** | a guard: the call lacks a part that its act takes in, or holds a part that its act does not take in | guard, call, act |
-| 21 | **other machine** | a guard: the log of the call holds an event whose program is a program of another machine | guard, log, call, event, program, machine |
-| 22 | **same name** | a guard: the log holds an example with the name of the example that the call gives, and has not retired it | guard, log, example, call, retire |
-| 23 | **no example** | a guard: the call names an example that its log does not hold, or one that the log has retired | guard, call, example, log, retire |
-| 24 | **wrong machine** | a guard: an example that the call names is for a machine other than the program's machine | guard, example, call, machine, program |
-| 25 | **no folder** | a guard: no folder is where the call says the program is | guard, folder, call, program |
+| 12 | **placeholder** | a mark in an expected reply that stands for the name of a program | expected reply, program |
+| 13 | **pose** | an act. Its call gives one example. It keeps the example as an event, as it came, and replies the number of that event | act, call, example, event, reply |
+| 14 | **run** | an act. Its call names the events of one or more examples that a pose kept, and gives a program: its folder, the file in it to start, and its name. It copies that folder to a new folder, and observes the digest of the copy; when no folder is at that place, the copy is empty. For each example, it makes one more new folder and puts the example's files in it. For each call of the example, in order, it starts the file of the copy as a process, in that folder, with the call's arguments and standard input, and with no setting. It observes the exit code, the standard output and the standard error of each process. It keeps what it was given, the digest, and each reply that it observed, as events, as they came. It replies the state that it gives each example, and each call whose reply differs from its expected reply, with both replies | act, call, event, example, pose, program, folder, file, digest, process, standard input, setting, exit code, standard output, standard error, reply, state, expected reply |
+| 15 | **pass** | a state: the state that a run gives an example on a program when each call of the example gave its expected reply, byte for byte, once the run has put the program's name in the place of each placeholder | state, run, example, program, call, expected reply, placeholder |
+| 16 | **fail** | a state: the state that a run gives an example on a program when it does not give pass. A file that does not start, or that is not there, gives fail | state, run, example, program, pass, file |
+| 17 | **report** | an act whose calls keep nothing. Its call replies each example of its log, with its event and its actor. Then it replies each run, with its event, the program of that event, the name and digest of the program that it started, and the state that it gave each example. For each fail, it also replies each call whose reply differs from its expected reply, with both replies. Last, it replies the state of each program that a run started | act, call, reply, example, log, event, actor, run, program, digest, state, fail, expected reply |
+| 18 | **glossary** | an act whose calls keep nothing. Its call replies the words that its program holds: the model's words, and then the words of its machine | act, call, reply, word, program, machine |
+| 19 | **malformed** | a guard: the call lacks a part that its act takes in, or has a part that its act does not take in | guard, call, act |
+| 20 | **foreign** | a guard: the log of the call keeps an event whose program is a program of another machine | guard, log, call, event, program, machine |
+| 21 | **taken** | a guard: the log of the call keeps an example with the name of the example that the call gives | guard, log, call, example |
+| 22 | **unknown** | a guard: the call names an event that is no example of its log | guard, call, event, example, log |
 
 ## Calls and logs
 
 - Each call of examiner takes in a folder, the name of its log and the name of its actor, as the actor gives them. Examiner keeps its logs in that folder.
-- Only a call of run reads more of the computer: the program's folder, and the folders that the run makes.
-- The call that keeps an event names it by its number in its log, from 1.
-- An accepted call of pose or retire changes the state of one subject: its example. An accepted call of run changes the state of one subject: its program, named by its digest.
+- Examiner keeps the examples of each machine, and their runs, in a log that has that machine's name.
+- Only a call of run reads more of the computer: the folder of its program, and the folders that it makes.
+- The call that keeps an event gives it its number in its log, from 1. A later call names the event by that number.
 - A run keeps the digest of its program, and not its files. Its reply says that the files are not kept.
 - Each reply of examiner ends with the offers of its actor on its log.
 
+## Moves
+
+- An accepted call of pose changes the state of one subject: its example. It adds the example to its log.
+- An accepted call of run changes the state of one subject: its program, named by its digest and the file that it starts. It adds the state that it gives each example to the state of that program.
+- In the state of a program, an example that runs tried on it has pass when each of those runs gave pass, and fail when one of them gave fail.
+
 ## Acts and their guards
 
-- A call of pose can be blocked by malformed, other machine and same name.
-- A call of retire can be blocked by malformed, other machine and no example.
-- A call of run can be blocked by malformed, other machine, no example, wrong machine and no folder.
-- A call of report can be blocked by malformed and other machine.
+- A call of pose can be blocked by malformed, foreign and taken.
+- A call of run can be blocked by malformed, foreign and unknown.
+- A call of report can be blocked by malformed and foreign.
 - A call of glossary can be blocked by malformed.
 
 ## Every machine alike
 
 - No word of examiner names a machine, or a tool that one machine uses.
-- A run gives each process only what its example and its program give.
-- An example holds calls of a machine as an actor gave them. Examiner keeps them as they came, and does not read them as its own words.
-- A reply that holds what a process gave quotes its bytes as they came.
-- Examiner runs its own examples as it runs those of any other machine.
+- An example has calls of a machine as an actor gave them. Examiner keeps them as they came, and does not read them as its own words.
+- A reply that has what a process gave quotes its bytes as they came.
+- Examiner runs its own examples as it runs the examples of each machine.
 
 ## What no call decides
 
 - No call decides whether an expected reply is right. A run decides only whether a process gave it.
+- A run gives each process the arguments and the standard input of its call, the files of its example, and no setting. No call of examiner observes what else a process reads of the computer, such as the time or another file.

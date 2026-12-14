@@ -1,64 +1,65 @@
 # The words of lexicon
 
-This text gives the words of the machine lexicon. Lexicon keeps all words: one log for the model's words, and one log for the words of each machine, its own included. This text is a view of lexicon's log of its own words.
+This text gives the words of the machine lexicon. Lexicon keeps all words: one log for the model's words, and one log for the words of each machine, its own included. Each row and each sentence below is what lexicon's log of its own words will keep, once an actor gives it.
 
-That log starts with the model's words, as observed from their log. `model/model.md` shows them, and this text copies none of them. Lexicon's own words and sentences come after them, in order.
-
-An agent gave each word and each sentence of this text. The owner reads them next.
+That log will start with the model's words, as observed from their log. `model/model.md` gives them, and this text does not repeat them.
 
 ## How to read it
 
 - The model's words keep the sense that `model/model.md` gives them.
-- Each row of the table makes one word of lexicon. Its sense uses only the model's words, the words above it, world words and plain English. "Made from" names each of those words.
-- A row whose "Made from" names world word gives a world word.
-- The rows come in this order: a world word, what a call keeps, the model log, the acts, the closer, the view, and the guards.
+- Each row of the table makes one word of lexicon. Its text uses only the model's words, the words above it and plain English. "Made from" names each of those words that the text uses.
+- When a word is a sort of a word of the model, its text starts with that word: a world word, an act or a guard.
 - The sentences after the table use only the model's words, the words of the table and plain English.
 
 ## The words of lexicon
 
 | # | Word | What it is | Made from |
 |---|---|---|---|
-| 1 | **folder** | a place on a computer that holds bytes under names, and other folders | world word |
-| 2 | **sentence** | text in a log of words that has no name and says one fact. A call keeps each sentence as an event, as it came, as it keeps a word | log, word, call, event |
+| 1 | **folder** | a world word: a place on a computer that contains bytes under names, and other folders | world word |
+| 2 | **sentence** | text in a log of words that has no name. A call keeps each sentence as an event, as it came, as it keeps a word | log, word, call, event |
 | 3 | **section** | a title that a call gives with a sentence. A view gives the sentences of one section together, in the order of their log | sentence, call, view, log |
 | 4 | **made from** | the words that the text of a word or a sentence uses, as the actor that gives it names them | word, sentence, actor |
 | 5 | **model log** | the log in which lexicon keeps the model's words. Its name is `model` | log, word |
-| 6 | **propose** | an act. Its call gives one or more words and sentences, in order: each word with its name, its text and its made from, and each sentence with its text, its made from and its section. It keeps each one as an event, as it came | act, call, word, sentence, made from, section, event |
-| 7 | **withdraw** | an act. Its call names the events of one or more words or sentences that a propose kept. It keeps an event that names each of them. The log then no longer holds those words and sentences | act, call, event, word, sentence, propose, log |
-| 8 | **endorse** | an act. Its call names the events of one or more words or sentences that a propose of another actor kept. It keeps an event that names each of them | act, call, event, word, sentence, propose, actor |
-| 9 | **close** | an act. Its call keeps one event, which names each word and sentence that its log holds at that event | act, call, event, word, sentence, log |
-| 10 | **adopt** | an act. Its call works on the log of a machine's words. It observes the model log, and keeps one event that holds the words that the last close of the model log names, as observed | act, call, log, machine, word, model log, close, event |
-| 11 | **closer** | the actor of the first close of a log | actor, close, log |
-| 12 | **list** | an act whose calls keep nothing. Its call replies the words of its log. In the log of a machine's words, the model's words come first, as the log's last adopt holds them. Then come each word and sentence that a propose of the log kept, in order, each with its event, its actor, its program, its made from, and the events that endorse or withdraw it. Then come the log's closer and its last close | act, call, reply, word, log, machine, adopt, sentence, propose, event, actor, program, made from, endorse, withdraw, closer, close |
-| 13 | **malformed** | a guard: the call lacks a part that its act takes in, or holds a part that its act does not take in | guard, call, act |
-| 14 | **other machine** | a guard: the log of the call holds an event whose program is a program of another machine | guard, log, call, event, program, machine |
-| 15 | **wrong log** | a guard: a call of adopt works on the model log, or a call of propose works on the log of a machine's words while that log has no adopt | guard, call, adopt, model log, propose, log, machine, word |
-| 16 | **unmade** | a guard: after the call, a word or a sentence that its log holds would be made from a word that the log does not hold, or from a later word of the log that is not a word of the model. Only the first call on an empty model log may give words that are made from each other | guard, call, word, sentence, log, made from, model log |
-| 17 | **taken name** | a guard: after the call, its log would hold two words with one name | guard, call, log, word |
-| 18 | **not held** | a guard: the call names an event that is no word or sentence that a propose of its log kept and that the log still holds | guard, call, event, word, sentence, propose, log |
-| 19 | **needless** | a guard: the actor of a call of endorse gave the word or sentence that the call names, or has endorsed it already | guard, actor, call, endorse, word, sentence |
-| 20 | **not the closer** | a guard: the log of the call has a closer, and the call's actor is another actor | guard, log, call, closer, actor |
-| 21 | **unused** | a guard: a word that a propose of the log kept, and that the log holds, is in the made from of no word and no sentence that the log holds | guard, word, propose, log, made from, sentence |
-| 22 | **unendorsed** | a guard: a word or a sentence that a propose of the log kept, and that the log holds, was given by an actor other than the call's actor, and the call's actor has not endorsed it | guard, word, sentence, propose, log, actor, call, endorse |
-| 23 | **nothing to close** | a guard: no call of propose, withdraw or adopt came after the last close of the log, or the log has no such call | guard, call, propose, withdraw, adopt, close, log |
-| 24 | **nothing to adopt** | a guard: the model log has no close, or none after the one that the log's last adopt observed | guard, model log, close, log, adopt |
+| 6 | **propose** | an act. Its call gives one or more words and sentences, in order: each word with its name, its text and its made from, and each sentence with its text, its made from and its section. It keeps each one as an event, as it came, and replies the number of each event | act, call, word, sentence, made from, section, event, reply |
+| 7 | **withdraw** | an act. Its call names the events of one or more words or sentences that a propose kept. It keeps one event that names each of them, and replies its number | act, call, event, word, sentence, propose, reply |
+| 8 | **held** | the state of a word or a sentence in its log while a propose has kept it and no event of a withdraw names it | state, word, sentence, log, propose, event, withdraw |
+| 9 | **endorse** | an act. Its call names the events of one or more held words or sentences. It keeps one event that names each of them, and replies its number | act, call, event, held, word, sentence, reply |
+| 10 | **close** | an act. Its call keeps one event, which names each word and sentence that is held in its log at that event. It replies the number of that event | act, call, event, word, sentence, held, log, reply |
+| 11 | **adopt** | an act. Its call works on the log of a machine's words. It observes the model log, and keeps one event with the words that the last close of the model log names, as observed. When the model log has no close, that event has no words. The call replies the number of that event, and the number of the close that it observed | act, call, log, machine, word, model log, close, event, reply |
+| 12 | **closer** | the actor of the first close of a log | actor, close, log |
+| 13 | **list** | an act whose calls keep nothing. Its call replies the words of its log. In the log of a machine's words, the words that the last adopt kept come first. Then come each word and sentence that a propose of the log kept, in order. Each comes with its event, its actor, its program, its made from, its section, the events that endorse or withdraw it, and whether the last close of the log names it. Then come the log's closer and its last close | act, call, reply, word, log, machine, adopt, sentence, propose, event, actor, program, made from, section, endorse, withdraw, close, closer |
+| 14 | **malformed** | a guard: the call lacks a part that its act takes in, or has a part that its act does not take in | guard, call, act |
+| 15 | **foreign** | a guard: the log of the call keeps an event whose program is a program of another machine | guard, log, call, event, program, machine |
+| 16 | **misplaced** | a guard: a call of adopt works on the model log, or a call of propose works on the log of a machine's words while that log has no adopt | guard, call, adopt, model log, propose, log, machine, word |
+| 17 | **unmade** | a guard: after the call, a held word or sentence of its log would be made from a word that is neither held in the log nor kept by its last adopt, or from a held word that comes after it in the log | guard, call, held, word, sentence, log, made from, adopt |
+| 18 | **hidden** | a guard: the text of a word or a sentence that the call gives has the name of a word that is held in the log, or kept by its last adopt, or given by the same call, and its made from does not name that word. A name counts alone, or with the ending s, es, d, ed or ing, or with a last y as ies, or with a last e dropped before ing. A longer name counts before a shorter name inside it. The text of a word may have its own name. No text that the first call on an empty model log gives is read | guard, word, sentence, call, held, log, adopt, made from, model log |
+| 19 | **duplicate** | a guard: after the call, two words of its log would have one name, among the held words and the words that its last adopt kept | guard, call, word, log, held, adopt |
+| 20 | **unheld** | a guard: the call names an event that is no held word or sentence of its log | guard, call, event, held, word, sentence, log |
+| 21 | **outsider** | a guard: the log of the call has a closer, and the call's actor is another actor | guard, log, call, closer, actor |
+| 22 | **unused** | a guard: a held word of the log is in the made from of no held word and no held sentence of the log | guard, held, word, log, made from, sentence |
+| 23 | **unendorsed** | a guard: a held word or sentence of the log has an event whose actor is not the call's actor, and no event of an endorse by the call's actor names that event | guard, held, word, sentence, log, event, actor, call, endorse |
 
 ## Calls and logs
 
-- Each call of lexicon takes in a folder, the name of its log and the name of its actor, as the actor gives them. Lexicon keeps its logs in that folder, and reads nothing else of the computer.
+- Each call of lexicon takes in a folder, the name of its log and the name of its actor, as the actor gives them. Lexicon keeps its logs in that folder. Only a call of adopt reads more: the model log in that folder.
 - Lexicon keeps the model's words in the model log. It keeps the words of each machine in a log that has that machine's name. Its own words are in the log named `lexicon`.
-- The call that keeps an event names it by its number in its log, from 1.
-- Each accepted call of lexicon changes the state of one subject: the words and sentences that its log keeps.
+- The call that keeps an event gives it its number in its log, from 1. A later call names the event by that number.
 - Each reply of lexicon ends with the offers of its actor on its log.
+
+## Moves
+
+- Each accepted call of lexicon changes the state of one subject: the words and sentences of its log.
+- A call of propose adds held words and sentences. A call of withdraw takes held words and sentences away. A call of endorse adds endorsements of its actor. A call of close adds a close, and the first close gives the log its closer. A call of adopt puts the words that it observed in the place of the words that the last adopt kept.
+- A held word or sentence that the last close of its log does not name is not yet one of the words of that log. A call of adopt takes only the words that a close names.
 
 ## Acts and their guards
 
-- A call of propose can be blocked by malformed, other machine, wrong log, unmade and taken name.
-- A call of withdraw can be blocked by malformed, other machine, not held and unmade.
-- A call of endorse can be blocked by malformed, other machine, not held, needless and not the closer.
-- A call of close can be blocked by malformed, other machine, not the closer, unused, unendorsed and nothing to close.
-- A call of adopt can be blocked by malformed, other machine, wrong log, unmade, taken name and nothing to adopt.
-- A call of list can be blocked by malformed and other machine.
+- A call of propose can be blocked by malformed, foreign, misplaced, unmade, hidden and duplicate.
+- A call of withdraw can be blocked by malformed, foreign, unheld and unmade.
+- A call of endorse can be blocked by malformed, foreign, unheld and outsider.
+- A call of close can be blocked by malformed, foreign, outsider, unmade, duplicate, unused and unendorsed.
+- A call of adopt can be blocked by malformed, foreign and misplaced. It keeps what it observed also when unmade or duplicate would then block a call of close. Its reply then names each word that they would block.
+- A call of list can be blocked by malformed and foreign.
 - When unused blocks a close, the word that it names has two offers: withdraw it, or propose a sentence that is made from it.
 - When unendorsed blocks a close, the word or sentence that it names has two offers for the call's actor: endorse it, or withdraw it.
 
@@ -70,5 +71,6 @@ An agent gave each word and each sentence of this text. The owner reads them nex
 
 ## What no call decides
 
-- No call of lexicon decides whether the made from of a word or a sentence names each word that its text uses, and only those. It stays the closer's reading.
-- No call decides whether a plain word in a text does the job of a word. It stays the closer's reading.
+- No call decides whether a name in a text stands there in its plain sense, or as the word that its made from names. It stays the closer's reading.
+- No call decides whether a word has one sense, or whether two words in two logs have one sense. It stays the closer's reading.
+- No call decides whether the first call on the model log gives only act, call and event. It stays the closer's reading.
