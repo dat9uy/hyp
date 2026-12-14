@@ -13,8 +13,10 @@ hyp v4 is in its bootstrap. The model is written in Soufflé Datalog, and each m
 
 hyp's own work is made of machines on `model/shared.dl`. This holds for each check, test or mechanism that an agent proposes, for a machine and for the model itself. Give a proposal in this order:
 
-1. **The source.** What the machine declares and what its clauses give: its acts, guards and events, and `blocks`, `keeps` and `replies`.
+1. **The source.** What the machine declares and what its clauses give: its acts and guards, `blocks`, `keeps`, and the relations that it outputs.
 2. **The calls.** Calls through `model/run.sh`, in order, on one real case, with the replies that they gave when they ran.
+
+Prove each proposal by making it. Edit a copy of `model/shared.dl`, `model/run.sh` or a machine, and run the calls on that copy. A proposal that no such edit can make shows a gap of the model, of the proposal, or both: name which, as for a definition.
 
 - Work that a reader must carry out from prose is an act or a guard that a machine lacks. Name it, and do not write the prose.
 - Name each part that no call can decide, such as whether two sentences say the same. It stays the owner's reading.
