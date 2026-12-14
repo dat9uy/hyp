@@ -33,8 +33,8 @@
 .decl blocks(a: Act, g: Guard)
 // what a call of the act keeps, in order
 .decl keeps(i: number, w: What)
-// the rows that a call of the act replies, in order
-.decl replies(i: number, text: symbol)
+// what an accepted call shows: the facts of each relation that the machine outputs,
+// on the log that the call was judged on. The shell prints them; a clause names its act with called.
 
 // ---- What every machine shares ----
 
@@ -84,7 +84,6 @@ row(1, 0, cat("accepted ", s)) :- call(s), accepted().
 row(1, 0, cat("refused ", s)) :- call(s), refuses(_).
 row(2, 0, cat("guard ", g)) :- refuses(g).
 row(3, n, cat("event ", to_string(n), " ", s)) :- kept(n, _, _, _, s).
-row(4, i, t) :- accepted(), replies(i, t).
 row(5, 0, cat("offer ", s)) :- !call(_), offer(s).
 
 // the exit code: 0 when accepted, 1 when refused
