@@ -5,8 +5,8 @@ it, an agent proposes rival changes, and checks decide whether each change does
 what the owner asked. Several lessons came from one talk that started from an
 open item: wrong test code can fail a good change before any review sees it.
 
-`model-lessons.md` holds the lessons behind "Map first", "The model holds for
-its own work" and the signs. Each lesson here gives what happened behind one
+`model-lessons.md` holds the lessons behind "Build a concept", "The model judges
+the work on the model" and the signs. Each lesson here gives what happened behind one
 principle: what was proposed or what
 happened, what the owner said, and what it taught. Text in quotes is what the
 owner wrote; the rest is a summary.
@@ -82,6 +82,16 @@ owner wrote; the rest is a summary.
   anything. The owner removed the budget.
 - **Taught:** updating never ends by itself, so name the stops. A count is a
   stop only when every try goes through it.
+
+## No event outranks another
+
+- **Proposed:** a comparison that says which of two differing expected answers
+  is right, with the owner's above the agent's.
+- **Owner said:** "it feels too much 'right or wrong'", and "the point is not
+  want owner said is more credible than agent said, but the gist of it is
+  consistency".
+- **Taught:** each event stays its actor's. A machine shows where two events
+  differ, and ranks neither. What a difference means is the owner's reading.
 
 ## Evidence never creates the prior
 

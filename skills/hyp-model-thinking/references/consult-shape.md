@@ -14,8 +14,9 @@ claim per sentence, and what the owner said over coined terms.
 3. **The core problem, with no mechanism.** What must be true, for whom. Why
    each obvious answer fails: give each horn in one bullet. End with the
    problem as one bold question that names no part of the current design.
-4. **The answer.** Split any word that does two jobs, and give each part its
-   own answer, often as a small table: part, what it does, how it relates to
+4. **The answer.** Split any name that does two jobs, and give each part its
+   own answer. Give each new concept as its clause, with the smallest body of
+   declared names, run on a copy, often as a small table: part, what it does, how it relates to
    the other part. Show the order of the parts when it is a loop and not a
    line. Name the established work whose form this is, from a fetched source.
 5. **Each tension, by name.** One subsection per tension the owner raised.
@@ -37,15 +38,15 @@ claim per sentence, and what the owner said over coined terms.
 9. **Decisions it confirms, sharpens or reverses.** Three lists, each item
    cited in the owner's text. Under "reverses", say "no item that you decided"
    when that is true, and name each decision that was never the owner's.
-10. **Checks a call could make.** Numbered. Give each one in the kinds: its
-    events, its acts with their guards, then its calls on one real case. Each
+10. **Checks a call could make.** Numbered. Give each one as an edit of a copy
+    of the model, and its calls run on one real case, with the output they gave. Each
     check names the variant or the case that fails it, and each part that no
     call can decide.
 11. **Recommendation.** One framing, in three to five sentences. What to avoid,
     with the reason for each. When it stops being right, as concrete
     conditions in both directions: what it would miss, and what it would cost
     the owner. Then one to three questions, each with "my default" and what
-    would flip it. A question and its default use only words that are made.
+    would flip it. A question and its default use only names that are declared.
 12. **Assumptions.** Each with high, medium or low confidence, and what changes
     if it is wrong. The last item lists the sources fetched in this run, the
     ones cited from memory, and the ones that did not load.
