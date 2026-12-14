@@ -28,6 +28,7 @@ It needs Soufflé 2.5. Exit 0 means accepted, 1 refused, and 2 that the machine 
 
 - Its words are Soufflé's: relation, fact, clause and type. The model's words are the names of its relations.
 - A clause's body names what its head is made from.
+- An accepted call shows the facts of each relation that its machine outputs (`.output`), on the log that the call was judged on.
 - Each name must be declared. A name that is not declared stops the call.
 
 ## What the model only names

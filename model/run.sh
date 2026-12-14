@@ -46,5 +46,14 @@ cat "$work/call/kept.csv" >> "$log"
 inputs "$work/after" "$log"
 evaluate "$work/after"
 
-cat "$work/call/row.csv" "$work/after/row.csv" | sort -t "$(printf '\t')" -k1,1n -k2,2n -k3,3 | cut -f3
+# an accepted call shows the facts of each relation that the machine outputs
+shown() {
+  [ "$(cat "$work/call/exit.csv")" = 0 ] || return 0
+  for f in "$work/call"/*.csv; do
+    rel=$(basename "$f" .csv)
+    case $rel in kept|row|exit) continue;; esac
+    awk -v r="$rel" 'BEGIN { OFS = "\t" } { gsub(/\t/, " "); print 4, 0, r " " $0 }' "$f"
+  done
+}
+{ cat "$work/call/row.csv"; shown; cat "$work/after/row.csv"; } | sort -t "$(printf '\t')" -k1,1n -k2,2n -k3,3 | cut -f3
 exit "$(cat "$work/call/exit.csv")"
