@@ -1,10 +1,10 @@
 # The hyp model
 
-This text gives the hyp model. It has two kinds, act and call. It makes every other word from them, in order. No app owns this text. Each app makes its words from it.
+This text gives the hyp model. It has three kinds: act, call and event. It makes every other word from them, in order. No app owns this text. Each app makes its words from it.
 
 ## How to read it
 
-- The **kinds** are act and call. They are given together, and each names the other.
+- The **kinds** are act, call and event. They are given together, and their rows name each other.
 - The table after the kinds makes each other word of the model, in order. A word's sense uses only the kinds, the words above it, and plain English.
 - A plain word keeps its plain sense, and never does the job of a word of the model.
 - The sentences after the table use only the kinds, the words of the table, and plain English.
@@ -13,38 +13,38 @@ This text gives the hyp model. It has two kinds, act and call. It makes every ot
 
 | Kind | What it is |
 |---|---|
-| act | an ability: what a call of it takes in, and what that call can keep and give back |
-| call | one act, taken one time, with its arguments; it can observe what lies outside it, and it can keep, as it came, what it was given and what it observed |
+| act | an ability: what a call of it takes in, the events that the call can keep, and what it gives back |
+| call | one act, taken one time, with its arguments; it can observe what lies outside it, and it can keep events |
+| event | one thing that a call keeps, as it came: what the call was given, or what it observed |
 
 ## The words made from the kinds
 
 | # | Word | What it is | Made from |
 |---|---|---|---|
 | 1 | **actor** | the party that makes a call. The model cannot define it: a call carries its name, as given, and no call can prove that name | call |
-| 2 | **event** | one thing that a call keeps, as it came: what its actor gave, or what the call observed | call, actor |
-| 3 | **log** | the events that calls keep, in the order that they keep them. Each call works on one log, which its actor gives | call, event, actor |
-| 4 | **world** | all that a call can observe besides its arguments and its own log, such as the time, a file, the output of a tool, or another log | call, log |
-| 5 | **word** | a term with one sense. One place gives its sense, before any actor uses it | actor |
-| 6 | **world word** | a word that names a thing of the world. The model cannot define such a thing; it can only name it. Actor is the model's own world word | word, world, actor |
-| 7 | **state** | what is calculated from events: those of a log, or those of one call | event, log, call |
-| 8 | **subject** | a thing that events name. The state of a log has one part for each subject | event, state, log |
-| 9 | **guard** | a condition on a call and the state of its log, that blocks the call | call, state, log |
-| 10 | **refused**, **accepted** | a call that a guard blocks is refused; a call that no guard blocks is accepted | call, guard |
-| 11 | **move** | a pair of states of one subject: its state before one accepted call, and its state after it | state, subject, accepted, call |
-| 12 | **offer** | an act that one actor can take next on one log, because no guard would block the call | act, actor, log, guard, call |
-| 13 | **rule** | a statement that stays true after each call | call |
-| 14 | **fold** | the calculation that reads the events of a log, in order, and gives its state, its guards and its offers | event, log, state, guard, offer |
-| 15 | **machine** | a set of acts, with one fold | act, fold |
-| 16 | **program** | one version of a machine | machine |
-| 17 | **reply** | what a call gives back to its actor | call, actor |
-| 18 | **row** | one part of a reply, that says one fact | reply |
-| 19 | **view** | the reply of a call that keeps nothing | reply, call |
-| 20 | **representation** | a form in which an actor makes calls and reads replies, such as a command line | actor, call, reply |
-| 21 | **app** | a machine and its representations, with the logs that its calls keep | machine, representation, log, call |
-| 22 | **core** | the part of a program that calculates, as values, the events that a call keeps and its reply | program, event, call, reply |
-| 23 | **shell** | the part of a program that keeps the events that the core calculated, gives the reply, and ends | program, event, core, reply |
-| 24 | **crossing** | a sentence that links a word of one app to a word of another app | word, app |
-| 25 | **instruction** | text that an actor reads to take part in an app | actor, app |
+| 2 | **log** | the events that calls keep, in the order of their calls. Each call works on one log, which its actor gives. A log keeps the events of one call at a time | call, event, actor |
+| 3 | **world** | all that a call can observe besides its arguments and its own log, such as the time, a file, the output of a tool, or another log | call, log |
+| 4 | **word** | a term with one sense. One place gives its sense, before any actor uses it | actor |
+| 5 | **world word** | a word that names a thing of the world. The model cannot define such a thing; it can only name it. Actor is the model's own world word | word, world, actor |
+| 6 | **state** | what is calculated from events: those of a log, or those of one call | event, log, call |
+| 7 | **subject** | a thing that events name. The state of a log has one part for each subject | event, state, log |
+| 8 | **guard** | a condition on a call and the state of its log, that blocks the call | call, state, log |
+| 9 | **refused**, **accepted** | a call that a guard blocks is refused; a call that no guard blocks is accepted | call, guard |
+| 10 | **move** | a pair of states of one subject: its state before one accepted call, and its state after it | state, subject, accepted, call |
+| 11 | **offer** | an act that one actor can take next on one log, because no guard would block the call | act, actor, log, guard, call |
+| 12 | **rule** | a statement that stays true after each call | call |
+| 13 | **fold** | the calculation that reads the events of a log, in order, and gives its state, its guards and its offers | event, log, state, guard, offer |
+| 14 | **machine** | a set of acts, with one fold | act, fold |
+| 15 | **program** | one version of a machine | machine |
+| 16 | **reply** | what a call gives back to its actor | call, actor |
+| 17 | **row** | one part of a reply, that says one fact | reply |
+| 18 | **view** | the reply of a call that keeps nothing | reply, call |
+| 19 | **representation** | a form in which an actor makes calls and reads replies, such as a command line | actor, call, reply |
+| 20 | **app** | a machine and its representations, with the logs that its calls keep | machine, representation, log, call |
+| 21 | **core** | the part of a program that calculates, as values, the events that a call keeps and its reply | program, event, call, reply |
+| 22 | **shell** | the part of a program that keeps the events that the core calculated, gives the reply, and ends | program, event, core, reply |
+| 23 | **crossing** | a sentence that links a word of one app to a word of another app | word, app |
+| 24 | **instruction** | text that an actor reads to take part in an app | actor, app |
 
 ## Calls and logs
 
