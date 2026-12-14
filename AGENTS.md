@@ -21,6 +21,7 @@ hyp's own work is made of what the model declares: events, acts, guards and call
 - Name each part that no call can decide, such as whether two sentences say the same. It stays the owner's reading.
 - Use only the names that `model/shared.dl` and a machine declare. A plain word that does the job of a declared name hides that name. Use the name.
 - A proposal, a default or a question to the owner uses only names that are already declared. Declare a name first, then use it.
+- Each definition given to the owner is made only from names that `model/shared.dl` and a machine declare, and from definitions given before it. Define each other word that it uses first, in the same way. For example, "a pin is a question asked of a try, with the answer seen" needs "try", "question" and "answer" defined before it.
 
 ## Rules
 
