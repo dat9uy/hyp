@@ -4,6 +4,7 @@ hyp v4 is in its bootstrap. `main` holds no code yet. The model and the words of
 
 - A session of the bootstrap reads the handoff that the owner names, in `plans/handoffs/`. Git ignores `plans/`, so the handoffs are on the owner's computer only.
 - The model text is `model/model.md`. It gives three kinds, act, call and event, and makes every other word of the model from them, in order.
+- The words of each machine are in `machines/`, one file for each machine. Each file is a view of that machine's log of words.
 - The branch `v3` holds hyp v3, `v2` holds v2, and the tag `v1` holds v1. A builder of v4 reads none of them.
 - `skills/hyp-model-thinking` is the owner's design lens. The local agent `hyp-kongming` gives counsel through it.
 
