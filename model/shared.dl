@@ -1,7 +1,7 @@
 // The hyp model, as Soufflé Datalog. Every machine includes this file.
 // A machine declares the types Act and Guard, and the relations under "What a machine gives".
 
-// ---- What the shell gives ----
+// ---- What a call is given ----
 
 // the log: each event is an accepted call, as it came; n is its line's place in the log
 .decl event(n: number, actor: symbol, act: symbol)
@@ -41,11 +41,12 @@ read(n, w, a) :- event(n, w, s), act(a, s, _).
 // each guard that would block each act, on this log
 .decl blocked(a: Act, guard: symbol)
 blocked(a, n) :- blocks(a, g), guard(g, n).
-// unread: the log holds a call of an act that this program does not have
+// unread: the log holds a call of an act that this machine does not have
 blocked(a, "unread") :- act(a, _, _), event(_, _, s), !act(_, s, _).
 
 // the guards that block the call; every guard is judged, none comes first
 .decl refuses(guard: symbol)
+.output refuses
 refuses(g) :- called(a), blocked(a, g).
 // malformed: the call names no act, or gives another number of arguments than its act takes
 refuses("malformed") :- call(_, s), !act(_, s, _).
@@ -53,28 +54,10 @@ refuses("malformed") :- called(a), act(a, _, t), call(c, _), n = count : { arg(c
 
 // a call is accepted when no guard blocks it
 .decl accepted()
+.output accepted
 accepted() :- call(_, _), !refuses(_).
 
-// the call, kept by the shell as the next line of the log
+// the call, as an event: the number that it takes in the log
 .decl kept(n: number)
 .output kept
 kept(n) :- accepted(), called(a), keeps(a), call(n, _).
-
-// an offer: an act that no guard would block on this log
-.decl offer(name: symbol)
-offer(s) :- act(a, s, _), !blocked(a, _).
-
-// ---- The reply ----
-
-.decl row(section: number, i: number, text: symbol)
-.output row
-row(1, 0, cat("accepted ", s)) :- call(_, s), accepted().
-row(1, 0, cat("refused ", s)) :- call(_, s), refuses(_).
-row(2, 0, cat("guard ", g)) :- refuses(g).
-row(3, n, cat("event ", to_string(n), " ", s)) :- kept(n), call(n, s).
-row(5, 0, cat("offer ", s)) :- !call(_, _), offer(s).
-
-.decl exit(code: number)
-.output exit
-exit(0) :- accepted().
-exit(1) :- refuses(_).
