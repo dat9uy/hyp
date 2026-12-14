@@ -1,30 +1,30 @@
 ---
 name: hyp-model-thinking
-description: "The model as a design philosophy, for two jobs. Read a design: map each thing of it onto a kind of the model that exists, find the signs that it left the model, and read its loop as prior, evidence, update, miss and stop. Consult the owner: restate the problem in the model's kinds with no mechanism, weigh each tension at full strength, ground the answer in the owner's decisions and fetched sources, turn it into checks, and list the decisions it confirms, sharpens or reverses. Use before a new concept, act, term or list of cases enters a design; when a choice lists things outside the app; when an instruction grows to carry work; when the owner asks for the model lens or the Bayes lens, asks a design question or raises a tension; or inside hyp-rethinking to find breaks and requirements. Not for statistics, and not for three approaches to one concept, which hyp-rethinking owns."
+description: "The model as a design philosophy, for two jobs. Read a design: map each thing of it onto a word of the model, find the signs that it left the model, and read its loop as prior, evidence, update, miss and stop. Consult the owner: restate the problem in the model's words with no mechanism, weigh each tension at full strength, ground the answer in the owner's decisions and fetched sources, give each check in the kinds (its events, its acts, then its calls), and list the decisions it confirms, sharpens or reverses. Use before a new concept, act, word or list of cases enters a design; when an option lists things outside the machine; when an instruction grows to carry work; when a design proposes a check, a test or a mechanism; when the owner asks for the model lens or the Bayes lens, asks a design question or raises a tension. Not for statistics."
 metadata:
-  version: 3.3.0
+  version: 4.0.0
 ---
 
 # Model thinking
 
-The model is the prior. It is one short list of kinds, the same in every app:
-actor, act, call, offer, guard, rule, event, log, state, move and kind. Each app
-states what each kind is, through its own calls. Read each kind's definition where
-the app states the model, and copy none. The owner's decisions sharpen this prior.
+The model is the prior. The model text gives three kinds, act, call and event, and
+makes every other word of the model from them, in order. Each machine gives its own
+words through its own calls, made from the model's words and its own earlier
+words. Read each word where the model text or its machine gives it, and copy none. The
+owner's decisions sharpen this prior.
 
-So a design question starts from the kinds, not from the current design, its
-representation or a new idea. Map each thing of the problem onto a kind. A new
-concept is the last answer, and the owner's call.
+So a design question starts from the model's words, not from the current design,
+one implementation of it, or a new idea. Map each thing of the problem onto a word
+of the model. A new concept is the last answer, and the owner's decision.
 
-The lens holds the philosophy only. It names no command, flag, file, rule id or
-word of one implementation: an implementation is one representation of the model,
-and the lens must hold for each one. Read that representation for facts, never
-for the frame.
+The lens holds the philosophy only. It names no command, flag, file, id or word of
+one implementation. An implementation is one way to carry out the model, and the
+lens must hold for each one. Read an implementation for facts, never for the frame.
 
 It has two jobs:
 
-- **Read a design.** Each thing that maps onto no kind, and each sign below, is a
-  break: a place where the design can fool itself or its owner.
+- **Read a design.** Each thing that no word of the model fits, and each sign
+  below, is a break: a place where the design can fool itself or its owner.
 - **Consult the owner** on a design question or a tension. The answer is an update
   of the prior: what the evidence confirms, sharpens or reverses, and what it
   cannot settle.
@@ -33,49 +33,69 @@ The lens is qualitative. It computes no probability and never claims one.
 
 ## When to use
 
-- A design adds a concept, an act, a term or a list of cases.
-- A choice offers things that live outside the app.
+- A design adds a concept, an act, a word or a list of cases.
+- An option lists things that live outside the machine.
 - An instruction grows to carry work that an actor must do.
+- A design proposes a check, a test or a mechanism.
 - The owner asks for the model lens or the Bayes lens, asks a design question, or
   raises a tension.
-- Inside `hyp-rethinking`: the map and the slots give its breaks (step 3) and its
-  requirements (step 5). The lens adds no fourth approach.
-- Not for: statistics; three approaches to one concept (`hyp-rethinking`); a plain
-  definition of a loose word (answer it from the kinds).
+- Not for: statistics; a plain definition of a loose word (answer it from the
+  model text).
 
 ## Map first
 
 1. List each thing of the problem: each noun, each part, each piece of work that
    an actor does.
-2. Give each one a row: the thing, its kind, and why. Use the word that the app
-   already states for it, in its own sense.
-3. For a thing with no kind, look in these places, in this order:
-   - **The app already does it**, in another place. A second copy drifts from the
+2. Give each one a line of the map: the thing, the word of the model or of its
+   machine, and why. Use each word in the sense that its place gives it.
+3. For a thing that no word fits, look in these places, in this order:
+   - **The machine already does it**, in another place. A second copy drifts from the
      first, and it is often weaker.
-   - **It is an instruction of an actor.** An instruction is no part of the app.
-     It holds only the actor's name, how to enter, the names that the app states,
-     the order of the calls, and how to make the content of a call. What the actor
-     makes enters the app only as the content of a call.
-   - **It is the world**: what the app observes, such as what a call is given.
+   - **It is an instruction of an actor.** The model text says what an
+     instruction holds. What the actor makes enters the machine only as the content
+     of a call.
+   - **It is what a call is given, or the world that a call observes**, such as
+     the time, a file or another log.
    - **It is work that must give two actors the same result.** Then it is a call
-     that the app lacks, never prose.
+     that the machine lacks, never prose.
 4. Only a thing that fits none of these is a new concept. Give it to the owner as
    an open question, with the four places that it does not fit.
-5. A word keeps the sense that the app gives it. A word that has come to hold two
-   senses gets the app's sense back, and the other sense gets another word.
+5. A word keeps the sense that its place gives it. A word that has come to hold
+   two senses gets that sense back, and the other sense gets another word.
+6. A plain word that does the job of a word of the model hides that word. Count it
+   as that word, and use the word of the model.
+
+## The model holds for its own work
+
+hyp's own work is made of the same kinds as its machines. A check, a test or a
+mechanism that a design proposes, for a machine, for the model text or for the words
+themselves, is given in the kinds, in this order:
+
+1. **Events.** What a call keeps, as it came: what its actor gave, or what the
+   call observed.
+2. **Acts.** For each act: what its call takes in, the guards that block the call,
+   the events that the call keeps, and its reply.
+3. **Calls.** The calls in order, on one real case, with what each one keeps and
+   replies.
+
+- Name each part that no call can decide, such as whether two sentences say the
+  same. It stays the owner's reading.
+- A proposal, a default or a question uses only words that are already made. Make
+  a word first, then use it.
 
 ## Signs that a design left the model
 
 | Sign | What it shows |
 |---|---|
-| A choice lists things outside the app, such as tools of the platform | The concept lives outside the model. Find its kind; the list then has nothing to list |
-| An agent's reading decides how far a word reaches | A rule of the app, or the owner's choice, decides it; never the reading |
-| A mechanism copies what the app already does, weaker | Use what the app does |
-| An instruction grows to carry work, or a rule is added after each fault | A call or a guard that the app lacks. More prose is the cost of that gap |
-| A sentence of an instruction states what the app states | The sentence is needless. Remove it |
-| A change lands, and the instruction it should replace stays | The app does not state all of it. Name each call that is still missing |
-| Faults are found one at a time, by the owner | The machine judges all at once. Check every case of a rule at once |
-| A name collides with a word of the app | A hidden link. Reuse the app's word, or pick another |
+| An option lists things outside the machine, such as tools of the platform | The concept lives outside the model. Find its word; the list then has nothing to list |
+| An agent's reading decides how far a word reaches | The place that gives the word decides it, or the owner does; never the reading |
+| A mechanism copies what the machine already does, weaker | Use what the machine does |
+| An instruction grows to carry work, or a sentence joins it after each fault | A call or a guard that the machine lacks. More prose is the cost of that gap |
+| A sentence of an instruction says what a reply of the machine says | The sentence is needless. Remove it |
+| A change is in place, and the instruction it should replace stays | The machine does not give all of it. Name each call that is still missing |
+| Faults are found one at a time, by the owner | All guards judge a call at once, and its reply shows each guard that blocks it. Check every case at once |
+| A name collides with a word of the model or of a machine | A hidden link. Reuse that word, or use another |
+| A check is given in prose, or in words that are not yet made | Give it as events, acts and calls, in made words |
 
 ## The loop as Bayes reads it
 
@@ -84,19 +104,19 @@ run.
 
 | Slot | Question | Healthy when |
 |---|---|---|
-| **Prior** | What is stated before any run, and by whom? | The model and the owner's decisions, in words and examples the owner can read. Small to discover, large to build |
+| **Prior** | What is given before any check, and by whom? | The model and the owner's decisions, in text that the owner can read and map onto the model. Small when the owner knows little, larger when the owner knows much |
 | **Evidence** | Can each check give both answers? | The version before the change shows that the check can fail, and a real version with the change shows that it can pass |
-| **Update** | How does one result change the state? | A state is derived by a rule from the events that the log keeps, never argued by an agent |
-| **Miss** | What does the evidence not test? | A real output that the examples do not decide shows it, as a choice. Only the owner's act adds a want |
-| **Stop** | What ends the loop? | A short list, named before the loop runs: the guards, the offers and the owner's acts |
+| **Update** | How does one result change the state? | The fold calculates the state from the events of a log. No agent argues a state |
+| **Miss** | What does the evidence not test? | A real output that no check decides. The owner decides between real outputs. Only an event that the owner gave adds to the prior |
+| **Stop** | What ends the loop? | A short list, named before the loop starts: the guards, the offers and the owner's calls |
 
 A slot with no part of the system to name is a break. A slot that only fills with
 a new invented object is also a break: report it, do not invent the object.
 
-## Design rules
+## Principles
 
-Each rule removes a failure that the owner rejected. `references/session-lessons.md`
-gives the event behind each.
+Each principle removes a failure that the owner rejected.
+`references/session-lessons.md` gives what happened behind each.
 
 - **A check that gives one answer whatever the truth is teaches nothing.**
 - **Use what exists to show both answers.** The version before the change shows
@@ -106,38 +126,41 @@ gives the event behind each.
 - **One case, one answer.** Never average an unstable case into a ratio.
 - **No ranking between rivals.** Read each one against what the owner asked for.
 - **Evidence never creates the prior.** A case that an agent writes on its own
-  idea of "correct" stays the agent's. Only the owner adds a want.
-- **The judge must not share the reasoning it judges.**
-- **Find the hidden translation.** Between the owner's words and the judge's output,
-  name who turns words into something that runs, and what makes it trusted. See
-  `references/specification-by-example.md`.
-- **The judge's output is a fact; what it means is the owner's.**
+  idea of "correct" is an event that the agent gave. It stays the agent's, also
+  after the owner approves it.
+- **A comparison must not share the reasoning that it compares.**
+- **Find the hidden translation.** Between what the owner said and the output of
+  a comparison, name who turns what the owner said into something that runs, and
+  what makes it trusted. See `references/specification-by-example.md`.
+- **The output of a comparison is a fact; what it means is the owner's.**
 - **One slot, one concept.**
 - **The owner decides better from consequences.** Keep the prior small. Add detail
-  as a choice between real outputs, never as approval of an agent's foresight.
-- **Grow the evidence toward the words; never narrow the words alone.** A word
-  that no check can reach splits the want, or goes to the owner as a question.
+  as a decision between real outputs, never as approval of an agent's foresight.
+- **Grow the evidence toward what the owner said; never narrow what the owner said
+  alone.** A part of it that no check can reach is split, or goes to the owner as
+  a question.
 
 ## Consult the owner
 
 A consult answers one question or tension with a lean that the owner can test. Its
 shape is in `references/consult-shape.md`; read it before you write one.
 
-- **Restate the problem in the model's kinds, with no mechanism.** Say what must
+- **Restate the problem in the model's words, with no mechanism.** Say what must
   be true, for whom, and why each obvious answer fails. Name no part, field or
-  flag of the current design. A kind of the model is no mechanism.
+  flag of the current design. A word of the model is no mechanism.
 - **Take the owner's frame first**, and test it. Swap in no frame of your own.
 - **Weigh each tension at full strength.** Say plainly whether it holds, and in
   which sense. Test a relayed tension too.
 - **Dissolve before you choose.** When a question asks "A or B?", look for one word
   that does two jobs, and split it.
 - **Ground in the model, the owner's decisions and established work**, never in
-  the current design. Cite each decision by its id. Fetch each outside source, and
-  mark each that you cite from memory.
+  the current design. Cite each decision in the owner's text, where the owner gave
+  it. Fetch each outside source, and mark each that you cite from memory.
 - **Prefer an answer that the model or the owner already gave.** Add no new
-  concept when an existing kind carries the answer.
-- **Turn each rule into checks a run could make**, with both halves: nothing is
-  lost, and nothing leaks. Name the variant that fails each check.
+  concept when a word of the model carries the answer.
+- **Give each check in the kinds**, as "The model holds for its own work" says,
+  with both halves: nothing is lost, and nothing leaks. Name the variant that
+  fails each check.
 - **Account for every decision the answer touches.** List what it confirms,
   sharpens and reverses. Reverse nothing silently.
 - **End with a lean, not a decision**: one framing, what to avoid, when it stops
@@ -145,36 +168,41 @@ shape is in `references/consult-shape.md`; read it before you write one.
 
 ## How to work
 
-1. Name the concept or the question, and the event that points at it. With no
-   event, say so: the reading is then foresight.
-2. Read the owner's decided items on it, and any earlier page or report.
+1. Name the concept or the question, and what happened that points at it. When
+   nothing happened, say so: the reading is then foresight.
+2. Read the owner's decisions on it, and any earlier page or report.
 3. Map first. Then run the signs and the slots against the map.
-4. **Read a design:** each thing with no kind, each sign and each empty slot is a
-   break, with its evidence and the part that it touches.
-5. **Consult:** apply the consulting rules, in the shape of
+4. **Read a design:** each thing that no word fits, each sign and each empty slot
+   is a break, with its evidence and the part that it touches.
+5. **Consult:** apply the consulting principles, in the shape of
    `references/consult-shape.md`.
 6. Give the result to the owner, or to the skill that loaded this lens. The owner
    decides; the reading or the consult records no decision.
 
 ## Done when
 
-- The map gives each thing of the problem a kind, by the app's own word, or names
-  it as an open question with the four places that it does not fit.
-- No new concept, act or term is proposed while an existing kind carries it.
-- A reading: each sign that fires and each empty slot is a break that cites an
-  event or is marked foresight. The hidden translation is named.
-- A consult: the problem is stated in kinds with no mechanism; each tension has a
-  plain answer; each claim cites the model, an owner decision or a fetched
-  source; each rule has checks for both halves; confirms, sharpens and reverses
-  are listed; the lean names its limits and one to three questions with defaults.
+- The map gives each thing of the problem a word of the model or of its machine, in
+  the sense of its place, or names it as an open question with the four places
+  that it does not fit.
+- No new concept, act or word is proposed while a word that is made carries it.
+- Each proposed check is given as events, acts and calls, in made words only.
+- A reading: each sign that fires and each empty slot is a break that cites what
+  happened, or is marked foresight. The hidden translation is named.
+- A consult: the problem is given in the model's words with no mechanism; each
+  tension has a plain answer; each claim cites the model, an owner decision or a
+  fetched source; each check has both halves; confirms, sharpens and reverses are
+  listed; the lean names its limits and one to three questions with defaults.
 
 ## Resources
 
 - `references/consult-shape.md`: the sections of a consult, in order.
-- `references/session-lessons.md`: the event behind each rule and sign. Open it
-  when a reason is unclear or disputed.
-- `references/specification-by-example.md`: how examples fill the prior, evidence,
-  update and miss slots. Open it when a design turns the owner's words into checks.
+- `references/session-lessons.md`: what happened behind each principle and each
+  consulting principle. Open it when a reason is unclear or disputed.
+- `references/model-lessons.md`: what happened behind "Map first", "The model
+  holds for its own work" and the signs. Open it when one of them is disputed.
+- `references/specification-by-example.md`: how an outside practice fills the
+  prior, evidence, update and miss slots. Open it when a design turns what the
+  owner said into checks.
 - `references/shape-up.md`: how a fixed stop ends a loop, and how much of the prior
-  the owner states. Open it when a design names what ends a loop, or what the owner
+  the owner gives. Open it when a design names what ends a loop, or what the owner
   says yes to before any work.
