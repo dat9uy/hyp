@@ -4,8 +4,7 @@ hyp v4 is in its bootstrap. Its model is written in Soufflé Datalog, and each m
 
 ## Where things are
 
-- `model/shared.dl` is the model: what every machine shares. `model/run.sh` calls a machine, and needs Soufflé 2.5. `model/model.md` tells how to call a machine, and keeps only what no clause can say.
-- Each machine is a source in `machines/` that includes `model/shared.dl`, such as `machines/tally.dl`. `machines/examiner.md` still gives examiner's words in prose, before its source.
+- `model/shared.dl` is the model: what every machine shares. A machine is a Soufflé source that includes it. No machine is written yet.
 - A session reads the handoff that the owner names, in `plans/handoffs/`. Git ignores `plans/`, so the handoffs are on the owner's computer only.
 - `skills/hyp-model-thinking` is the owner's design lens. The local agent `hyp-kongming` gives counsel through it.
 - The branch `v3` holds hyp v3, `v2` holds v2, and the tag `v1` holds v1. A builder of v4 reads none of them.
@@ -16,7 +15,7 @@ The model says how a machine judges a call. The work on the model is judged the 
 
 | For a call, the model says | For an agent's text, the same rule says |
 |---|---|
-| A name that is not declared stops the call. A call that names no act is refused by `malformed`. | A name that `shared.dl` or a machine does not declare, and that `model.md` does not name, stops the text. |
+| A name that is not declared stops the call. A call that names no act is refused by `malformed`. | A name that `shared.dl` or a machine does not declare stops the text. |
 | Every guard is judged, and none comes first (`refuses`). | Every rule of this file holds for each text at once. A text that breaks two rules names both. No rule is a first step. |
 | Only an accepted call of an act that the machine `keeps` becomes an event of the log. | Only an edit of a copy of the model, with its calls run, can enter the model, and it enters when the owner merges it. A name written in a reply is not declared. |
 | A log that holds an act that the machine lacks is refused by `unread`. | A text that uses a name that the model lacks, such as a comment, a memory or a handoff, is not where that name is declared. It shows a gap. |
@@ -26,7 +25,7 @@ This file is held to the same rules. A name in it that the model does not declar
 
 ## Names
 
-- Use the names that `model/shared.dl` and a machine declare, the names that `model/model.md` lists under "What the model only names", and Soufflé's own words: relation, fact, clause, type, `.input` and `.output`.
+- Use the names that `model/shared.dl` and a machine declare, and Soufflé's own words: relation, fact, clause, type, `.input` and `.output`.
 - A plain word that does the job of a declared name hides that name. Use the name.
 - A thing that no declared name carries is a gap. Say that it is not declared, and name what is missing. Then stop, or declare it by an edit (see "Proof by edit"). Do not define it in plain words. For example, "Program: a command that prints rows" is not a definition. "Command" is not declared, so the sentence hides that "program" has no declaration.
 - A definition is made only from declared names and from definitions given before it. For example, "a pin is a question asked of a try, with the answer seen" needs "try", "question" and "answer" before it.
@@ -35,7 +34,7 @@ This file is held to the same rules. A name in it that the model does not declar
 
 ## Proof by edit
 
-- A name, a check, a test or a mechanism enters the model only by an edit of a copy of `model/shared.dl`, `model/run.sh` or a machine, with calls run on that copy through `model/run.sh`. A name that no clause can carry goes under "What the model only names" in a copy of `model/model.md`, with the call that carries it.
+- A name, a check, a test or a mechanism enters the model only by an edit of a copy of `model/shared.dl` or a machine, with calls run on that copy.
 - A proposal gives that edit, and its calls on one real case, with the output that they gave.
 - When no such edit can make a proposal, the model has a gap, the proposal does, or both. Name which.
 
