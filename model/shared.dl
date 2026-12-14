@@ -1,0 +1,109 @@
+// The hyp model, as Soufflé Datalog. Every machine includes this file.
+// The shell (run.sh) gives the inputs, runs one evaluation, and prints the rows.
+// A machine declares the types Act, Guard and What, and the relations marked "a machine gives".
+
+// ---- What the shell gives: the log, and the call ----
+
+// the log: one line for each event, in the order of its number
+.decl event(n: number, machine: symbol, program: symbol, actor: symbol, what: symbol)
+.input event
+// the call: the name of its act, and its arguments in order
+.decl call(act: symbol)
+.input call
+.decl arg(i: number, value: symbol)
+.input arg
+// the actor that makes the call, and the name of its log
+.decl actor(name: symbol)
+.input actor
+.decl log(name: symbol)
+.input log
+// the program that runs the call
+.decl program(name: symbol)
+.input program
+
+// ---- What a machine gives ----
+
+// its name
+.decl machine(name: symbol)
+// each act: the name that a call gives, and how many arguments the call takes
+.decl act(a: Act, name: symbol, takes: number)
+// each guard, with its name in a reply
+.decl guard(g: Guard, name: symbol)
+// each thing that an event can hold, with its name in the log
+.decl what(w: What, name: symbol)
+// the guards that block each act, on the log (and the call, when there is one)
+.decl blocks(a: Act, g: Guard)
+// what a call of the act keeps, in order
+.decl keeps(i: number, w: What)
+// the rows that a call of the act replies, in order
+.decl replies(i: number, text: symbol)
+
+// ---- What every machine shares ----
+
+// the act of the call
+.decl called(a: Act)
+called(a) :- call(s), act(a, s, _).
+
+// the events of the log that this program reads
+.decl read(n: number, actor: symbol, w: What)
+read(n, a, w) :- event(n, m, _, a, s), machine(m), what(w, s).
+
+// foreign: the log holds an event of another machine
+.decl foreign()
+foreign() :- event(_, m, _, _, _), !machine(m).
+// unread: the log holds an event of this machine that this program does not read
+.decl unread()
+unread() :- event(_, m, _, _, s), machine(m), !what(_, s).
+
+// each guard that would block each act, on this log
+.decl blocked(a: Act, guard: symbol)
+blocked(a, n) :- blocks(a, g), guard(g, n).
+blocked(a, "foreign") :- act(a, _, _), foreign().
+blocked(a, "unread") :- act(a, _, _), unread().
+
+// the guards that block the call; every guard is judged, none comes first
+.decl refuses(guard: symbol)
+refuses(g) :- called(a), blocked(a, g).
+// malformed: the call names no act, or gives another number of arguments than its act takes
+.decl given(n: number)
+given(n) :- n = count : { arg(_, _) }.
+refuses("malformed") :- call(s), !act(_, s, _).
+refuses("malformed") :- called(a), act(a, _, t), given(n), n != t.
+
+// a call is refused when a guard blocks it, and accepted when none does
+.decl refused()
+refused() :- refuses(_).
+.decl accepted()
+accepted() :- call(_), !refused().
+
+// the events that an accepted call keeps, numbered after the last event of the log
+.decl last(n: number)
+last(n) :- n = max m : { event(m, _, _, _, _) }.
+last(0) :- !event(_, _, _, _, _).
+.decl kept(n: number, machine: symbol, program: symbol, actor: symbol, what: symbol)
+.output kept
+kept(l + i, m, p, a, s) :- accepted(), keeps(i, w), what(w, s), last(l),
+                           machine(m), program(p), actor(a).
+
+// an offer: an act that no guard would block on this log, with the exact call
+.decl offer(name: symbol)
+offer(s) :- act(a, s, _), !blocked(a, _).
+
+// ---- The reply ----
+
+// each row: its section, its place in the section, and its text
+.decl row(section: number, i: number, text: symbol)
+.output row
+row(1, 0, cat("accepted ", s)) :- call(s), accepted().
+row(1, 0, cat("refused ", s)) :- call(s), refused().
+row(2, 0, cat("program ", p)) :- call(_), program(p).
+row(3, 0, cat("guard ", g)) :- refuses(g).
+row(4, n, cat("event ", to_string(n), " ", s)) :- kept(n, _, _, _, s).
+row(5, i, t) :- accepted(), replies(i, t).
+row(6, 0, cat("offer ", s, " . ", l, " ", a)) :- !call(_), offer(s), log(l), actor(a).
+
+// the exit code: 0 when accepted, 1 when refused
+.decl exit(code: number)
+.output exit
+exit(0) :- accepted().
+exit(1) :- refused().
