@@ -71,6 +71,7 @@ This text gives the hyp model. It has three kinds: act, call and event. It makes
 - A change of the acts changes only later calls. A change of the fold reads the same log in a new way.
 - Two programs can calculate two states from one log.
 - A machine keeps its name when its acts or its fold change. Each program names its machine.
+- The shell observes the world that a call needs, before the core calculates. The core reads only the call, its log, and what the shell observed.
 - The core returns its events and its reply as values. The shell then keeps the events, gives the reply, and ends.
 
 ## The loop
@@ -85,7 +86,8 @@ This text gives the hyp model. It has three kinds: act, call and event. It makes
 - A guard refuses a word whose text uses a word that the log does not hold yet. A guard refuses a second word with a name that the log holds. The kinds come in one call, and their texts may name each other.
 - A call can withdraw a word. It keeps an event that names the event of that word. A guard refuses it while a later word or a sentence uses that word.
 - A call that closes the words is refused while a word is used by no sentence and no later word. Each such word has two offers: withdraw it, or give a sentence that uses it.
-- A machine gives its words through its own calls. The reply gives the model's words as this text gives them, and then each word of the machine.
+- One machine keeps all words. It keeps one log for the model's words, and one log for the words of each machine, itself included. The same guards hold in each log.
+- A machine's log of words starts with the model's words, as observed from their log. A reply of a machine gives the model's words, and then its own words, as their logs hold them.
 - A word of a machine uses only the model's words, the machine's earlier words, and world words.
 - A machine names each world word that it uses, such as a folder, a commit or an exit code.
 - No reply of a machine uses a word that only another machine gives.
