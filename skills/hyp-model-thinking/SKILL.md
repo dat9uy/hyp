@@ -196,8 +196,10 @@ shape is in `references/consult-shape.md`; read it before you write one.
 ## Resources
 
 - `references/consult-shape.md`: the sections of a consult, in order.
-- `references/session-lessons.md`: what happened behind each principle and sign.
-  Open it when a reason is unclear or disputed.
+- `references/session-lessons.md`: what happened behind each principle and each
+  consulting principle. Open it when a reason is unclear or disputed.
+- `references/model-lessons.md`: what happened behind "Map first", "The model
+  holds for its own work" and the signs. Open it when one of them is disputed.
 - `references/specification-by-example.md`: how an outside practice fills the
   prior, evidence, update and miss slots. Open it when a design turns what the
   owner said into checks.
