@@ -22,7 +22,6 @@ inputs() {
   mkdir "$1"
   cp "$2" "$1/event.facts"
   printf '%s\n' "$actor" > "$1/actor.facts"
-  basename "$log" > "$1/log.facts"
   printf '%s\n' "$program" > "$1/program.facts"
   : > "$1/call.facts"
   : > "$1/arg.facts"

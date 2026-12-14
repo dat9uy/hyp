@@ -16,11 +16,10 @@ model/run.sh <machine.dl> <program> <log file> <actor> <act> [argument...]
 ```
 $ model/run.sh machines/tally.dl tally@1 tally owner unmark more
 refused unmark
-program tally@1
 guard empty
 guard malformed
-offer count . tally owner
-offer mark . tally owner
+offer count
+offer mark
 ```
 
 It needs Soufflé 2.5. Exit 0 means accepted, 1 refused, and 2 that the machine or its log could not be read.

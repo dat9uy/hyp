@@ -12,11 +12,9 @@
 .input call
 .decl arg(i: number, value: symbol)
 .input arg
-// the actor that makes the call, and the name of its log
+// the actor that makes the call
 .decl actor(name: symbol)
 .input actor
-.decl log(name: symbol)
-.input log
 // the program that runs the call
 .decl program(name: symbol)
 .input program
@@ -48,44 +46,32 @@ called(a) :- call(s), act(a, s, _).
 .decl read(n: number, actor: symbol, w: What)
 read(n, a, w) :- event(n, m, _, a, s), machine(m), what(w, s).
 
-// foreign: the log holds an event of another machine
-.decl foreign()
-foreign() :- event(_, m, _, _, _), !machine(m).
-// unread: the log holds an event of this machine that this program does not read
-.decl unread()
-unread() :- event(_, m, _, _, s), machine(m), !what(_, s).
-
 // each guard that would block each act, on this log
 .decl blocked(a: Act, guard: symbol)
 blocked(a, n) :- blocks(a, g), guard(g, n).
-blocked(a, "foreign") :- act(a, _, _), foreign().
-blocked(a, "unread") :- act(a, _, _), unread().
+// foreign: the log holds an event of another machine
+blocked(a, "foreign") :- act(a, _, _), event(_, m, _, _, _), !machine(m).
+// unread: the log holds an event of this machine that this program does not read
+blocked(a, "unread") :- act(a, _, _), event(_, m, _, _, s), machine(m), !what(_, s).
 
 // the guards that block the call; every guard is judged, none comes first
 .decl refuses(guard: symbol)
 refuses(g) :- called(a), blocked(a, g).
 // malformed: the call names no act, or gives another number of arguments than its act takes
-.decl given(n: number)
-given(n) :- n = count : { arg(_, _) }.
 refuses("malformed") :- call(s), !act(_, s, _).
-refuses("malformed") :- called(a), act(a, _, t), given(n), n != t.
+refuses("malformed") :- called(a), act(a, _, t), n = count : { arg(_, _) }, n != t.
 
-// a call is refused when a guard blocks it, and accepted when none does
-.decl refused()
-refused() :- refuses(_).
+// a call is accepted when no guard blocks it
 .decl accepted()
-accepted() :- call(_), !refused().
+accepted() :- call(_), !refuses(_).
 
-// the events that an accepted call keeps, numbered after the last event of the log
-.decl last(n: number)
-last(n) :- n = max m : { event(m, _, _, _, _) }.
-last(0) :- !event(_, _, _, _, _).
+// the events that an accepted call keeps, numbered after the events of the log
 .decl kept(n: number, machine: symbol, program: symbol, actor: symbol, what: symbol)
 .output kept
-kept(l + i, m, p, a, s) :- accepted(), keeps(i, w), what(w, s), last(l),
+kept(c + i, m, p, a, s) :- accepted(), keeps(i, w), what(w, s), c = count : { event(_, _, _, _, _) },
                            machine(m), program(p), actor(a).
 
-// an offer: an act that no guard would block on this log, with the exact call
+// an offer: an act that no guard would block on this log
 .decl offer(name: symbol)
 offer(s) :- act(a, s, _), !blocked(a, _).
 
@@ -95,15 +81,14 @@ offer(s) :- act(a, s, _), !blocked(a, _).
 .decl row(section: number, i: number, text: symbol)
 .output row
 row(1, 0, cat("accepted ", s)) :- call(s), accepted().
-row(1, 0, cat("refused ", s)) :- call(s), refused().
-row(2, 0, cat("program ", p)) :- call(_), program(p).
-row(3, 0, cat("guard ", g)) :- refuses(g).
-row(4, n, cat("event ", to_string(n), " ", s)) :- kept(n, _, _, _, s).
-row(5, i, t) :- accepted(), replies(i, t).
-row(6, 0, cat("offer ", s, " . ", l, " ", a)) :- !call(_), offer(s), log(l), actor(a).
+row(1, 0, cat("refused ", s)) :- call(s), refuses(_).
+row(2, 0, cat("guard ", g)) :- refuses(g).
+row(3, n, cat("event ", to_string(n), " ", s)) :- kept(n, _, _, _, s).
+row(4, i, t) :- accepted(), replies(i, t).
+row(5, 0, cat("offer ", s)) :- !call(_), offer(s).
 
 // the exit code: 0 when accepted, 1 when refused
 .decl exit(code: number)
 .output exit
 exit(0) :- accepted().
-exit(1) :- refused().
+exit(1) :- refuses(_).
