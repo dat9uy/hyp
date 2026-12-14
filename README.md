@@ -1,6 +1,6 @@
 # hyp
 
-hyp v4 is in its bootstrap. Its model is written first, then the words of each app in the model's terms, and then the code.
+hyp v4 is in its bootstrap. Its model is written first, then the words of each machine in the model's terms, and then the code.
 
 ## Status
 
