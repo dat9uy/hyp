@@ -49,8 +49,6 @@ blocked(a, "unread") :- act(a, _, _), event(_, _, s), !act(_, s, _).
 refuses(g) :- called(a), blocked(a, g).
 // malformed: the call names no act, or gives another number of arguments than its act takes
 refuses("malformed") :- call(_, s), !act(_, s, _).
-// malformed: the call is more than one line of the log
-refuses("malformed") :- call(n, _), call(m, _), n != m.
 refuses("malformed") :- called(a), act(a, _, t), call(c, _), n = count : { arg(c, _, _) }, n != t.
 
 // a call is accepted when no guard blocks it

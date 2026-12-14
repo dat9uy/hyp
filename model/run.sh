@@ -9,7 +9,8 @@
 #   4. It prints the rows of both, with the facts that an accepted call shows,
 #      and ends with the exit code that the first gave.
 # A log is lines, and only this shell appends to it: line n is event n, with its actor, act and arguments.
-# An evaluation that gives an error or a warning stops the call: exit 2, and the log is not changed.
+# A word of the call that holds a tab or a newline, or an evaluation that gives an error or a warning,
+# stops the call: exit 2, and the log is not changed.
 set -eu
 case $(souffle --version 2>&1) in *"Version: 2.5"*) ;; *) echo "run.sh needs Soufflé 2.5" >&2; exit 2;; esac
 [ $# -ge 4 ] || { echo "usage: run.sh <machine.dl> <log file> <actor> <act> [argument...]" >&2; exit 2; }
@@ -20,9 +21,16 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 touch "$log"
 tab=$(printf '\t')
+nl='
+'
+
+# a word of the call that holds a tab or a newline cannot be one field of a line of the log
+for w in "$actor" "$act" "$@"; do
+  case $w in *"$tab"*|*"$nl"*) echo "run.sh: a word of the call holds a tab or a newline" >&2; exit 2;; esac
+done
 
 # inputs <folder> [line file]: the log as facts, and the call's line, read by the same awk text.
-# Line n of the log is event n. Each line of the line file is a call, numbered after the log.
+# Line n of the log is event n. The line of the line file is the call, numbered after the log.
 inputs() {
   mkdir "$1"
   awk -F '\t' -v OFS='\t' -v ev="$1/event.facts" -v ca="$1/call.facts" -v ar="$1/arg.facts" \
